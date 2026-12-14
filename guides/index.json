@@ -24,6 +24,14 @@
   "updated": "2026-12-13"
  },
  {
+  "slug": "rogue-assassination-horde-jemxas",
+  "class": "Rogue",
+  "spec": "Assassination",
+  "faction": "H",
+  "madeBy": "Jemxas",
+  "updated": "2026-12-14"
+ },
+ {
   "slug": "rogue-combat-alliance-routuro",
   "class": "Rogue",
   "spec": "Combat",
