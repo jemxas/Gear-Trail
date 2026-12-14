@@ -559,14 +559,14 @@
   }
   function renderSubmit(d) {
     return '<h2>Submit your guide</h2>' +
-      '<p class="muted">Share your guide so everyone can pick it. It goes to Devlin for a quick review first, then shows up in the guide list with your name on it.</p>' +
+      '<p class="muted">Share your guide so everyone can pick it. It goes to Jemxas for a quick review first, then shows up in the guide list with your name on it.</p>' +
       '<div class="row">' + pill('kind', 'new', 'New guide', S.kind === 'new', ' sm') + pill('kind', 'update', 'Update a guide I made', S.kind === 'update', ' sm') + '</div>' +
-      '<label class="field">' + (S.kind === 'update' ? 'What changed in this update?' : 'Anything Devlin should know about this guide?') +
+      '<label class="field">' + (S.kind === 'update' ? 'What changed in this update?' : 'Anything Jemxas should know about this guide?') +
       '<textarea id="submit-note" rows="3">' + esc(S.note) + '</textarea></label>' +
       '<div class="list">' +
         '<div class="li"><span class="dot">1</span><span><b style="color:#fff">Download your guide file</b><span class="muted small">It holds the whole guide and both codes.</span></span></div>' +
-        '<div class="li"><span class="dot">2</span><span><b style="color:#fff">Open the GitHub upload page</b><span class="muted small">Sign in to GitHub (free), drag the file in, and press "Propose changes", then "Create pull request". If you aren\'t Devlin, GitHub makes your own copy for this on its own.</span></span></div>' +
-        '<div class="li"><span class="dot">3</span><span><b style="color:#fff">Devlin approves it</b><span class="muted small">Then it shows in the guide list with "Made by ' + esc(d.author || 'you') + '".</span></span></div>' +
+        '<div class="li"><span class="dot">2</span><span><b style="color:#fff">Open the GitHub upload page</b><span class="muted small">Sign in to GitHub (free), drag the file in, and press "Propose changes", then "Create pull request". If you aren\'t Jemxas, GitHub makes your own copy for this on its own.</span></span></div>' +
+        '<div class="li"><span class="dot">3</span><span><b style="color:#fff">Jemxas approves it</b><span class="muted small">Then it shows in the guide list with "Made by ' + esc(d.author || 'you') + '".</span></span></div>' +
       '</div>' +
       '<div class="row"><button class="btn gold" data-act="download">Download guide file</button>' +
       '<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://github.com/' + REPO + '/upload/main/guides">Open GitHub upload page</a></div>';

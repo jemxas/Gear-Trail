@@ -8,19 +8,19 @@
   "updated": "2026-12-13"
  },
  {
-  "slug": "mage-frost-alliance-devlin",
+  "slug": "mage-frost-alliance-jemxas",
   "class": "Mage",
   "spec": "Frost",
   "faction": "A",
-  "madeBy": "Devlin",
+  "madeBy": "Jemxas",
   "updated": "2026-12-13"
  },
  {
-  "slug": "paladin-protection-alliance-devlin",
+  "slug": "paladin-protection-alliance-jemxas",
   "class": "Paladin",
   "spec": "Protection",
   "faction": "A",
-  "madeBy": "Devlin",
+  "madeBy": "Jemxas",
   "updated": "2026-12-13"
  },
  {
@@ -32,11 +32,11 @@
   "updated": "2026-12-13"
  },
  {
-  "slug": "warlock-affliction-horde-devlin",
+  "slug": "warlock-affliction-horde-jemxas",
   "class": "Warlock",
   "spec": "Affliction",
   "faction": "H",
-  "madeBy": "Devlin",
+  "madeBy": "Jemxas",
   "updated": "2026-12-13"
  }
 ]
