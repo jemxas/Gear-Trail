@@ -449,12 +449,16 @@
       '<div class="code" data-code="' + esc(g.slug) + '">Loading the code…</div>' +
       '<div class="row"><button class="btn gold" data-act="copy-guide" data-slug="' + esc(g.slug) + '">Copy code</button>' +
       '<button class="btn" data-act="share" data-slug="' + esc(g.slug) + '">Copy share link</button></div>' +
-      '<p class="muted small">Works with Gear Trail 1.3: its quests and dungeon drops.</p></div>';
+      '<p class="muted small">Works with Gear Trail 1.3: its quests and dungeon drops.</p>' +
+      '<div class="row hidden" data-full="' + esc(g.slug) + '"><button class="btn" data-act="copy-full" data-slug="' + esc(g.slug) + '">Copy full guide code</button>' +
+      '<span class="muted small">The whole guide, for Gear Trail (Beta).</span></div></div>';
   }
   function fillCard(slug) {
     loadGuide(slug).then(function (g) {
       var box = document.querySelector('[data-code="' + slug + '"]');
       if (box) box.textContent = g.gt1 || 'Code not available.';
+      var full = document.querySelector('[data-full="' + slug + '"]');
+      if (full && g.gt2) full.classList.remove('hidden');
     }).catch(function () {
       var box = document.querySelector('[data-code="' + slug + '"]');
       if (box) { box.textContent = 'Code not available. This guide file couldn\'t be loaded.'; box.classList.add('off'); }
@@ -674,6 +678,9 @@
     else if (act === 'pick-guide') { location.hash = '#/guide/' + b.getAttribute('data-slug'); }
     else if (act === 'copy-guide') {
       loadGuide(b.getAttribute('data-slug')).then(function (g) { copy(g.gt1, 'Code copied'); });
+    }
+    else if (act === 'copy-full') {
+      loadGuide(b.getAttribute('data-slug')).then(function (g) { if (g.gt2) copy(g.gt2, 'Full guide code copied'); });
     }
     else if (act === 'share') {
       copy(location.href.split('#')[0] + '#/guide/' + b.getAttribute('data-slug'), 'Share link copied');
