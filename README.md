@@ -85,13 +85,25 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Gear Trail add-on | Not on GitHub yet | [Releases](https://github.com/jemxas/Gear-Trail/releases) |
+| Gear Trail add-on | 1.3.1 | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.3.1) |
 | Website | Not released yet | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
-Nothing released yet.
+
+#### Add-on 1.3.1
+- **Tooltips:** guide items get a **Gear Trail Tracked Item** banner under the name, with a gold border and glow.
+- **Right gear only:** only your class's main armor type and weapons it can use get tagged, so a Paladin is never told to Need leather.
+- **Owned = done:** once an item is yours, all its Gear Trail tags go away.
+- **Track / Untrack:** click a tracked quest again to stop tracking.
+- **Fixes:** a scrolling paste box, and **Show on map** no longer causes a blocked UI error.
+
+#### Add-on 1.3
+- **Dungeon drops:** the guide code now holds every dungeon drop from the gear tables, not just quest rewards.
+- **Gold tags on loot rolls:** when a guide item drops in a group, the roll gets a gold border and a "Gear Trail tracked item" tag. Chat tells you **Roll Need!**, that you can't Need it, or that you already own it. A gold warning box with a sound pops up above your chat, where Battle.net toasts show.
+- **Dungeon Journal support:** guide items get the same gold tag in Dungeon Journal's loot lists, so you can see which bosses to farm.
+- **Dungeon drops section** in the Gear Trail tab, with each item's boss and dungeon. Once an item is in your bags, bank or gear, it says **Have it**.
 
 ---
 

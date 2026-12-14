@@ -24,9 +24,13 @@ jobs:
           ref: ${{ env.TAG }}
       - name: Zip the add-on
         run: |
-          test -d addon || { echo "No addon/ folder in this release"; exit 1; }
+          if [ ! -d addon ]; then
+            echo "::notice::No addon/ folder in this release yet, so no zip was attached."
+            exit 0
+          fi
           VERSION="${TAG#addon-v}"
           cd addon && zip -r "../GearTrail-$VERSION.zip" . -x '.*' && cd ..
           echo "ZIP=GearTrail-$VERSION.zip" >> "$GITHUB_ENV"
       - name: Attach it to the release
+        if: env.ZIP != ''
         run: gh release upload "$TAG" "$ZIP" --clobber -R "$GITHUB_REPOSITORY"
