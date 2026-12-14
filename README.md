@@ -73,8 +73,8 @@ Jemxas looks it over, and once it's approved it shows up on the site with **"Mad
 | Paladin — Protection (Alliance) | Jemxas |
 | Warlock — Affliction (Horde) | Jemxas |
 | Mage — Frost (Alliance) | Jemxas |
-| Hunter — Marksmanship (Alliance) | Korn |
-| Rogue — Combat (Alliance) | Korn |
+| Hunter — Marksmanship (Alliance) | Routuro |
+| Rogue — Combat (Alliance) | Routuro |
 
 The website always has the newest list.
 

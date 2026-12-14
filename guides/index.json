@@ -1,10 +1,10 @@
 [
  {
-  "slug": "hunter-marksmanship-alliance-korn",
+  "slug": "hunter-marksmanship-alliance-routuro",
   "class": "Hunter",
   "spec": "Marksmanship",
   "faction": "A",
-  "madeBy": "Korn",
+  "madeBy": "Routuro",
   "updated": "2026-12-13"
  },
  {
@@ -24,11 +24,11 @@
   "updated": "2026-12-13"
  },
  {
-  "slug": "rogue-combat-alliance-korn",
+  "slug": "rogue-combat-alliance-routuro",
   "class": "Rogue",
   "spec": "Combat",
   "faction": "A",
-  "madeBy": "Korn",
+  "madeBy": "Routuro",
   "updated": "2026-12-13"
  },
  {
