@@ -1,0 +1,20 @@
+# When a guide file is added or changed, rebuild the list the site reads.
+name: Update guide list
+on:
+  push:
+    branches: [main]
+    paths: ["guides/**.json", "!guides/index.json"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/build_index.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add guides/index.json
+          git diff --cached --quiet || (git commit -m "Update guide list" && git push)

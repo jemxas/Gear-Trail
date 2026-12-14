@@ -1,0 +1,42 @@
+[
+ {
+  "slug": "hunter-marksmanship-alliance-korn",
+  "class": "Hunter",
+  "spec": "Marksmanship",
+  "faction": "A",
+  "madeBy": "Korn",
+  "updated": "2026-12-13"
+ },
+ {
+  "slug": "mage-frost-alliance-devlin",
+  "class": "Mage",
+  "spec": "Frost",
+  "faction": "A",
+  "madeBy": "Devlin",
+  "updated": "2026-12-13"
+ },
+ {
+  "slug": "paladin-protection-alliance-devlin",
+  "class": "Paladin",
+  "spec": "Protection",
+  "faction": "A",
+  "madeBy": "Devlin",
+  "updated": "2026-12-13"
+ },
+ {
+  "slug": "rogue-combat-alliance-korn",
+  "class": "Rogue",
+  "spec": "Combat",
+  "faction": "A",
+  "madeBy": "Korn",
+  "updated": "2026-12-13"
+ },
+ {
+  "slug": "warlock-affliction-horde-devlin",
+  "class": "Warlock",
+  "spec": "Affliction",
+  "faction": "H",
+  "madeBy": "Devlin",
+  "updated": "2026-12-13"
+ }
+]
