@@ -16,16 +16,22 @@ don't make a release on your own. When he says a version is final:
 2. **Update the README.** In the "Versions" section, set the current add-on
    and/or website version and add a short, plain "What changed" list for it.
    Commit and push.
-3. **Make the release post** with the REST API (GraphQL isn't available):
-   `gh api repos/jemxas/Gear-Trail/releases -f tag_name=<tag> -f target_commitish=main -f name='<title>' -f body='<notes>'`
-   - Add-on: tag `addon-vX.Y.Z`, title `Gear Trail add-on X.Y.Z`.
-   - Website: tag `site-vX.Y.Z`, title `Gear Trail website X.Y.Z`.
-   - One release per part. If both changed, make two releases.
-   - Notes: what changed, in plain words, for players (no commit hashes).
-4. **Downloadable zip (add-on only).** The `Add-on release zip` workflow
-   zips `addon/` and attaches it to the release on its own. Check the release
-   has `GearTrail-X.Y.Z.zip` attached; if not, rerun that workflow.
-5. Tell Jemxas the release is up, with its link.
+3. **Make the release post** by adding a notes file and pushing it to main.
+   Claude sessions can't create releases through the API, so the
+   "Publish release" workflow does it:
+   - Add-on: `releases/addon-vX.Y.Z.md`, which becomes tag `addon-vX.Y.Z`,
+     title `Gear Trail add-on X.Y.Z`.
+   - Website: `releases/site-vX.Y.Z.md`, which becomes tag `site-vX.Y.Z`,
+     title `Gear Trail website X.Y.Z`.
+   - The file's text is the release description, word for word. Use the
+     same text as the Discord release post when there is one (his
+     "Gear Trail X.Y.Z release post" doc). Otherwise, plain notes for
+     players.
+   - One release per part. If both changed, add two files.
+4. **Downloadable zip (add-on only).** The same workflow zips `addon/` and
+   attaches `GearTrail-X.Y.Z.zip`. Check the release has it.
+5. Check the release with `gh api repos/jemxas/Gear-Trail/releases/tags/<tag>`
+   and tell Jemxas it's up, with its link.
 
 Version numbers: bump the last number for fixes, the middle one for new
 features, the first one for big changes. Ask him if unsure.

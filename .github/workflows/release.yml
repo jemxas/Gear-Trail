@@ -1,0 +1,46 @@
+# Publishes a release for each notes file in releases/ that doesn't have one yet.
+# The file name is the tag: releases/addon-v1.3.1.md or releases/site-v1.0.0.md.
+# The file's text is the release description, word for word.
+# Add-on releases also get GearTrail-<version>.zip, made from the addon/ folder.
+# Only add a notes file once Jemxas says the update is final.
+name: Publish release
+on:
+  push:
+    branches: [main]
+    paths: ["releases/*.md"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish new releases
+        run: |
+          shopt -s nullglob
+          for f in releases/*.md; do
+            tag="$(basename "$f" .md)"
+            case "$tag" in
+              addon-v*) title="Gear Trail add-on ${tag#addon-v}" ;;
+              site-v*)  title="Gear Trail website ${tag#site-v}" ;;
+              *) echo "::warning::Skipping $f: name must start with addon-v or site-v"; continue ;;
+            esac
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag already released"; continue
+            fi
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file "$f"
+            echo "Published $tag"
+            if [[ "$tag" == addon-v* ]]; then
+              if [ -d addon ] && [ -n "$(ls -A addon)" ]; then
+                zip_name="GearTrail-${tag#addon-v}.zip"
+                (cd addon && zip -qr "../$zip_name" . -x '.*')
+                gh release upload "$tag" "$zip_name" --clobber
+                echo "Attached $zip_name"
+              else
+                echo "::notice::No add-on files in addon/, so $tag has no zip attached."
+              fi
+            fi
+          done
