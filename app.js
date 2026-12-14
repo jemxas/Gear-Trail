@@ -200,7 +200,8 @@
     var parts = ['GT2^' + clean(codeTitle(d)) + '^' + d.faction + '^' + clean(d.author || 'Unknown') + '^' + today];
     TEXT.forEach(function (t) { var v = d.text[t[0]]; if (v && v.trim()) parts.push('#' + t[0] + '^' + clean(v)); });
     rows.forEach(function (x) {
-      parts.push(['G', x.b, x.slot, clean(x.item), x.r.src || '', clean(x.r.where), clean(x.r.boss), x.qid || '', x.itemID || ''].join('^'));
+      var lvl = x.r.src === 'Quest' ? ((x.q && x.q.level) || bracketLevel(x.b)) : x.r.src === 'Dungeon' ? dungeonLevel(x.r, x.b) : bracketLevel(x.b);
+      parts.push(['G', x.b, x.slot, clean(x.item), x.r.src || '', clean(x.r.where), clean(x.r.boss), x.qid || '', x.itemID || '', lvl].join('^'));
     });
     return parts.join('~');
   }

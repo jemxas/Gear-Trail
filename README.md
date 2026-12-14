@@ -124,8 +124,10 @@ GT1^Title^Faction~questID^level^item^zone^quest name^note~D<itemID>^level^item^d
 GT2^Title^Faction^Made by^Date
 ~#<section>^<text>     sections: summary, tips, stats, consumables, specs, talents,
                        endgame, rotation, dungeons, prof, profLook, addons, notes, sources
-~G^<bracket>^<slot>^<item>^<source>^<where>^<boss>^<questID>^<itemID>
+~G^<bracket>^<slot>^<item>^<source>^<where>^<boss>^<questID>^<itemID>^<level>
 ```
+
+`<level>` is the quest's level, or the dungeon's starting level for a drop.
 
 Brackets are `lvl`, `20`, `30`, `40`, `50` and `bis`. `^` separates fields, `~` separates entries, and line breaks inside text are written as ` // `.
 
