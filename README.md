@@ -86,7 +86,7 @@ The website always has the newest list.
 | Part | Current version | Download |
 | --- | --- | --- |
 | Gear Trail add-on | 1.3.1 | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.3.1) |
-| Website | Not released yet | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) |
+| Website | 1.0.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
