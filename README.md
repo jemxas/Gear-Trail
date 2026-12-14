@@ -1,52 +1,134 @@
-# Gear Trail guides
+<div align="center">
 
-A website for WoW Forever class guides that work with the **Gear Trail** add-on.
+# ⚙️ Gear Trail guides
 
-- **Find a guide:** pick your class, spec and faction, copy the guide's code, and paste it into the Gear Trail tab in your quest log (Paste code). Every guide has a share link.
-- **Make a guide:** import a guide written by Claude, or fill one in by hand in the same order as the class guide template. The page builds the code, checks it (wrong armor type, quests without links, empty sections), and lets you submit it.
+**Class guides for WoW Forever, ready to paste into the Gear Trail add-on.**
 
-The site is plain HTML, CSS and JavaScript with no build step, so GitHub Pages serves it as it is.
+### [👉 Open the website: jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/)
 
-## Turning the website on
+[Find a guide](https://jemxas.github.io/Gear-Trail/#/find) · [Make a guide](https://jemxas.github.io/Gear-Trail/#/make) · [Submit a guide](#-share-your-guide)
 
-1. Open this repository's **Settings**, then **Pages**.
-2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
-3. Pick the **main** branch and the **/(root)** folder, then press **Save**.
-4. After a minute or two the site is live at `https://jemxas.github.io/Gear-Trail/`.
+</div>
 
-## Submitting a guide
+---
 
-1. Make the guide on the site, then on **Submit your guide**, press **Download guide file**.
-2. Press **Open GitHub upload page**, sign in, drag the file in, and press **Propose changes**, then **Create pull request**. GitHub makes your own copy of the repository for this automatically.
-3. The repository owner reviews it. Once it's merged, it shows up in the guide list with "Made by" and your name.
+## What is this?
 
-To update a guide you made, submit a file with the same name.
+**Gear Trail** is a WoW Forever add-on that turns a class guide's gear list into a to-do list in your quest log. It shows the next quest to pick up for each piece of gear, and flags the guide's dungeon drops when they come up for a roll.
 
-## Files
+Each guide is one **code**. This website is where you find those codes, and where anyone can make and share their own.
+
+![Finding the Paladin guide on the website](docs/find-a-guide.png)
+
+---
+
+## 🔎 Use a guide
+
+1. Open the **[website](https://jemxas.github.io/Gear-Trail/)** and pick your **class**, **spec** and **faction**.
+2. Press **Copy code**.
+3. In game, open your quest log, choose the **Gear Trail** tab, press **Paste code**, paste, and press **Load**.
+
+That's it. Each guide also has a **share link** you can send to a friend, and it opens straight to that guide.
+
+If there's no guide for your pick yet, the site says **Guide not available yet**. You can make it yourself (below).
+
+---
+
+## ✍️ Make a guide
+
+On the website, choose **[Make a guide](https://jemxas.github.io/Gear-Trail/#/make)**. There are two ways to start:
+
+| | How it works |
+| --- | --- |
+| **Import a Claude guide** | Pick your class, spec and faction. The site writes a prompt for you. Paste it into Claude, then paste Claude's guide back into the site. It fills in everything. |
+| **Fill it in by hand** | Go through the steps in the same order as the class guide template: Overview, Leveling tips, Gear, Combat, Professions and Misc. |
+
+As you go, the site builds the code and checks it for you:
+
+- ✅ finds the **quest and item IDs** on its own, from the quest names and item names
+- ⚠️ warns about **armor or weapons the class shouldn't use** (a Paladin never gets leather)
+- ⚠️ flags **quests it can't find**, so you can add the Wowhead link
+- ℹ️ lists **empty sections**, in case you meant to fill them in
+
+![Making a guide: the gear step and the code panel](docs/make-a-guide.png)
+
+---
+
+## 📤 Share your guide
+
+When your guide is ready, open the **Submit your guide** step on the site:
+
+1. Press **Download guide file**.
+2. Press **Open GitHub upload page**, sign in to GitHub (it's free), and drag the file in.
+3. Press **Propose changes**, then **Create pull request**. GitHub makes your own copy of this project for it automatically.
+
+Jemxas looks it over, and once it's approved it shows up on the site with **"Made by"** and your name. To update a guide you made, submit a new file with the same name.
+
+---
+
+## 📚 Guides so far
+
+| Guide | Made by |
+| --- | --- |
+| Paladin — Protection (Alliance) | Jemxas |
+| Warlock — Affliction (Horde) | Jemxas |
+| Mage — Frost (Alliance) | Jemxas |
+| Hunter — Marksmanship (Alliance) | Korn |
+| Rogue — Combat (Alliance) | Korn |
+
+The website always has the newest list.
+
+---
+
+## ❓ Questions
+
+**Do I need Claude to use a guide?**
+No. Anyone can copy a code from the site. Claude is only one way to *make* a guide.
+
+**A guide changed. Do I need to update the add-on?**
+No. Copy the new code and paste it again. The add-on only needs an update when the code format itself changes.
+
+**The site says a quest wasn't found.**
+Paste the quest's Wowhead link into the quest box for that item, and the site reads the quest number from it.
+
+**Copying a guide from a doc lost its tables.**
+Use the doc's **Export → Markdown** and paste that instead.
+
+---
+
+<details>
+<summary><b>For developers: files and code formats</b></summary>
+
+<br>
+
+The site is plain HTML, CSS and JavaScript with no build step, served by GitHub Pages from the `main` branch.
 
 | Path | What it is |
 | --- | --- |
-| `index.html`, `style.css`, `app.js` | The site |
+| `index.html`, `style.css`, `app.js` | The website |
 | `guides/*.json` | One file per guide: class, spec, faction, who made it, and its codes |
-| `guides/index.json` | The guide list the site reads. Rebuilt by a GitHub Action whenever a guide file changes (`tools/build_index.py`) |
+| `guides/index.json` | The guide list the site reads. A GitHub Action rebuilds it whenever a guide file changes (`tools/build_index.py`) |
 | `data/items.json` | Weapon and armor names to item IDs, from QuestieDB's WoW Forever data |
 | `data/quests.json` | Quest names to quest IDs, levels and faction, from QuestieDB |
+| `docs/` | Screenshots for this page |
 
-## Code formats
-
-**GT1** is what Gear Trail 1.3 reads: quests and dungeon drops.
+**GT1**, what Gear Trail 1.3 reads (quests and dungeon drops):
 
 ```
 GT1^Title^Faction~questID^level^item^zone^quest name^note~D<itemID>^level^item^dungeon^boss~...
 ```
 
-**GT2** holds the whole guide, for a later Gear Trail version with a Guide tab:
+**GT2**, the whole guide, for a later Gear Trail version with a Guide tab:
 
 ```
 GT2^Title^Faction^Made by^Date
-~#<section>^<text>          one per section: summary, tips, stats, consumables, specs, talents,
-                            endgame, rotation, dungeons, prof, profLook, addons, notes, sources
+~#<section>^<text>     sections: summary, tips, stats, consumables, specs, talents,
+                       endgame, rotation, dungeons, prof, profLook, addons, notes, sources
 ~G^<bracket>^<slot>^<item>^<source>^<where>^<boss>^<questID>^<itemID>
 ```
 
-Brackets are `lvl`, `20`, `30`, `40`, `50` and `bis`. In both formats `^` separates fields and `~` separates entries; line breaks in text are written as ` // `.
+Brackets are `lvl`, `20`, `30`, `40`, `50` and `bis`. `^` separates fields, `~` separates entries, and line breaks inside text are written as ` // `.
+
+**Turning on the website** (already done): Settings → Pages → Source: Deploy from a branch → `main`, `/(root)`.
+
+</details>
