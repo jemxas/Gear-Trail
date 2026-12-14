@@ -75,8 +75,23 @@ Jemxas looks it over, and once it's approved it shows up on the site with **"Mad
 | Mage — Frost (Alliance) | Jemxas |
 | Hunter — Marksmanship (Alliance) | Routuro |
 | Rogue — Combat (Alliance) | Routuro |
+| Rogue — Assassination (Horde) | Jemxas |
 
 The website always has the newest list.
+
+---
+
+## 🏷️ Versions
+
+| Part | Current version | Download |
+| --- | --- | --- |
+| Gear Trail add-on | Not on GitHub yet | [Releases](https://github.com/jemxas/Gear-Trail/releases) |
+| Website | Not released yet | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) |
+
+Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
+
+### What changed
+Nothing released yet.
 
 ---
 

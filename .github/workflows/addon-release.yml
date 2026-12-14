@@ -1,0 +1,32 @@
+# When an add-on release (tag addon-v...) is published, zip the add-on
+# folder and attach it to the release so players can download and install it.
+name: Add-on release zip
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the zip to (e.g. addon-v1.0.0)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  zip:
+    if: startsWith(github.event.release.tag_name || inputs.tag, 'addon-v')
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Zip the add-on
+        run: |
+          test -d addon || { echo "No addon/ folder in this release"; exit 1; }
+          VERSION="${TAG#addon-v}"
+          cd addon && zip -r "../GearTrail-$VERSION.zip" . -x '.*' && cd ..
+          echo "ZIP=GearTrail-$VERSION.zip" >> "$GITHUB_ENV"
+      - name: Attach it to the release
+        run: gh release upload "$TAG" "$ZIP" --clobber -R "$GITHUB_REPOSITORY"
