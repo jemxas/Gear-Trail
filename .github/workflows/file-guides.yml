@@ -1,0 +1,24 @@
+# If a guide file is uploaded to the top folder by mistake, move it into
+# guides/ and rebuild the guide list in the same run. (A push made by this
+# workflow doesn't start other workflows, so the list is rebuilt here too.)
+name: Move guides into guides folder
+on:
+  push:
+    branches: [main]
+    paths: ["*.json"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/file_guides.py
+      - run: python3 tools/build_index.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -A guides
+          git add -u .
+          git diff --cached --quiet || (git commit -m "Move uploaded guide into guides folder" && git push)
