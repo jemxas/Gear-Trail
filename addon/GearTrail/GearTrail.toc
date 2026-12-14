@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Gear Trail
+## Notes: A Gear Trail tab in the quest log: paste a class guide's code and it shows the next quest to pick up for each piece of gear, with Questie's data and a Track button. Marks the guide's gear in Dungeon Journal and on loot rolls. Works alongside Questie and Forever Routes.
+## Author: Devlin
+## Version: 1.3.1
+## IconTexture: Interface\Icons\INV_Chest_Chain_05
+## SavedVariables: GearTrailDB
+## SavedVariablesPerCharacter: GearTrailCharDB
+## OptionalDeps: QuestieDB, Questie, DaylightUI, DaylightUI_Quests, SpokenController, ForeverRoutes, TomTom, ForeverDungeonJournal, DaylightUI_Skins
+
+Data.lua
+Track.lua
+Tab.lua
+Reward.lua
+Drops.lua
