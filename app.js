@@ -457,6 +457,15 @@
     loadGuide(slug).then(function (g) {
       var box = document.querySelector('[data-code="' + slug + '"]');
       if (box) box.textContent = g.gt2 || g.gt1 || 'Code not available.';
+      // A guide without a full code yet: say so, and the button copies the gear code it has.
+      if (!g.gt2) {
+        var btn = document.querySelector('[data-act="copy-full"][data-slug="' + slug + '"]');
+        if (btn) btn.textContent = 'Copy gear code';
+        var note = document.querySelector('#card-' + slug + ' .note');
+        if (note) note.innerHTML = '<span class="dot">!</span><span><b>Gear code only</b>This guide has no full guide code yet. Its gear code works with Gear Trail 1.3 and the beta.</span>';
+        var old = document.querySelector('#card-' + slug + ' [data-act="copy-guide"]');
+        if (old && old.parentNode) old.parentNode.remove();
+      }
     }).catch(function () {
       var box = document.querySelector('[data-code="' + slug + '"]');
       if (box) { box.textContent = 'Code not available. This guide file couldn\'t be loaded.'; box.classList.add('off'); }
@@ -673,11 +682,16 @@
       location.hash = '#/make';
     }
     else if (act === 'pick-guide') { location.hash = '#/guide/' + b.getAttribute('data-slug'); }
-    else if (act === 'copy-guide') {
-      loadGuide(b.getAttribute('data-slug')).then(function (g) { copy(g.gt1, 'Code copied'); });
-    }
-    else if (act === 'copy-full') {
-      loadGuide(b.getAttribute('data-slug')).then(function (g) { if (g.gt2) copy(g.gt2, 'Full guide code copied'); });
+    else if (act === 'copy-guide' || act === 'copy-full') {
+      // Copy straight from the click when the guide is already loaded (phones
+      // only allow copying during the tap itself), otherwise once it loads.
+      var slug = b.getAttribute('data-slug');
+      var go = function (g) {
+        if (act === 'copy-full' && g.gt2) copy(g.gt2, 'Full guide code copied');
+        else if (g.gt1) copy(g.gt1, 'Gear code copied');
+        else toast('This guide has no code yet');
+      };
+      if (DATA.guideFiles[slug]) go(DATA.guideFiles[slug]); else loadGuide(slug).then(go);
     }
     else if (act === 'share') {
       copy(location.href.split('#')[0] + '#/guide/' + b.getAttribute('data-slug'), 'Share link copied');
