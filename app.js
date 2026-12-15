@@ -445,20 +445,18 @@
     return '<div class="card' + hi + '" id="card-' + esc(g.slug) + '">' +
       '<div><h3>' + esc(g.class + ' — ' + g.spec + ' (' + FAC[g.faction] + ')') + '</h3>' +
       '<span class="by">Made by ' + esc(g.madeBy) + ' · updated ' + esc(g.updated) + '</span></div>' +
-      '<div class="note good"><span class="dot">✓</span><span><b>Guide ready</b>Its code is ready to copy.</span></div>' +
+      '<div class="note good"><span class="dot">✓</span><span><b>Guide ready</b>Its full guide code is ready to copy.</span></div>' +
       '<div class="code" data-code="' + esc(g.slug) + '">Loading the code…</div>' +
-      '<div class="row"><button class="btn gold" data-act="copy-guide" data-slug="' + esc(g.slug) + '">Copy code</button>' +
+      '<div class="row"><button class="btn gold" data-act="copy-full" data-slug="' + esc(g.slug) + '">Copy full guide code</button>' +
       '<button class="btn" data-act="share" data-slug="' + esc(g.slug) + '">Copy share link</button></div>' +
-      '<p class="muted small">Works with Gear Trail 1.3: its quests and dungeon drops.</p>' +
-      '<div class="row hidden" data-full="' + esc(g.slug) + '"><button class="btn" data-act="copy-full" data-slug="' + esc(g.slug) + '">Copy full guide code</button>' +
-      '<span class="muted small">The whole guide, for Gear Trail (Beta).</span></div></div>';
+      '<p class="muted small">The whole guide and its gear by level.</p>' +
+      // The short gear-only code, until everyone is on a Gear Trail that reads full codes.
+      '<p class="muted small">Still on Gear Trail 1.3? <a href="#" data-act="copy-guide" data-slug="' + esc(g.slug) + '">Copy the older gear code</a></p></div>';
   }
   function fillCard(slug) {
     loadGuide(slug).then(function (g) {
       var box = document.querySelector('[data-code="' + slug + '"]');
-      if (box) box.textContent = g.gt1 || 'Code not available.';
-      var full = document.querySelector('[data-full="' + slug + '"]');
-      if (full && g.gt2) full.classList.remove('hidden');
+      if (box) box.textContent = g.gt2 || g.gt1 || 'Code not available.';
     }).catch(function () {
       var box = document.querySelector('[data-code="' + slug + '"]');
       if (box) { box.textContent = 'Code not available. This guide file couldn\'t be loaded.'; box.classList.add('off'); }
@@ -585,17 +583,15 @@
     var q = rows.filter(function (x) { return x.r.src === 'Quest' && x.qid; }).length;
     var dr = rows.filter(function (x) { return x.r.src === 'Dungeon'; }).length;
     var has = rows.length > 0;
-    side.innerHTML = '<div class="panel"><h3>Your Gear Trail code</h3>' +
+    side.innerHTML = '<div class="panel"><h3>Your full guide code</h3>' +
       '<p class="muted small">' + esc(title(d)) + ' · Made by ' + esc(d.author || '(add your name)') + '</p>' +
-      '<div class="code' + (has ? '' : ' off') + '">' + esc(has ? gt1 : 'Code not available yet. Add gear, or import a guide.') + '</div>' +
-      '<button class="btn gold" data-act="copy-gt1"' + (has ? '' : ' disabled') + '>' + (has ? 'Copy code for Gear Trail 1.3' : 'Code not available') + '</button>' +
-      '<p class="muted small">Works now: its quests and dungeon drops.</p>' +
-      '<div class="stats"><span><b>' + rows.length + '</b> gear pieces</span><span><b>' + q + '</b> quests</span><span><b>' + dr + '</b> dungeon drops</span>' +
-      '<span><b class="' + (warns ? 'bad' : '') + '">' + warns + '</b> to fix</span></div></div>' +
-      '<div class="panel"><h3>Full guide code</h3>' +
-      '<p class="muted small">Holds the whole guide: every section above and the gear by level. Needs a later Gear Trail version that can read full guides.</p>' +
+      '<p class="muted small">Holds the whole guide: every section above and the gear by level.</p>' +
       '<div class="code">' + esc(gt2) + '</div>' +
-      '<div class="row"><button class="btn" data-act="copy-gt2">Copy full guide code</button><span class="muted small">' + gt2.length.toLocaleString() + ' characters</span></div></div>';
+      '<div class="row"><button class="btn gold" data-act="copy-gt2">Copy full guide code</button><span class="muted small">' + gt2.length.toLocaleString() + ' characters</span></div>' +
+      '<div class="stats"><span><b>' + rows.length + '</b> gear pieces</span><span><b>' + q + '</b> quests</span><span><b>' + dr + '</b> dungeon drops</span>' +
+      '<span><b class="' + (warns ? 'bad' : '') + '">' + warns + '</b> to fix</span></div>' +
+      // The short gear-only code, until everyone is on a Gear Trail that reads full codes.
+      (has ? '<p class="muted small">Still on Gear Trail 1.3? <a href="#" data-act="copy-gt1">Copy the older gear code</a></p>' : '') + '</div>';
     var avail = el('avail');
     if (avail) loadGuides().then(function (all) {
       var mine = all.filter(function (g) { return g.class === d.cls && g.spec === d.spec && (g.faction === d.faction || g.faction === 'B'); });
@@ -643,6 +639,7 @@
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.tagName === 'A') e.preventDefault();   // the small 'older code' links aren't page links
     var act = b.getAttribute('data-act'), v = b.getAttribute('data-v');
     var d = S.draft;
     if (act === 'mode') { S.mode = v; render(); }

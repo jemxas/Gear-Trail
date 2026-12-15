@@ -1,4 +1,4 @@
-# 🧪 Gear Trail Beta 1.4.0-beta1
+# 🤝 Gear Trail: The Co-op Update (Beta 1.4.0-beta1)
 **A test version of the next Gear Trail. Things may change before it's final.**
 
 Gear Trail (Beta) installs next to the official add-on as its own folder, **GearTrailBeta**, with its own settings. Turn the official Gear Trail off while you test: the beta stays off while both are on. Use `/gtbeta` for its commands.
