@@ -9,7 +9,7 @@ name: Publish release
 on:
   push:
     branches: [main]
-    paths: ["releases/*.md", "addon/**"]
+    paths: ["releases/*.md", "addon/**", "addon-beta/**"]
   workflow_dispatch:
 permissions:
   contents: write
@@ -25,16 +25,33 @@ jobs:
           shopt -s nullglob
           for f in releases/*.md; do
             tag="$(basename "$f" .md)"
+            pre=""
             case "$tag" in
               addon-v*) title="Gear Trail add-on ${tag#addon-v}" ;;
               site-v*)  title="Gear Trail website ${tag#site-v}" ;;
-              *) echo "::warning::Skipping $f: name must start with addon-v or site-v"; continue ;;
+              beta-v*)  title="Gear Trail beta ${tag#beta-v}"; pre="--prerelease" ;;
+              *) echo "::warning::Skipping $f: name must start with addon-v, site-v or beta-v"; continue ;;
             esac
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "$tag already released"
             else
-              gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file "$f"
+              gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file "$f" $pre
               echo "Published $tag"
+            fi
+            # Beta releases: a pre-release, zipped from addon-beta/ when its .toc version matches.
+            if [[ "$tag" == beta-v* ]]; then
+              version="${tag#beta-v}"
+              zip_name="GearTrailBeta-$version.zip"
+              if gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx "$zip_name"; then continue; fi
+              toc_version="$(grep -h '^## Version:' addon-beta/*/*.toc 2>/dev/null | head -1 | sed 's/## Version:[[:space:]]*//' | tr -d '\r')"
+              if [ "$toc_version" != "$version" ]; then
+                echo "::notice::$tag has no zip; addon-beta/ is version '${toc_version:-none}'."
+                continue
+              fi
+              (cd addon-beta && zip -qr "../$zip_name" . -x '.*')
+              gh release upload "$tag" "$zip_name" --clobber
+              echo "Attached $zip_name to $tag"
+              continue
             fi
             [[ "$tag" == addon-v* ]] || continue
             version="${tag#addon-v}"

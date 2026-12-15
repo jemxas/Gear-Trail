@@ -1,0 +1,545 @@
+-- Gear Trail (Beta): sharing with friends and your group.
+--
+-- People who also have Gear Trail (Beta) share their guide through hidden add-on
+-- messages (nothing shows in chat):
+--   * their level, class and guide title, and which quest they're tracking;
+--   * what their guide wants at each milestone (20, 30, 40, 50, pre-raid) and
+--     which of those pieces they already own;
+--   * their guide's dungeon drops and quests, so the Current group pages can
+--     plan runs and show who needs what;
+--   * the guide items they pick up, for the recent gear feed (last 20 kept).
+-- Friends talk by whisper, and only names on your friends list are listened to.
+-- Your group talks on the party channel. Config: Co-op turns each one off; you
+-- still see people who share with you.
+--
+-- Window.lua draws all of this; this file only sends, receives and keeps it.
+
+local _, ns = ...
+if ns.off then return end
+local GT = ns.GT
+
+local PREFIX = "GTrailBeta"          -- add-on message channel (16 characters at most)
+local VERSION = "2"
+local FEED_MAX = 20                  -- recent pickups kept
+local CHUNK = 230                    -- payload characters per message (the limit is 255)
+local SEND_GAP = 0.2                 -- seconds between the messages of one send
+local RESEND_GAP = 30                -- at most one unasked state send per friend this often
+local PARTY_GAP = 4                  -- ...and to the group
+
+local SLOTS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands", "Waist", "Legs", "Feet",
+    "Finger 1", "Finger 2", "Trinket 1", "Trinket 2", "Main Hand", "Off Hand", "Ranged" }
+local SLOT_INDEX = {}
+for i, s in ipairs(SLOTS) do SLOT_INDEX[s] = i end
+-- Older or hand-written codes may spell a few slots differently.
+local SLOT_ALIAS = { Shoulders = "Shoulder", ["Main hand"] = "Main Hand", ["Off hand"] = "Off Hand", Trinket = "Trinket 1",
+    Ring = "Finger 1", ["Ring 1"] = "Finger 1", ["Ring 2"] = "Finger 2", ["Two Hand"] = "Main Hand", ["Two-Hand"] = "Main Hand",
+    Relic = "Ranged", Wand = "Ranged", Shield = "Off Hand", Bracers = "Wrist", Gloves = "Hands", Belt = "Waist", Boots = "Feet", Cloak = "Back" }
+GT.SLOTS, GT.SLOT_ALIAS = SLOTS, SLOT_ALIAS
+GT.MILESTONES = { { "20", "20" }, { "30", "30" }, { "40", "40" }, { "50", "50" }, { "bis", "BiS" } }
+
+-- Saved data ----------------------------------------------------------------------------
+
+local function DB()
+    local s = GT.Settings()
+    s.friends = type(s.friends) == "table" and s.friends or {}   -- name -> what they last sent
+    s.feed = type(s.feed) == "table" and s.feed or {}            -- newest first
+    return s
+end
+local function CharDB()
+    GearTrailBetaCharDB = type(GearTrailBetaCharDB) == "table" and GearTrailBetaCharDB or {}
+    local c = GearTrailBetaCharDB
+    c.owned = type(c.owned) == "table" and c.owned or {}         -- guide item IDs already counted as yours
+    return c
+end
+GT.FriendsDB = DB
+
+local function Now() return (time and time()) or 0 end
+local function Short(name)
+    if not name then return "" end
+    if Ambiguate then
+        local ok, n = pcall(Ambiguate, name, "none")
+        if ok and n then return n end
+    end
+    return (string.gsub(name, "%-.*$", ""))
+end
+GT.ShortName = Short
+local function Clean(t) return (string.gsub(tostring(t or ""), "[%^~;,|]", " ")) end
+local function Me() return UnitName and UnitName("player") or "You" end
+
+local function Redraw()
+    if GT.WindowRefresh then pcall(GT.WindowRefresh) end
+end
+
+-- The friends list and the group -----------------------------------------------------------
+
+-- name -> { online, level, class } for everyone on the friends list.
+local function FriendsList()
+    local out = {}
+    if C_FriendList and C_FriendList.GetNumFriends then
+        local n = C_FriendList.GetNumFriends() or 0
+        for i = 1, n do
+            local f = C_FriendList.GetFriendInfoByIndex(i)
+            if f and f.name then out[Short(f.name)] = { online = f.connected and true or false, level = f.level, class = f.className } end
+        end
+    elseif GetNumFriends and GetFriendInfo then
+        for i = 1, GetNumFriends() or 0 do
+            local name, level, class, _, connected = GetFriendInfo(i)
+            if name then out[Short(name)] = { online = connected and true or false, level = level, class = class } end
+        end
+    end
+    return out
+end
+GT.FriendsList = FriendsList
+
+-- The other people in your party, as { name, unit }. A raid isn't a party: it's left out.
+local function PartyMembers()
+    local out = {}
+    if IsInRaid and IsInRaid() then return out end
+    for i = 1, 4 do
+        local unit = "party" .. i
+        if UnitExists and UnitExists(unit) then
+            local n = UnitName(unit)
+            if n then out[#out + 1] = { name = Short(n), unit = unit } end
+        end
+    end
+    return out
+end
+GT.PartyMembers = PartyMembers
+local function InParty(name)
+    for _, m in ipairs(PartyMembers()) do if m.name == name then return true end end
+    return false
+end
+
+-- Your own guide, as others see it ---------------------------------------------------------
+
+local function BracketNow(level)
+    -- The milestone you're working towards: it lights up two levels early.
+    level = tonumber(level) or 1
+    for _, m in ipairs(GT.MILESTONES) do
+        if m[1] ~= "bis" and level + 2 < tonumber(m[1]) then return m[1] end
+    end
+    return "bis"
+end
+GT.BracketNow = BracketNow
+
+local function IDOf(id, name)
+    id = tonumber(id) or 0
+    if id == 0 and GT.ItemIDOf then id = GT.ItemIDOf(nil, name) or 0 end
+    return id
+end
+local function Have(id) return id > 0 and GT.HaveItem and GT.HaveItem(id) and true or false end
+
+-- Gear rows: { bracket, slot, itemID, have, name, source, where, boss }.
+local function MyGear()
+    local g = GT.ActiveGuide and GT.ActiveGuide()
+    local rows = {}
+    if not (g and g.format == 2) then return rows end
+    for _, r in ipairs(g.gear or {}) do
+        local slot = SLOT_ALIAS[r.slot] or r.slot
+        if SLOT_INDEX[slot] then
+            local id = IDOf(r.itemID ~= 0 and r.itemID or nil, r.item)
+            rows[#rows + 1] = { bracket = r.bracket, slot = slot, itemID = id, have = Have(id), name = r.item,
+                source = r.source, where = r.where, boss = r.boss, level = r.level }
+        end
+    end
+    return rows
+end
+GT.MyGear = MyGear
+
+local function MyDrops()
+    local g = GT.ActiveGuide and GT.ActiveGuide()
+    local out = {}
+    for _, d in ipairs(g and g.drops or {}) do
+        local id = IDOf(d.itemID, d.item)
+        out[#out + 1] = { itemID = id, have = Have(id), level = d.level or 0, dungeon = d.dungeon or "", boss = d.boss or "", name = d.item }
+    end
+    return out
+end
+GT.MyDrops = MyDrops
+
+-- Quest state: 0 to do, 1 in the quest log, 2 done.
+local function MyQuests()
+    local g = GT.ActiveGuide and GT.ActiveGuide()
+    local out = {}
+    for _, e in ipairs(g and g.entries or {}) do
+        local st = 0
+        if GT.Done(e.id) then st = 2 elseif GT.InLog(e.id) then st = 1 end
+        -- Where you are in its chain (step 4 of 6), when it has one.
+        local at, of = 0, 0
+        if st < 2 and GT.Look then
+            local ok, r = pcall(GT.Look, e)
+            if ok and type(r) == "table" then at, of = tonumber(r.at) or 0, tonumber(r.of) or 0 end
+        end
+        out[#out + 1] = { id = e.id, state = st, level = e.level or 0, item = e.item or "", name = e.name ~= "" and e.name or (GT.Name and GT.Name(e.id)) or ("Quest " .. e.id),
+            zone = e.zone or "", at = at, of = of }
+    end
+    return out
+end
+GT.MyQuests = MyQuests
+
+-- One string with everything, sent in pieces:
+--   head ~ gear rows ~ dungeon drops ~ quests
+local function MyState()
+    local g = GT.ActiveGuide and GT.ActiveGuide()
+    local _, class = UnitClass and UnitClass("player")
+    local level = UnitLevel and UnitLevel("player") or 1
+    local gear, drops, quests = {}, {}, {}
+    for _, r in ipairs(MyGear()) do
+        gear[#gear + 1] = table.concat({ r.bracket, SLOT_INDEX[r.slot], r.itemID, r.have and 1 or 0, Clean(r.name) }, ",")
+    end
+    for _, d in ipairs(MyDrops()) do
+        drops[#drops + 1] = table.concat({ d.itemID, d.have and 1 or 0, d.level, Clean(d.dungeon), Clean(d.boss), Clean(d.name) }, ",")
+    end
+    for _, q in ipairs(MyQuests()) do
+        quests[#quests + 1] = table.concat({ q.id, q.state, q.level, Clean(q.item), Clean(q.name), q.at or 0, q.of or 0, Clean(q.zone) }, ",")
+    end
+    local head = table.concat({ Clean(class or ""), level, Clean(g and g.title or ""), (g and g.format == 2) and 2 or (g and 1 or 0), GT.trackedEntry or GT.tracked or 0 }, ",")
+    return table.concat({ head, table.concat(gear, ";"), table.concat(drops, ";"), table.concat(quests, ";") }, "~")
+end
+GT.MyFriendState = MyState
+
+local function Fields(s)
+    local t = {}
+    for v in string.gmatch(s .. ",", "([^,]*),") do t[#t + 1] = v end
+    return t
+end
+
+local function ReadState(text)
+    if type(text) ~= "string" then return nil end
+    local parts = {}
+    for p in string.gmatch(text .. "~", "([^~]*)~") do parts[#parts + 1] = p end
+    if #parts < 2 then return nil end
+    local h = Fields(parts[1])
+    local st = { class = h[1], level = tonumber(h[2]) or 0, title = h[3] or "", format = tonumber(h[4]) or 0,
+        tracked = tonumber(h[5]) or 0, rows = {}, drops = {}, quests = {} }
+    for row in string.gmatch(parts[2] or "", "[^;]+") do
+        local b, s, id, have, name = string.match(row, "^([^,]*),(%d+),(%d+),(%d),(.*)$")
+        if b and SLOTS[tonumber(s)] then
+            st.rows[#st.rows + 1] = { bracket = b, slot = SLOTS[tonumber(s)], itemID = tonumber(id), have = have == "1", name = name }
+        end
+    end
+    for row in string.gmatch(parts[3] or "", "[^;]+") do
+        local f = Fields(row)
+        if tonumber(f[1]) then
+            st.drops[#st.drops + 1] = { itemID = tonumber(f[1]), have = f[2] == "1", level = tonumber(f[3]) or 0, dungeon = f[4] or "", boss = f[5] or "", name = f[6] or "" }
+        end
+    end
+    for row in string.gmatch(parts[4] or "", "[^;]+") do
+        local f = Fields(row)
+        if tonumber(f[1]) then
+            st.quests[#st.quests + 1] = { id = tonumber(f[1]), state = tonumber(f[2]) or 0, level = tonumber(f[3]) or 0, item = f[4] or "", name = f[5] or "",
+                at = tonumber(f[6]) or 0, of = tonumber(f[7]) or 0, zone = f[8] or "" }
+        end
+    end
+    return st
+end
+GT.ReadFriendState = ReadState
+
+-- Your own state in the same shape as everyone else's, for the windows.
+function GT.MyStateTable()
+    local _, class = UnitClass and UnitClass("player")
+    local st = ReadState(MyState()) or { rows = {}, drops = {}, quests = {} }
+    st.class = class or st.class
+    return st
+end
+
+-- Sending ------------------------------------------------------------------------------
+
+local queue, sending = {}, false
+local function Pump()
+    local m = table.remove(queue, 1)
+    if not m then sending = false; return end
+    local channel, target = "WHISPER", m[1]
+    if m[1] == "PARTY" then channel, target = "PARTY", nil end
+    if C_ChatInfo and C_ChatInfo.SendAddonMessage then
+        pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], channel, target)
+    elseif SendAddonMessage then
+        pcall(SendAddonMessage, PREFIX, m[2], channel, target)
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(SEND_GAP, Pump) else Pump() end
+end
+-- `to` is a friend's name, or "PARTY" for your group.
+local function Send(to, msg)
+    -- A newer state to the same place replaces one still waiting.
+    if string.sub(msg, 1, 2) == "S^" then
+        for i = #queue, 1, -1 do
+            if queue[i][1] == to and string.sub(queue[i][2], 1, 2) == "S^" and queue[i].old then table.remove(queue, i) end
+        end
+    end
+    queue[#queue + 1] = { to, msg }
+    if not sending then sending = true; Pump() end
+end
+GT.FriendsSend = Send
+
+local lastSent, seq = {}, 0
+local function SendState(to, force)
+    if to == "PARTY" then
+        if not GT.Opt("shareGroup") or #PartyMembers() == 0 then return end
+    elseif not GT.Opt("shareFriends") then
+        return
+    end
+    local gap = to == "PARTY" and PARTY_GAP or RESEND_GAP
+    if not force and lastSent[to] and Now() - lastSent[to] < gap then return end
+    lastSent[to] = Now()
+    for _, m in ipairs(queue) do if m[1] == to then m.old = true end end
+    local text = MyState()
+    seq = (seq % 999) + 1
+    local total = math.max(1, math.ceil(#text / CHUNK))
+    for i = 1, total do
+        Send(to, "S^" .. seq .. "^" .. i .. "/" .. total .. "^" .. string.sub(text, (i - 1) * CHUNK + 1, i * CHUNK))
+    end
+end
+GT.SendState = SendState
+
+-- Friends we know have the beta and are online.
+local known = {}
+local function SayHello(to) Send(to, "H^" .. VERSION) end
+local function HelloAll()
+    if GT.Opt("shareFriends") then
+        for name, f in pairs(FriendsList()) do
+            if f.online then SayHello(name) end
+        end
+    end
+    if GT.Opt("shareGroup") and #PartyMembers() > 0 then SayHello("PARTY") end
+end
+GT.FriendsHello = HelloAll
+
+local function AddFeed(who, itemID, name, where, level)
+    local feed = DB().feed
+    table.insert(feed, 1, { who = who, id = tonumber(itemID) or 0, item = name, where = where or "", at = Now(), level = tonumber(level) })
+    while #feed > FEED_MAX do table.remove(feed) end
+    Redraw()
+end
+GT.FriendsAddFeed = AddFeed
+
+-- Your state changed (a quest, your level, what you track): the group hears about it soon.
+local dirty = false
+local function Dirty()
+    if dirty then return end
+    dirty = true
+    local function go()
+        dirty = false
+        SendState("PARTY")
+        Redraw()
+    end
+    if C_Timer and C_Timer.After then C_Timer.After(PARTY_GAP, go) else go() end
+end
+GT.CoopDirty = Dirty
+
+-- Receiving ------------------------------------------------------------------------------
+
+local party = {}    -- groupmate name -> what they sent (not saved)
+local pieces = {}   -- sender .. channel -> { seq, got = { [i] = text }, total }
+
+local function OnMessage(prefix, text, channel, sender)
+    if prefix ~= PREFIX or type(text) ~= "string" then return end
+    local who = Short(sender)
+    if who == Me() then return end
+    local fromParty = channel == "PARTY"
+    if fromParty then
+        if not InParty(who) then return end
+    elseif not FriendsList()[who] then
+        return                              -- whispers only from friends
+    end
+    local kind = string.sub(text, 1, 2)
+    if kind == "H^" then
+        if fromParty then
+            SendState("PARTY", true)
+        else
+            known[who] = true
+            SendState(who, true)
+            if not (DB().friends[who] and DB().friends[who].fresh) then SayHello(who) end
+        end
+    elseif kind == "S^" then
+        if not fromParty then known[who] = true end
+        local s, i, total, body = string.match(text, "^S%^(%d+)%^(%d+)/(%d+)%^(.*)$")
+        if not s then return end
+        local key = who .. (fromParty and "@party" or "")
+        local p = pieces[key]
+        if not p or p.seq ~= s then p = { seq = s, got = {}, total = tonumber(total) }; pieces[key] = p end
+        p.got[tonumber(i)] = body
+        for n = 1, p.total do if not p.got[n] then return end end
+        pieces[key] = nil
+        local st = ReadState(table.concat(p.got))
+        if st then
+            st.seen = Now(); st.fresh = true
+            if fromParty then party[who] = st end
+            if FriendsList()[who] then DB().friends[who] = st end
+            Redraw()
+        end
+    elseif kind == "G^" then
+        local id, name, rest = string.match(text, "^G%^(%d+)%^([^%^]*)%^?(.*)$")
+        local where, lvl = string.match(rest or "", "^([^%^]*)%^?(%d*)$")
+        if id then
+            id = tonumber(id)
+            local isFriend = FriendsList()[who] ~= nil
+            if isFriend and GT.Opt("friendsFeed") then
+                -- One pickup can arrive twice (by whisper and in the group).
+                local top = DB().feed[1]
+                if not (top and top.who == who and top.id == id and Now() - (top.at or 0) < 10) then AddFeed(who, id, name, where, lvl) end
+            end
+            for _, st in pairs({ DB().friends[who], party[who] }) do
+                for _, r in ipairs(st.rows or {}) do if r.itemID == id then r.have = true end end
+                for _, d in ipairs(st.drops or {}) do if d.itemID == id then d.have = true end end
+            end
+            Redraw()
+        end
+    end
+end
+GT.FriendsOnMessage = OnMessage
+
+-- What a groupmate sent, by name (nil if they haven't, or don't have Gear Trail).
+function GT.PartyState(name) return party[name] end
+function GT.ClearParty() party = {} end
+
+-- Groupmates whose guides want this item and don't have it yet.
+function GT.GroupNeeders(itemID, name)
+    local out = {}
+    itemID = tonumber(itemID) or 0
+    local lname = name and string.lower(name) or nil
+    for _, m in ipairs(PartyMembers()) do
+        local st = party[m.name]
+        if st then
+            for _, d in ipairs(st.drops or {}) do
+                if not d.have and ((itemID > 0 and d.itemID == itemID) or (lname and string.lower(d.name or "") == lname)) then
+                    out[#out + 1] = m.name
+                    break
+                end
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+-- Your new pickups ------------------------------------------------------------------------
+
+-- Compares the guide items you own with last time: new ones go in the feed, to friends and to the group.
+local function CheckPickups(quiet)
+    local c = CharDB()
+    local changed = false
+    local seen = {}
+    local function one(id, name, where)
+        if id <= 0 or seen[id] then return end
+        seen[id] = true
+        if c.owned[id] or not Have(id) then return end
+        c.owned[id] = true
+        changed = true
+        if quiet then return end
+        local level = UnitLevel and UnitLevel("player") or nil
+        AddFeed(Me(), id, name, where or "", level)
+        local msg = "G^" .. id .. "^" .. Clean(name) .. "^" .. Clean(where or "") .. "^" .. (level or "")
+        if GT.Opt("shareFriends") then
+            for fname in pairs(known) do
+                local f = FriendsList()[fname]
+                if f and f.online then Send(fname, msg) end
+            end
+        end
+        if GT.Opt("shareGroup") and #PartyMembers() > 0 then Send("PARTY", msg) end
+    end
+    -- Where it came from: "Boss · Dungeon", or "Quest: name".
+    local function from(boss, place) return (boss ~= "" and place ~= "") and (boss .. " · " .. place) or (boss ~= "" and boss or place) end
+    for _, d in ipairs(MyDrops()) do one(d.itemID, d.name, from(d.boss or "", d.dungeon or "")) end
+    for _, r in ipairs(MyGear()) do one(r.itemID, r.name, from(r.boss or "", (r.where ~= "" and r.where) or r.source or "")) end
+    if changed and not quiet then
+        for fname in pairs(known) do SendState(fname) end
+        Dirty()
+    end
+    return changed
+end
+GT.FriendsCheckPickups = CheckPickups
+
+function GT.FriendsAgo(t)
+    local d = Now() - (t or 0)
+    if d < 90 then return "just now" end
+    if d < 3600 then return math.floor(d / 60) .. " min ago" end
+    if d < 86400 then local h = math.floor(d / 3600); return h .. (h == 1 and " hour ago" or " hours ago") end
+    local n = math.floor(d / 86400); return n == 1 and "yesterday" or (n .. " days ago")
+end
+
+-- Friends who have sent their gear and are still on your friends list, online first.
+function GT.FriendNames()
+    local list, out = FriendsList(), {}
+    for name in pairs(DB().friends) do if list[name] then out[#out + 1] = name end end
+    table.sort(out, function(a, b)
+        local oa, ob = list[a].online and 1 or 0, list[b].online and 1 or 0
+        if oa ~= ob then return oa > ob end
+        return a < b
+    end)
+    return out, list
+end
+
+-- Invite a friend to your group.
+function GT.InviteFriend(name)
+    if not name or name == "" then return false end
+    local fn = (C_PartyInfo and C_PartyInfo.InviteUnit) or InviteUnit
+    if not fn then return false end
+    local ok = pcall(fn, name)
+    if ok then GT.Say("Invited " .. name .. " to your group.") end
+    return ok
+end
+
+-- Tracking a quest changes what the group sees.
+local origTrack, origUntrack = GT.Track, GT.Untrack
+if origTrack then
+    GT.Track = function(r, ...)
+        local a, b = origTrack(r, ...)
+        -- The guide's quest, not just the step of its chain you're on.
+        GT.trackedEntry = GT.tracked and type(r) == "table" and (r.entry and r.entry.id or r.id) or nil
+        Dirty()
+        return a, b
+    end
+end
+if origUntrack then GT.Untrack = function(...) local a, b = origUntrack(...); GT.trackedEntry = nil; Dirty(); return a, b end end
+
+-- Events ---------------------------------------------------------------------------------
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("CHAT_MSG_ADDON")
+ev:RegisterEvent("FRIENDLIST_UPDATE")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
+ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+ev:RegisterEvent("GROUP_ROSTER_UPDATE")
+ev:RegisterEvent("QUEST_TURNED_IN")
+ev:RegisterEvent("QUEST_ACCEPTED")
+ev:RegisterEvent("QUEST_REMOVED")
+ev:RegisterEvent("PLAYER_LEVEL_UP")
+local wasOnline, wasParty = {}, {}
+ev:SetScript("OnEvent", function(_, event, ...)
+    if event == "PLAYER_LOGIN" then
+        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)
+        elseif RegisterAddonMessagePrefix then pcall(RegisterAddonMessagePrefix, PREFIX) end
+        for _, st in pairs(DB().friends) do st.fresh = nil end
+        CheckPickups(true)   -- what you already own isn't news
+        if C_FriendList and C_FriendList.ShowFriends then pcall(C_FriendList.ShowFriends) end
+        if C_Timer and C_Timer.After then C_Timer.After(5, HelloAll) else HelloAll() end
+        for name, f in pairs(FriendsList()) do wasOnline[name] = f.online end
+        for _, m in ipairs(PartyMembers()) do wasParty[m.name] = true end
+    elseif event == "CHAT_MSG_ADDON" then
+        OnMessage(...)
+    elseif event == "FRIENDLIST_UPDATE" then
+        -- Say hello to friends who just came online.
+        for name, f in pairs(FriendsList()) do
+            if f.online and not wasOnline[name] and GT.Opt("shareFriends") then SayHello(name) end
+            if not f.online then known[name] = nil end
+            wasOnline[name] = f.online
+        end
+        Redraw()
+    elseif event == "GROUP_ROSTER_UPDATE" then
+        -- Someone new in the group: say hello so they send their guide (and get yours).
+        local now, new = {}, false
+        for _, m in ipairs(PartyMembers()) do
+            now[m.name] = true
+            if not wasParty[m.name] then new = true end
+        end
+        for name in pairs(party) do if not now[name] then party[name] = nil end end
+        wasParty = now
+        if new and GT.Opt("shareGroup") then SayHello("PARTY") end
+        Redraw()
+    elseif event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" or event == "PLAYER_LEVEL_UP" then
+        Dirty()
+    else
+        CheckPickups(false)
+    end
+end)

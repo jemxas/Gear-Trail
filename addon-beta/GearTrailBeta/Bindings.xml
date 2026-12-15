@@ -1,0 +1,11 @@
+<Bindings>
+	<Binding name="GEARTRAILBETA_TOGGLE" header="GEARTRAILBETA" category="ADDONS">
+		GearTrailBeta_Toggle()
+	</Binding>
+	<Binding name="GEARTRAILBETA_FRIENDS" category="ADDONS">
+		GearTrailBeta_Toggle("friends")
+	</Binding>
+	<Binding name="GEARTRAILBETA_GROUP" category="ADDONS">
+		GearTrailBeta_Toggle("dungeons")
+	</Binding>
+</Bindings>

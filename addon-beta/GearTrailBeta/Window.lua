@@ -1,0 +1,2563 @@
+-- Gear Trail (Beta): the Gear Trail window.
+--
+--   Main                          Config
+--   My Gear Trail Path            Display / Behavior / Co-op, Reset to default
+--     Friends
+--   Guide
+--   Current group
+--     Dungeons
+--     Quests
+--
+-- It has a look of its own (the mockup's): dark panels, gold for what's picked,
+-- Barlow fonts (in Media, under the SIL Open Font License). It looks the same
+-- with or without Daylight UI.
+-- Opens with /gtbeta menu, the Window button on the Gear Trail tab, the add-on
+-- menu by the minimap, a data broker launcher, or a key you bind
+-- (Key Bindings > AddOns, unset to start with; a controller combo works there too).
+--
+-- Controller (gamepad mode): the D-pad moves, A picks, B closes, LB / RB switch
+-- pages, Y invites the friend you're on. The hint bar along the bottom only
+-- shows in gamepad mode.
+
+local ADDON, ns = ...
+if ns.off then return end
+local GT = ns.GT
+
+local W, H = 1240, 780         -- the mockup's shape; scaled down to fit smaller screens
+local HEAD_H, TABS_H = 56, 36  -- the title bar, and the Main / Config row under it
+local SIDE = 170               -- sidebar width
+local CX, CY = SIDE + 18, -(HEAD_H + TABS_H + 14)  -- where the pages start
+local CW = W - CX - 18
+local CH = H - (HEAD_H + TABS_H + 14) - 34 - 12
+
+local win, side, sideBtns, topTabs, hint, focusBox
+local panes, current, mainPane = {}, nil, "path"
+local nav, navAt = {}, 0
+local Refresh
+local SetHints, SetSubtitle  -- the hint bar and the line under the title (made with the window)
+
+-- Look -------------------------------------------------------------------------------------
+
+-- The window's own palette: the quest log's browns. Three areas: a lighter
+-- brown title and tab bar, a dark greyish-brown sidebar, and a lighter brown
+-- page with a parchment texture. Cards on the page are a deep brown, a little
+-- see-through so the parchment shows at the edges.
+local C = {
+    bg = { 0.165, 0.13, 0.094 }, panel = { 0.118, 0.09, 0.066, 0.9 }, side = { 0.125, 0.11, 0.094 },
+    top = { 0.247, 0.184, 0.122 }, page = { 0.678, 0.557, 0.392 },
+    line = { 0.369, 0.29, 0.196 }, gold = { 0.949, 0.722, 0.322 }, ink = { 0.957, 0.925, 0.871 },
+    label = { 0.80, 0.72, 0.58 }, off = { 0.60, 0.53, 0.43 }, pickBg = { 0.235, 0.176, 0.114 },
+    pickEdge = { 0.53, 0.42, 0.27 }, dark = { 0.086, 0.07, 0.055 }, none = { 0, 0, 0, 0 },
+    good = { 0.55, 0.85, 0.55 }, bad = { 0.93, 0.5, 0.44 }, redBg = { 0.227, 0.102, 0.071 }, redEdge = { 0.627, 0.29, 0.188 },
+    white = { 1, 1, 1 },
+}
+-- The parchment's tint over the texture (the page's lighter brown).
+local PAGE_TINT = { 0.80, 0.68, 0.52 }
+-- Text right on the parchment: the quest log's own inks (black titles, dark
+-- brown text), from the game when it has them.
+local PAPER_TITLE, PAPER_TEXT = { 0, 0, 0 }, { 0.18, 0.12, 0.06 }
+if type(GetMaterialTextColors) == "function" then
+    local ok, t, h = pcall(GetMaterialTextColors, "Parchment")
+    if ok and type(t) == "table" and type(h) == "table" and t[1] then PAPER_TEXT, PAPER_TITLE = t, h end
+end
+local PALETTE = { GOOD = C.good, WARN = C.gold, OFF = C.off, LABEL = C.label, INK = C.ink, BAD = C.bad }
+-- Always the window's own look (kept as a function so the look code reads the same everywhere).
+local function API() return true end
+local function Ink(name, fallback)
+    local c = PALETTE[name] or fallback
+    return c[1], c[2], c[3]
+end
+local GOOD, WARN, OFF, LABEL = C.good, C.gold, C.off, C.label
+local function Hex(name, fb)
+    local r, g, b = Ink(name, fb)
+    return string.format("|cff%02x%02x%02x", math.floor(r * 255), math.floor(g * 255), math.floor(b * 255))
+end
+
+-- Fonts: Barlow Condensed for titles and tabs, Barlow Semi Condensed for the rest.
+local MEDIA = "Interface\\AddOns\\" .. (ADDON or "GearTrailBeta") .. "\\Media\\"
+local FONT_SPEC = {
+    title = { "BarlowCondensed-Bold.ttf", 22 }, tab = { "BarlowCondensed-SemiBold.ttf", 16 },
+    head = { "BarlowSemiCondensed-SemiBold.ttf", 14 }, body = { "BarlowSemiCondensed-Medium.ttf", 14 },
+    small = { "BarlowSemiCondensed-Medium.ttf", 12 }, dim = { "BarlowSemiCondensed-Medium.ttf", 12 },
+    big = { "BarlowCondensed-Bold.ttf", 18 }, huge = { "BarlowCondensed-Bold.ttf", 34 },
+    tiny = { "BarlowSemiCondensed-Medium.ttf", 11 }, smallBold = { "BarlowSemiCondensed-SemiBold.ttf", 12 },
+}
+local FONT_COLOR = { title = C.white, tab = C.label, head = C.ink, body = C.ink, small = C.label, dim = C.off, big = C.white,
+    huge = C.white, tiny = C.off, smallBold = C.ink }
+local fonts = {}
+local function Font(kind)
+    kind = FONT_SPEC[kind] and kind or "body"
+    if fonts[kind] ~= nil then return fonts[kind] end
+    fonts[kind] = false
+    if type(CreateFont) == "function" then
+        local f = CreateFont("GearTrailBetaFont_" .. kind)
+        local spec = FONT_SPEC[kind]
+        local ok, res = pcall(f.SetFont, f, MEDIA .. spec[1], spec[2], "")
+        if not ok or res == false then
+            pcall(f.SetFont, f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", spec[2] - 2, "")
+        end
+        fonts[kind] = f
+    end
+    return fonts[kind]
+end
+
+-- kind: "title", "tab", "head", "body", "small", "dim", "big"
+local function Txt(parent, kind, width)
+    local t = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local f = Font(kind)
+    if f and t.SetFontObject then t:SetFontObject(f) end
+    local c = FONT_COLOR[kind or "body"] or C.ink
+    t:SetTextColor(c[1], c[2], c[3])
+    t:SetJustifyH("LEFT")
+    if width then
+        t:SetWidth(width)
+        if t.SetWordWrap then t:SetWordWrap(false) end   -- long names end in "..."
+    end
+    return t
+end
+
+-- A box with a background and a 1 px edge. f.Paint(bg, edge, noBottom) colours it.
+local function Box(f, thick)
+    local bg = f:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    local e = {}
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" },
+        { "TOPLEFT", "BOTTOMLEFT", "v" }, { "TOPRIGHT", "BOTTOMRIGHT", "v" } }) do
+        local t = f:CreateTexture(nil, "BORDER")
+        t:SetPoint(pts[1], f, pts[1]); t:SetPoint(pts[2], f, pts[2])
+        if pts[3] == "h" then t:SetHeight(thick or 1) else t:SetWidth(thick or 1) end
+        e[i] = t
+    end
+    function f.Paint(bgc, edge, noBottom)
+        bg:SetColorTexture(bgc[1], bgc[2], bgc[3], bgc[4] or 1)
+        for i, t in ipairs(e) do
+            t:SetColorTexture(edge[1], edge[2], edge[3], edge[4] or 1)
+            t:SetShown(not (noBottom and i == 2))
+        end
+    end
+    return f
+end
+
+-- A plain button: dark, with a thin edge. kind "danger" is the red Reset look.
+local function Btn(parent, label, w, h, kind)
+    local b = Box(CreateFrame("Button", nil, parent))
+    b:SetSize(w or 80, h or 24)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.08)
+    local fs = Txt(b, "head"); fs:SetPoint("CENTER", b, "CENTER", 0, 0); fs:SetJustifyH("CENTER")
+    if b.SetFontString then b:SetFontString(fs) end
+    b.label = fs
+    if kind == "danger" then
+        b.Paint(C.redBg, C.redEdge); fs:SetTextColor(1, 0.69, 0.6)
+    else
+        b.Paint(C.dark, C.line)
+    end
+    b:SetText(label)
+    return b
+end
+
+-- A list row (dungeons, quests, friends): a card that turns gold-edged when picked.
+local function Flat(parent, w, h)
+    local b = Box(CreateFrame("Button", nil, parent))
+    b:SetSize(w, h)
+    if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.05)
+    function b.Pick(on)
+        b.picked = on
+        if on then b.Paint(C.pickBg, C.gold) else b.Paint(C.panel, C.line) end
+    end
+    b.Pick(false)
+    return b
+end
+
+-- A tab you pick from a row (sections, milestones, setting choices): gold while picked.
+local function Pill(parent, w, h)
+    local b = Box(CreateFrame("Button", nil, parent))
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.07)
+    b.text = Txt(b, "head"); b.text:SetPoint("CENTER", b, "CENTER", 0, 0); b.text:SetJustifyH("CENTER")
+    function b.SetLabel(t) b.text:SetText(t) end
+    function b.Pick(on, dim)
+        b.picked = on
+        if on then
+            b.Paint(C.gold, C.gold); b.text:SetTextColor(0.08, 0.08, 0.09)
+        else
+            b.Paint(C.panel, C.line); b.text:SetTextColor(unpack(dim and C.off or C.ink))
+        end
+    end
+    b:SetSize(w, h)
+    b.Pick(false)
+    return b
+end
+
+-- Main / Config: the picked one joins the page below it.
+local function TopTab(parent, label)
+    local t = Box(CreateFrame("Button", nil, parent))
+    t:SetSize(116, 30)
+    t.text = Txt(t, "tab"); t.text:SetPoint("CENTER", t, "CENTER", 0, -1); t.text:SetText(label)
+    function t.Pick(on)
+        t.picked = on
+        if on then t.Paint(C.page, C.line, true); t.text:SetTextColor(PAPER_TITLE[1], PAPER_TITLE[2], PAPER_TITLE[3])
+        else t.Paint(C.none, C.none); t.text:SetTextColor(unpack(C.label)) end
+    end
+    t.Pick(false)
+    return t
+end
+
+-- A page button in the sidebar.
+local function NavBtn(parent, label, w, indent)
+    local b = Box(CreateFrame("Button", nil, parent))
+    b:SetSize(w, indent and 28 or 34)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.06)
+    b.text = Txt(b, indent and "small" or "head", w - (indent and 34 or 20))
+    b.text:SetPoint("LEFT", b, "LEFT", indent and 28 or 12, 0)
+    b.text:SetText(label)
+    function b.Pick(on)
+        b.picked = on
+        if on then
+            if indent then b.Paint(C.dark, C.none) else b.Paint(C.pickBg, C.pickEdge) end
+            b.text:SetTextColor(unpack(C.gold))
+        else
+            b.Paint(C.none, C.none); b.text:SetTextColor(unpack(indent and C.label or C.ink))
+        end
+    end
+    b.Pick(false)
+    return b
+end
+
+-- An on/off switch: a sliding toggle.
+local function Switch(parent, onClick)
+    local w = Box(CreateFrame("Button", nil, parent))
+    w:SetSize(48, 26)
+    w.knob = w:CreateTexture(nil, "ARTWORK"); w.knob:SetSize(20, 20)
+    function w.Set(on)
+        w.on = on
+        w.Paint(on and C.pickEdge or C.dark, on and C.gold or C.line)
+        w.knob:SetColorTexture(unpack(on and C.gold or C.off))
+        w.knob:ClearAllPoints(); w.knob:SetPoint("LEFT", w, "LEFT", on and 25 or 3, 0)
+    end
+    w:SetScript("OnClick", function() onClick(not w.on) end)
+    return w
+end
+
+-- A card: a panel with an edge.
+-- Fancy edges (subtle): a thin gold line just inside the edge, and a small gold
+-- scroll at each corner, like the quest log's frame. One corner image, turned
+-- for the other three.
+local CORNER = MEDIA .. "Corner"
+local CORNER_TC = { TOPLEFT = { 0, 1, 0, 1 }, TOPRIGHT = { 1, 0, 0, 1 }, BOTTOMLEFT = { 0, 1, 1, 0 }, BOTTOMRIGHT = { 1, 0, 1, 0 } }
+local FANCY_LINE = { 0.84, 0.67, 0.38, 0.32 }
+local function Fancy(f, size)
+    if f.fancy then return f end
+    size = size or 14
+    local parts = {}
+    for _, pts in ipairs({ { "TOPLEFT", "TOPRIGHT", 3, -3, -3, -3, "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", 3, 3, -3, 3, "h" },
+        { "TOPLEFT", "BOTTOMLEFT", 3, -3, 3, 3, "v" }, { "TOPRIGHT", "BOTTOMRIGHT", -3, -3, -3, 3, "v" } }) do
+        local t = f:CreateTexture(nil, "BORDER", nil, 2)
+        t:SetColorTexture(FANCY_LINE[1], FANCY_LINE[2], FANCY_LINE[3], FANCY_LINE[4])
+        t:SetPoint(pts[1], f, pts[1], pts[3], pts[4]); t:SetPoint(pts[2], f, pts[2], pts[5], pts[6])
+        if pts[7] == "h" then t:SetHeight(1) else t:SetWidth(1) end
+        parts[#parts + 1] = t
+    end
+    for corner, tc in pairs(CORNER_TC) do
+        local t = f:CreateTexture(nil, "OVERLAY", nil, 6)
+        t:SetTexture(CORNER)
+        t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+        t:SetSize(size, size)
+        local dx = corner:find("LEFT") and -1 or 1
+        local dy = corner:find("TOP") and 1 or -1
+        t:SetPoint(corner, f, corner, dx, dy)
+        parts[#parts + 1] = t
+    end
+    f.fancy = parts
+    return f
+end
+
+-- The character preview's backdrop: greys lit from the middle, like the
+-- game's character window (a solid grey if the game can't do gradients).
+local function GreyWell(f)
+    local top = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+    top:SetPoint("TOPLEFT", f, "TOPLEFT", 1, -1); top:SetPoint("BOTTOMRIGHT", f, "RIGHT", -1, 0)
+    local bot = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+    bot:SetPoint("TOPLEFT", f, "LEFT", 1, 0); bot:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -1, 1)
+    local dark, light = { 0.09, 0.09, 0.09 }, { 0.42, 0.42, 0.42 }
+    for _, t in ipairs({ top, bot }) do t:SetColorTexture(1, 1, 1, 1) end
+    local ok = CreateColor and pcall(function()
+        -- VERTICAL runs bottom colour to top colour.
+        top:SetGradient("VERTICAL", CreateColor(light[1], light[2], light[3], 1), CreateColor(0.22, 0.22, 0.22, 1))
+        bot:SetGradient("VERTICAL", CreateColor(dark[1], dark[2], dark[3], 1), CreateColor(light[1], light[2], light[3], 1))
+    end)
+    if not ok then top:SetColorTexture(0.3, 0.3, 0.3, 1); bot:SetColorTexture(0.2, 0.2, 0.2, 1) end
+    return f
+end
+
+local function Card(parent, w, h)
+    local c = Fancy(Box(CreateFrame("Frame", nil, parent)))
+    c:SetSize(w, h)
+    c.Paint(C.panel, C.line)
+    return c
+end
+
+local function Icon(id)
+    id = tonumber(id)
+    if not id or id <= 0 then return nil end
+    if C_Item and C_Item.GetItemIconByID then local ok, i = pcall(C_Item.GetItemIconByID, id); if ok and i then return i end end
+    if GetItemIcon then local ok, i = pcall(GetItemIcon, id); if ok and i then return i end end
+    return nil
+end
+local function Tip(self)
+    if not GameTooltip then return end
+    -- Beside the item, on whichever side has more room, so it never covers the
+    -- item you're looking at (cards on the right half get it on their left).
+    GameTooltip:SetOwner(self, "ANCHOR_NONE")
+    GameTooltip:ClearAllPoints()
+    local cx = self.GetCenter and select(1, self:GetCenter())
+    local mid = UIParent and UIParent.GetCenter and select(1, UIParent:GetCenter())
+    local s1, s2 = self.GetEffectiveScale and self:GetEffectiveScale(), UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()
+    if type(cx) == "number" and type(mid) == "number" and type(s1) == "number" and type(s2) == "number" and cx * s1 > mid * s2 then
+        GameTooltip:SetPoint("TOPRIGHT", self, "TOPLEFT", -8, 0)
+    else
+        GameTooltip:SetPoint("TOPLEFT", self, "TOPRIGHT", 8, 0)
+    end
+    if (self.itemID or 0) > 0 and GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemID)
+    elseif self.tipText then GameTooltip:SetText(self.tipText)
+    else GameTooltip:SetText(self.itemName or "") end
+    GameTooltip:Show()
+end
+local function Untip() if GameTooltip then GameTooltip:Hide() end end
+
+local function ClassName(c)
+    c = c or ""
+    if c == "" then return "" end
+    return c:sub(1, 1):upper() .. c:sub(2):lower()
+end
+local function ClassHex(c)
+    local t = RAID_CLASS_COLORS and RAID_CLASS_COLORS[string.upper(c or "")]
+    if t and t.r then return string.format("|cff%02x%02x%02x", math.floor(t.r * 255), math.floor(t.g * 255), math.floor(t.b * 255)) end
+    return "|cffffffff"
+end
+local function Me() return UnitName and UnitName("player") or "You" end
+local function Join(t) return table.concat(t, ", ") end
+
+-- A scrolling area with a child frame, for long lists and text, and a thin bar of its own.
+local function Scroller(parent, w, h)
+    local s = CreateFrame("ScrollFrame", nil, parent)
+    s:SetSize(w - 12, h)
+    local c = CreateFrame("Frame", nil, s)
+    c:SetSize(w - 16, 1)
+    s:SetScrollChild(c)
+    s.child = c
+    local bar = CreateFrame("Slider", nil, parent)
+    bar:SetPoint("TOPLEFT", s, "TOPRIGHT", 5, 0)
+    bar:SetPoint("BOTTOMLEFT", s, "BOTTOMRIGHT", 5, 0)
+    bar:SetWidth(5)
+    if bar.SetOrientation then bar:SetOrientation("VERTICAL") end
+    local track = bar:CreateTexture(nil, "BACKGROUND"); track:SetAllPoints(); track:SetColorTexture(unpack(C.dark))
+    local thumb = bar:CreateTexture(nil, "ARTWORK"); thumb:SetSize(5, 40); thumb:SetColorTexture(unpack(C.pickEdge))
+    if bar.SetThumbTexture then bar:SetThumbTexture(thumb) end
+    if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 0) end
+    if bar.SetValueStep then bar:SetValueStep(1) end
+    bar:SetScript("OnValueChanged", function(_, v) s:SetVerticalScroll(v or 0) end)
+    bar:Hide()
+    s.bar = bar
+    s.range = 0
+    local function To(v)
+        v = math.max(0, math.min(s.range, v))
+        s:SetVerticalScroll(v)
+        if bar.SetValue then bar:SetValue(v) end
+    end
+    s:EnableMouseWheel(true)
+    s:SetScript("OnMouseWheel", function(self, d) To((self:GetVerticalScroll() or 0) - d * 60) end)
+    function s.Done(height)
+        c:SetHeight(math.max(1, height or 1))
+        s.range = math.max(0, (height or 0) - h)
+        if bar.SetMinMaxValues then bar:SetMinMaxValues(0, s.range) end
+        bar:SetShown(s.range > 0)
+        To(s:GetVerticalScroll() or 0)
+    end
+    return s
+end
+
+-- Controller ---------------------------------------------------------------------------------
+
+-- Gamepad mode: on while you're using the controller, off as soon as you use the
+-- mouse or keyboard (the game says which with GAME_PAD_ACTIVE_CHANGED). Having a
+-- controller plugged in or the gamepad setting on isn't enough.
+local padActive = false
+-- At login nobody has said yet: the scale switcher (if you use it) knows which mode you're in.
+local function GuessPad()
+    local S = _G.WoWGamepadScaleSwitcher
+    if type(S) == "table" and type(S.Mode) == "function" then
+        local ok, m = pcall(S.Mode)
+        if ok and m == "gamepad" then return true end
+    end
+    return false
+end
+local function PadOn() return padActive end
+GT.PadOn = PadOn
+
+-- What the D-pad moves between: the visible buttons a page registered, in order.
+local function Nav(b) if b then nav[#nav + 1] = b end; return b end
+-- The game's own controller navigation for windows (its yellow arrow, A to
+-- click, B to close), when its gamepad UI is on. The window joins it like the
+-- game's own windows; Gear Trail then only adds the shoulders, triggers, X and Y.
+local function Manager()
+    if type(InputUtil) ~= "table" or type(InputUtil.IsGamepadUIEnabled) ~= "function" then return nil end
+    local ok, on = pcall(InputUtil.IsGamepadUIEnabled)
+    if not (ok and on) then return nil end
+    return type(GamepadMode) == "table" and GamepadMode.FrameControlsManager or nil
+end
+GT.WindowManager = Manager
+-- Joining the game's navigation sent its cursor roaming outside the window and
+-- clicked nothing, so the window keeps its own: a gold box you move with the
+-- D-pad, A to click, B to close. (Kept off; Manager() stays for reference.)
+local USE_GAME_NAV = false
+local managed = false
+
+-- The controller's box counts as hovering: the button it's on gets its OnEnter
+-- (an item's tooltip, with Gear Trail's highlight) and the one it left its OnLeave.
+local padHover
+local function HoverTo(b)
+    if b == padHover then return end
+    local old = padHover
+    padHover = b
+    if old and old.GetScript then
+        local leave = old:GetScript("OnLeave")
+        if leave then pcall(leave, old) end
+    end
+    if b and b.GetScript then
+        local enter = b:GetScript("OnEnter")
+        if enter then pcall(enter, b) end
+    end
+end
+GT.WindowHoverTo = HoverTo
+
+local function ShowFocus()
+    if not focusBox then return end
+    if managed then focusBox:Hide(); HoverTo(nil); return end
+    local b = nav[navAt]
+    if not (PadOn() and b and b:IsVisible()) then focusBox:Hide(); HoverTo(nil); return end
+    HoverTo(b)
+    focusBox:ClearAllPoints()
+    focusBox:SetPoint("TOPLEFT", b, "TOPLEFT", -2, 2)
+    focusBox:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
+    focusBox:Show()
+end
+-- On screen, where a button's middle is (nil if it isn't laid out).
+local function Mid(b)
+    local l, r, t, bo = b:GetLeft(), b:GetRight(), b:GetTop(), b:GetBottom()
+    if not (type(l) == "number" and type(r) == "number" and type(t) == "number" and type(bo) == "number") then return nil end
+    return (l + r) / 2, (t + bo) / 2
+end
+
+-- Keeps a button in view in the scrolling area it's in.
+local function Reveal(b)
+    local f = current and panes[current] and panes[current].frame
+    local s = f and f.scroll
+    if not (s and b and s.child) then return end
+    local p = b
+    while p and p ~= s.child do p = p.GetParent and p:GetParent() or nil end
+    if not p then return end
+    local st, sb, bt, bb = s:GetTop(), s:GetBottom(), b:GetTop(), b:GetBottom()
+    if not (st and sb and bt and bb) then return end
+    local v = s:GetVerticalScroll() or 0
+    if bt > st then v = v - (bt - st) - 6 elseif bb < sb then v = v + (sb - bb) + 6 else return end
+    v = math.max(0, math.min(s.range or v, v))
+    s:SetVerticalScroll(v)
+    if s.bar and s.bar.SetValue then s.bar:SetValue(v) end
+end
+
+-- d: -1 / 1 runs through the list in order; dx, dy (screen directions) goes
+-- to the nearest button that way, so the D-pad moves like it looks.
+local function Move(d, dx, dy)
+    local live = {}
+    for i, b in ipairs(nav) do if b:IsVisible() then live[#live + 1] = i end end
+    if #live == 0 then navAt = 0; ShowFocus(); return end
+    local from = nav[navAt]
+    local fx, fy = nil, nil
+    if from and from:IsVisible() then fx, fy = Mid(from) end
+    if dx and fx then
+        local best, score = nil, nil
+        for _, i in ipairs(live) do
+            local b = nav[i]
+            if b ~= from then
+                local x, y = Mid(b)
+                if x then
+                    local ax, ay = (x - fx) * dx, (y - fy) * dy
+                    -- Ahead in that direction; the straighter the better.
+                    local ahead = dx ~= 0 and ax or ay
+                    local side = dx ~= 0 and math.abs(y - fy) or math.abs(x - fx)
+                    if ahead > 2 then
+                        local sc = ahead + side * 2
+                        if not score or sc < score then best, score = i, sc end
+                    end
+                end
+            end
+        end
+        if best then navAt = best; Reveal(nav[navAt]); ShowFocus() end
+        return
+    end
+    local pos = 1
+    for k, i in ipairs(live) do if i == navAt then pos = k end end
+    if navAt == 0 or not from then pos = (d or 1) > 0 and 0 or 1 end
+    pos = ((pos - 1 + (d or 1)) % #live) + 1
+    navAt = live[pos]
+    Reveal(nav[navAt])
+    ShowFocus()
+end
+GT.WindowMove = Move
+function GT.WindowFocused() return nav[navAt] end
+
+-- Pages -----------------------------------------------------------------------------------
+
+-- The sidebar: Main's pages, or Config's sections.
+local SIDEBAR = {
+    main = {
+        { key = "path", label = "My Gear Trail Path" },
+        { key = "guide", label = "Guide" },
+        { key = "friends", label = "Friends" },
+        { key = "group", label = "Current group" },
+        { key = "dungeons", label = "Dungeons", indent = true },
+        { key = "quests", label = "Quests", indent = true },
+    },
+    config = {
+        { key = "display", label = "Display" },
+        { key = "behavior", label = "Behavior" },
+        { key = "coop", label = "Co-op" },
+    },
+}
+local cfgSec = "display"
+local sideHeads = {}
+
+local function Pane(key)
+    local p = panes[key]
+    if p.frame then return p.frame end
+    local f = CreateFrame("Frame", nil, win)
+    f:SetPoint("TOPLEFT", win, "TOPLEFT", CX, CY)
+    f:SetSize(CW, CH)
+    f:Hide()
+    p.frame = f
+    p.build(f)
+    return f
+end
+
+local function Show(key)
+    key = panes[key] and key or "path"
+    for k, p in pairs(panes) do if p.frame and k ~= key then p.frame:Hide() end end
+    current = key
+    if key ~= "config" then mainPane = key end
+    local f = Pane(key)
+    f:Show()
+    local mode = key == "config" and "config" or "main"
+    topTabs[1].Pick(mode == "main"); topTabs[2].Pick(mode == "config")
+    for _, b in ipairs(sideBtns) do
+        b:SetShown(b.mode == mode)
+        b.Pick(b.key == (mode == "config" and cfgSec or key) or (b.key == "group" and (key == "dungeons" or key == "quests")))
+    end
+    for _, h in ipairs(sideHeads) do h:SetShown(h.mode == mode) end
+    navAt = 0
+    Refresh()
+    -- The controller stays on the page button you picked.
+    for i, b in ipairs(nav) do if b.picked and b.mode == mode then navAt = i end end
+    ShowFocus()
+end
+
+-- Config's sections.
+local function ShowSection(sec)
+    cfgSec = sec
+    Show("config")
+end
+GT.WindowSection = function(sec) if sec then ShowSection(sec) end return cfgSec end
+GT.WindowShow = Show
+function GT.WindowPane() return current end
+
+-- LT / RT: the sidebar's next or previous page (or Config section).
+local function Step(d)
+    local mode = current == "config" and "config" or "main"
+    local list = {}
+    for _, it in ipairs(SIDEBAR[mode]) do if it.key and it.key ~= "group" then list[#list + 1] = it.key end end
+    local at = 1
+    for i, k in ipairs(list) do if k == (mode == "config" and cfgSec or current) then at = i end end
+    local nxt = list[((at - 1 + d) % #list) + 1]
+    if mode == "config" then ShowSection(nxt) else Show(nxt) end
+end
+
+Refresh = function()
+    if not (win and win:IsShown() and current) then return end
+    nav = {}
+    -- The sidebar comes first for the D-pad. Main / Config are LB / RB only,
+    -- like the quest log's tabs: the D-pad never lands on them.
+    for _, b in ipairs(sideBtns) do if b:IsShown() then Nav(b) end end
+    local ok, err = pcall(panes[current].refresh, panes[current].frame)
+    if not ok and geterrorhandler then geterrorhandler()(err) end
+    hint:SetShown(PadOn() and GT.Opt("padHints") and true or false)
+    if hint:IsShown() then SetHints(current) end
+    SetSubtitle()
+    if managed and not InCombatLockdown() then
+        local navg = _G.SmartNavigation
+        if type(navg) == "table" then
+            if navg.RefreshButtonGroups then pcall(navg.RefreshButtonGroups, navg, win) end
+            local f = panes[current] and panes[current].frame
+            local sc = f and (f.scroll or f.feedScroll)
+            if sc and navg.SetScrollFrameForFrame then pcall(navg.SetScrollFrameForFrame, navg, win, sc) end
+        end
+    end
+    if navAt > #nav then navAt = 0 end
+    ShowFocus()
+end
+GT.WindowRefresh = Refresh
+
+-- Your guide and everyone's states --------------------------------------------------------
+
+local function Guide() return GT.ActiveGuide and GT.ActiveGuide() end
+
+-- You plus groupmates who sent their guide, as state tables (see Friends.lua).
+local function People()
+    local me = GT.MyStateTable()
+    me.name, me.isMe, me.level = Me(), true, UnitLevel and UnitLevel("player") or me.level
+    local out = { me }
+    for _, m in ipairs(GT.PartyMembers()) do
+        local st = GT.PartyState(m.name)
+        if st then st.name = m.name; out[#out + 1] = st end
+    end
+    return out
+end
+GT.People = People
+local function Who(p) return p.name end
+
+local function Norm(s)
+    s = string.lower(s or "")
+    s = string.gsub(s, "^the ", "")
+    return (string.gsub(s, "[^%a]", ""))
+end
+
+-- Dungeons from everyone's guides: who still needs what, boss by boss, and who's the right level.
+function GT.PlanDungeons(people)
+    local byKey, list = {}, {}
+    for _, p in ipairs(people) do
+        for _, d in ipairs(p.drops or {}) do
+            if (d.dungeon or "") ~= "" then
+                local k = Norm(d.dungeon)
+                local D = byKey[k]
+                if not D then
+                    D = { key = k, name = d.dungeon, bosses = {}, bossOrder = {}, need = {}, drops = 0 }
+                    byKey[k] = D; list[#list + 1] = D
+                end
+                if (d.level or 0) > 0 and (not D.level or d.level < D.level) then D.level = d.level end
+                if (d.level or 0) > 0 and (not D.maxLevel or d.level > D.maxLevel) then D.maxLevel = d.level end
+                if not d.have then
+                    local bn = d.boss ~= "" and d.boss or "Other drops"
+                    local B = D.bosses[bn]
+                    if not B then B = { name = bn, items = {}, order = {} }; D.bosses[bn] = B; D.bossOrder[#D.bossOrder + 1] = bn end
+                    local ik = (d.itemID or 0) > 0 and d.itemID or string.lower(d.name or "")
+                    local I = B.items[ik]
+                    if not I then I = { name = d.name, itemID = d.itemID, who = {} }; B.items[ik] = I; B.order[#B.order + 1] = ik end
+                    I.who[#I.who + 1] = Who(p)
+                    D.need[p.name] = (D.need[p.name] or 0) + 1
+                    D.drops = D.drops + 1
+                end
+            end
+        end
+    end
+    local out = {}
+    for _, D in ipairs(list) do
+        D.ready, D.under = {}, {}
+        for _, p in ipairs(people) do
+            if D.need[p.name] then
+                if not D.level or (p.level or 0) >= D.level - 2 then D.ready[#D.ready + 1] = p else D.under[#D.under + 1] = p end
+            end
+        end
+        if D.drops > 0 then out[#out + 1] = D end
+    end
+    -- Most people who need gear and are the right level first, then fewest under level, then most drops.
+    table.sort(out, function(a, b)
+        if #a.ready ~= #b.ready then return #a.ready > #b.ready end
+        if #a.under ~= #b.under then return #a.under < #b.under end
+        if a.drops ~= b.drops then return a.drops > b.drops end
+        return (a.level or 0) < (b.level or 0)
+    end)
+    return out
+end
+
+-- Quests from everyone's guides: tracked by anyone first, then the most people who still need them.
+function GT.PlanQuests(people)
+    local byId, list = {}, {}
+    for _, p in ipairs(people) do
+        for _, q in ipairs(p.quests or {}) do
+            local Q = byId[q.id]
+            if not Q then
+                Q = { id = q.id, name = q.name, level = q.level, who = {}, trackers = {}, open = 0 }
+                byId[q.id] = Q; list[#list + 1] = Q
+            end
+            if (Q.name or "") == "" then Q.name = q.name end
+            Q.who[#Q.who + 1] = { p = p, state = q.state, item = q.item, at = q.at, of = q.of, zone = q.zone }
+            if q.state < 2 then Q.open = Q.open + 1 end
+        end
+    end
+    for _, p in ipairs(people) do
+        local Q = (p.tracked or 0) > 0 and byId[p.tracked]
+        if Q then Q.trackers[#Q.trackers + 1] = Who(p) end
+    end
+    local out = {}
+    for _, Q in ipairs(list) do if Q.open > 0 then out[#out + 1] = Q end end
+    table.sort(out, function(a, b)
+        if (#a.trackers > 0) ~= (#b.trackers > 0) then return #a.trackers > 0 end
+        if a.open ~= b.open then return a.open > b.open end
+        if (a.level or 0) ~= (b.level or 0) then return (a.level or 0) < (b.level or 0) end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- The dungeon you're in, if any.
+local function InstanceName()
+    if not GetInstanceInfo then return nil end
+    local ok, name, kind = pcall(GetInstanceInfo)
+    if ok and name and kind == "party" then return name end
+    return nil
+end
+GT.InstanceName = InstanceName
+local function Matches(a, b)
+    a, b = Norm(a), Norm(b)
+    if a == "" or b == "" then return false end
+    return a == b or string.find(a, b, 1, true) ~= nil or string.find(b, a, 1, true) ~= nil
+end
+GT.SameDungeon = Matches
+
+-- Shared bits ------------------------------------------------------------------------------
+
+-- More colours from the mockup.
+local K = {
+    haveBg = { 0.10, 0.125, 0.082, 0.92 }, haveEdge = { 0.30, 0.45, 0.26 }, emptyEdge = { 0.29, 0.259, 0.227 },
+    haveChip = { 0.13, 0.20, 0.12 }, needChip = { 0.26, 0.20, 0.11 }, well = { 0.07, 0.055, 0.04 },
+    row = { 0.15, 0.115, 0.085 }, rowEdge = { 0.26, 0.20, 0.14 }, clashBg = { 0.24, 0.12, 0.09 },
+    clash = { 0.929, 0.502, 0.439 }, model = { 0.06, 0.047, 0.035 }, tracked = { 0.17, 0.13, 0.09 },
+    -- Empty and not-yet-unlocked: grey, not brown.
+    -- The open drop-down under a dungeon or quest: the Friends feed bar's grey-brown.
+    drop = { 0.18, 0.161, 0.133 }, dropEdge = { 0.341, 0.306, 0.267 },
+    empty = { 0.122, 0.106, 0.09 }, emptyIcon = { 0.09, 0.075, 0.059 }, emptyInk = { 0.61, 0.573, 0.522 },
+}
+local ABBR = { Head = "HD", Neck = "NK", Shoulder = "SH", Back = "BK", Chest = "CH", Wrist = "WR", Hands = "HN", Waist = "WA",
+    Legs = "LG", Feet = "FT", ["Finger 1"] = "R1", ["Finger 2"] = "R2", ["Trinket 1"] = "T1", ["Trinket 2"] = "T2",
+    ["Main Hand"] = "MH", ["Off Hand"] = "OH", Ranged = "RG" }
+local SLOT_LABEL = { Shoulder = "Shoulders", ["Main Hand"] = "Main hand", ["Off Hand"] = "Off hand" }
+local function SlotLabel(s) return SLOT_LABEL[s] or s end
+
+-- A set of frames made once and reused: Get() hands out the next one.
+local function Pool(make)
+    local p = { list = {}, n = 0 }
+    function p.Reset() for _, f in ipairs(p.list) do f:Hide() end; p.n = 0 end
+    function p.Get()
+        p.n = p.n + 1
+        local f = p.list[p.n]
+        if not f then f = make(p.n); p.list[p.n] = f end
+        f:ClearAllPoints()
+        f:Show()
+        return f
+    end
+    return p
+end
+
+-- Drawing straight onto a frame (cards, rows, text), reused on every redraw.
+local function Canvas(host)
+    local cv = { tex = {}, nt = 0, fs = {}, nf = {}, host = host }
+    function cv.Reset()
+        for _, t in ipairs(cv.tex) do t:Hide() end
+        cv.nt = 0
+        for _, t in ipairs(cv.ctex or {}) do t:Hide() end
+        cv.nc = 0
+        for _, list in pairs(cv.fs) do for _, f in ipairs(list) do f:Hide() end end
+        cv.nf = {}
+    end
+    -- A filled rectangle; layer orders cards under rows under text.
+    function cv.Rect(x, y, w, h, c, layer, sub)
+        cv.nt = cv.nt + 1
+        local t = cv.tex[cv.nt]
+        if not t then t = host:CreateTexture(nil, "BACKGROUND"); cv.tex[cv.nt] = t end
+        t:SetDrawLayer(layer or "BACKGROUND", sub or 0)
+        t:SetColorTexture(c[1], c[2], c[3], c[4] or 1)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", host, "TOPLEFT", x, y)
+        t:SetSize(math.max(1, w), math.max(1, h))
+        t:Show()
+        return t
+    end
+    -- A card: background and a 1 px edge, with the fancy inner line and corners
+    -- (fancy = false for small boxes inside cards).
+    cv.ctex, cv.nc = {}, 0
+    local function corner(x, y, size, tc)
+        cv.nc = cv.nc + 1
+        local t = cv.ctex[cv.nc]
+        if not t then t = host:CreateTexture(nil, "ARTWORK", nil, 6); t:SetTexture(CORNER); cv.ctex[cv.nc] = t end
+        t:SetTexCoord(tc[1], tc[2], tc[3], tc[4])
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", host, "TOPLEFT", x, y); t:SetSize(size, size)
+        t:Show()
+    end
+    function cv.Box(x, y, w, h, bg, edge, layer, fancy)
+        layer = layer or "BACKGROUND"
+        cv.Rect(x, y, w, h, bg, layer, 0)
+        cv.Rect(x, y, w, 1, edge, layer, 1); cv.Rect(x, y - h + 1, w, 1, edge, layer, 1)
+        cv.Rect(x, y, 1, h, edge, layer, 1); cv.Rect(x + w - 1, y, 1, h, edge, layer, 1)
+        if fancy == false or w < 40 or h < 24 then return end
+        local L = FANCY_LINE
+        cv.Rect(x + 3, y - 3, w - 6, 1, L, layer, 2); cv.Rect(x + 3, y - h + 4, w - 6, 1, L, layer, 2)
+        cv.Rect(x + 3, y - 3, 1, h - 6, L, layer, 2); cv.Rect(x + w - 4, y - 3, 1, h - 6, L, layer, 2)
+        local z = 14
+        corner(x - 1, y + 1, z, CORNER_TC.TOPLEFT); corner(x + w - z + 1, y + 1, z, CORNER_TC.TOPRIGHT)
+        corner(x - 1, y - h + z - 1, z, CORNER_TC.BOTTOMLEFT); corner(x + w - z + 1, y - h + z - 1, z, CORNER_TC.BOTTOMRIGHT)
+    end
+    -- Text; returns the font string and its height. wrap = true lets it run onto more lines.
+    function cv.Text(kind, x, y, w, text, color, wrap, justify)
+        cv.fs[kind] = cv.fs[kind] or {}
+        local i = (cv.nf[kind] or 0) + 1
+        cv.nf[kind] = i
+        local f = cv.fs[kind][i]
+        if not f then f = Txt(host, kind); cv.fs[kind][i] = f end
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", host, "TOPLEFT", x, y)
+        if w then f:SetWidth(w) end
+        if f.SetWordWrap then f:SetWordWrap(wrap and true or false) end
+        f:SetJustifyH(justify or "LEFT")
+        local c = color or FONT_COLOR[kind] or C.ink
+        f:SetTextColor(c[1], c[2], c[3])
+        f:SetText(text or "")
+        f:Show()
+        local h = f:GetStringHeight() or 0
+        if type(h) ~= "number" or h <= 0 then h = 14 end
+        return f, h
+    end
+    return cv
+end
+
+-- A small rounded label (who needs it, "Tracked by", "Need").
+local function ChipFrame(parent)
+    local c = Box(CreateFrame("Frame", nil, parent))
+    c:SetSize(40, 20)
+    c.text = Txt(c, "small"); c.text:SetPoint("CENTER", c, "CENTER", 0, 0); c.text:SetJustifyH("CENTER")
+    function c.Set(text, fg, bg, edge)
+        c.text:SetText(text)
+        c.text:SetTextColor(fg[1], fg[2], fg[3])
+        c.Paint(bg, edge or bg)
+        local w = c.text:GetStringWidth()
+        if type(w) ~= "number" or w <= 0 then w = #text * 6 end
+        c:SetWidth(w + 16)
+    end
+    return c
+end
+
+-- A thin progress bar.
+local function Bar(parent, h)
+    local b = CreateFrame("Frame", nil, parent)
+    b:SetHeight(h or 10)
+    b.track = b:CreateTexture(nil, "BACKGROUND"); b.track:SetAllPoints(); b.track:SetColorTexture(unpack(K.rowEdge))
+    b.fill = b:CreateTexture(nil, "ARTWORK"); b.fill:SetPoint("TOPLEFT"); b.fill:SetPoint("BOTTOMLEFT")
+    function b.Set(frac, c)
+        local w = b:GetWidth()
+        if type(w) ~= "number" or w <= 0 then w = 100 end
+        frac = math.max(0, math.min(1, frac or 0))
+        b.fill:SetWidth(math.max(1, w * frac))
+        b.fill:SetColorTexture(c[1], c[2], c[3], 1)
+        b.fill:SetShown(frac > 0)
+    end
+    return b
+end
+
+-- A small up / down arrow.
+local function Arrow(parent)
+    local t = parent:CreateTexture(nil, "OVERLAY")
+    t:SetSize(14, 14)
+    function t.Set(open)
+        t:SetTexture(open and "Interface\\Buttons\\Arrow-Up-Up" or "Interface\\Buttons\\Arrow-Down-Up")
+        t:SetVertexColor(C.gold[1], C.gold[2], C.gold[3])
+    end
+    t.Set(false)
+    return t
+end
+
+-- Your groupmates along the top: name and class, or an empty spot.
+local function PartyChips(f, y)
+    local chips = {}
+    for i = 1, 5 do
+        local c = Box(CreateFrame("Frame", nil, f))
+        c:SetHeight(30)
+        c.name = Txt(c, "head"); c.name:SetPoint("LEFT", c, "LEFT", 12, 0)
+        c.cls = Txt(c, "small"); c.cls:SetPoint("LEFT", c.name, "RIGHT", 6, 0)
+        chips[i] = c
+    end
+    function chips.Set(people)
+        local byName = {}
+        for _, p in ipairs(people) do byName[p.name] = p end
+        local names = { Me() }
+        local members = GT.PartyMembers()
+        for _, m in ipairs(members) do names[#names + 1] = m.name end
+        local x = 0
+        for i = 1, 5 do
+            local c, p = chips[i], byName[names[i] or ""]
+            if p then
+                c.Paint(C.panel, C.line)
+                c.name:SetText(p.name); c.name:SetTextColor(unpack(C.ink))
+                c.cls:SetText(ClassName(p.class) .. " " .. (p.level or "?")); c.cls:SetTextColor(unpack(C.label))
+            else
+                -- Open spots, and groupmates without Gear Trail (Beta).
+                -- The same grey-brown as the empty gear slots.
+                c.Paint({ 0.165, 0.145, 0.122 }, { 0.337, 0.302, 0.263 })   -- a shade lighter than the empty gear slots
+                c.name:SetText("Empty"); c.name:SetTextColor(unpack(K.emptyInk))
+                c.cls:SetText(names[i] and "(no Gear Trail)" or ""); c.cls:SetTextColor(unpack(K.emptyInk))
+            end
+            local w1, w2 = c.name:GetStringWidth(), c.cls:GetStringWidth()
+            if type(w1) ~= "number" then w1 = 40 end
+            if type(w2) ~= "number" then w2 = 40 end
+            local w = 24 + w1 + (c.cls:GetText() ~= "" and (6 + w2) or 0)
+            c:SetWidth(w)
+            c:ClearAllPoints()
+            c:SetPoint("TOPLEFT", f, "TOPLEFT", x, y or 0)
+            x = x + w + 8
+        end
+    end
+    return chips
+end
+
+local function BracketLabel(b) return b == "bis" and "pre-raid best in slot" or ("level " .. b) end
+local function MilestoneLevel(b) return b == "bis" and 60 or tonumber(b) end
+
+-- The milestone you're on now: the highest one you've reached (20 until then).
+local function CurrentMilestone(level)
+    local cur = "20"
+    for _, m in ipairs(GT.MILESTONES) do
+        if (level or 1) >= MilestoneLevel(m[1]) then cur = m[1] end
+    end
+    return cur
+end
+GT.CurrentMilestone = CurrentMilestone
+
+-- 20 / 30 / 40 / 50 / BiS chips for a friend's gear. `onPick(bracket)`.
+local function Chips(parent, onPick)
+    local chips = {}
+    for i, m in ipairs(GT.MILESTONES) do
+        local c = Pill(parent, 50, 24)
+        c.bracket, c.label = m[1], m[2]
+        c.SetLabel(m[2])
+        c:SetScript("OnClick", function(self) onPick(self.bracket) end)
+        if i == 1 then c:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0) else c:SetPoint("LEFT", chips[i - 1], "RIGHT", 6, 0) end
+        chips[i] = c
+    end
+    function chips.Set(picked, now)
+        local reached = true
+        for _, c in ipairs(chips) do
+            c.Pick(c.bracket == picked, not reached)
+            if c.bracket == now then reached = false end
+        end
+    end
+    return chips
+end
+
+-- My Gear Trail Path -----------------------------------------------------------------------
+
+local LEFT_SLOTS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Main Hand", "Off Hand", "Ranged" }
+local RIGHT_SLOTS = { "Hands", "Waist", "Legs", "Feet", "Finger 1", "Finger 2", "Trinket 1", "Trinket 2" }
+local pathBracket
+local SLOT_H, SLOT_GAP = 50, 6
+local CENTER_W = 190
+local dungeonOpen       -- a dungeon picked to preview (its key)
+
+-- Where a gear piece comes from, as one line.
+local function FromLine(r)
+    local where = (r.where and r.where ~= "") and r.where or (r.source or "")
+    if (r.questID or 0) > 0 then
+        local q = r.where ~= "" and r.where or r.source
+        return "Quest: " .. (q or "")
+    end
+    if r.boss and r.boss ~= "" then return r.boss .. " · " .. where end
+    return where
+end
+
+-- One slot card.
+local function SlotCard(parent, w)
+    local b = Fancy(Box(CreateFrame("Button", nil, parent)))
+    b:SetSize(w, SLOT_H)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.04)
+    b.iconBox = Box(CreateFrame("Frame", nil, b)); b.iconBox:SetSize(38, 38); b.iconBox:SetPoint("LEFT", b, "LEFT", 8, 0)
+    b.icon = b.iconBox:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    if b.icon.SetTexCoord then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    b.abbr = Txt(b.iconBox, "small"); b.abbr:SetPoint("CENTER", b.iconBox, "CENTER", 0, 0); b.abbr:SetJustifyH("CENTER")
+    local tw = w - 38 - 8 - 12 - 118
+    b.slot = Txt(b, "tiny", tw); b.slot:SetPoint("TOPLEFT", b.iconBox, "TOPRIGHT", 10, 1)
+    b.name = Txt(b, "head", tw); b.name:SetPoint("TOPLEFT", b.slot, "BOTTOMLEFT", 0, -1)
+    b.src = Txt(b, "small", tw); b.src:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -1)
+    b.chip = ChipFrame(b); b.chip:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, -7)
+    b.check = b.chip:CreateTexture(nil, "OVERLAY"); b.check:SetSize(12, 12)
+    b.check:SetTexture("Interface\\RAIDFRAME\\ReadyCheck-Ready"); b.check:SetPoint("RIGHT", b.chip.text, "LEFT", -2, 0)
+    b.next = Txt(b, "tiny", 118); b.next:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 7); b.next:SetJustifyH("RIGHT")
+    b.next:SetTextColor(unpack(C.off)); b.next:SetAlpha(0.75)
+    b:SetScript("OnEnter", Tip); b:SetScript("OnLeave", Untip)
+    function b.Fill(slot, r, nxt)
+        b.slot:SetText(string.upper(SlotLabel(slot)))
+        b.abbr:SetText(ABBR[slot] or "")
+        b.r = r
+        if r then
+            local icon = Icon(r.itemID)
+            b.icon:SetTexture(icon); b.icon:SetShown(icon ~= nil); b.abbr:SetShown(icon == nil)
+            local c = r.have and C.good or C.gold
+            local edge = r.have and K.haveEdge or C.pickEdge
+            b.Paint(r.have and K.haveBg or C.panel, edge)
+            b.iconBox.Paint(C.dark, edge)
+            b.abbr:SetTextColor(c[1], c[2], c[3])
+            b.name:SetText(r.name or ""); b.name:SetTextColor(c[1], c[2], c[3])
+            b.src:SetText(FromLine(r))
+            if r.have then
+                b.chip.Set("  Have it", C.good, K.haveChip); b.check:Show()
+            else
+                b.chip.Set("Need", C.gold, K.needChip); b.check:Hide()
+            end
+            b.chip:Show()
+            b:SetAlpha(1)
+            b.itemID, b.itemName = r.itemID, r.name
+        else
+            b.icon:Hide(); b.abbr:Show()
+            -- Empty slots: a solid, darker card (not see-through) so they don't look washed out on the parchment.
+            b.Paint(K.empty, K.emptyEdge); b.iconBox.Paint(K.emptyIcon, K.emptyEdge)
+            b.abbr:SetTextColor(unpack(K.emptyInk))
+            b.name:SetText("No guide item"); b.name:SetTextColor(unpack(K.emptyInk))
+            b.src:SetText("Any gear works here")
+            b.chip:Hide(); b.check:Hide()
+            b:SetAlpha(0.8)
+            b.itemID, b.itemName = nil, SlotLabel(slot)
+        end
+        b.next:SetText(nxt and ("Next: " .. nxt.name) or "")
+    end
+    return b
+end
+
+-- A: track the quest a piece comes from, or open the dungeon it drops in.
+local function TrackSlot(r)
+    if not r then return end
+    if (r.questID or 0) > 0 then
+        local g = Guide()
+        local e
+        for _, x in ipairs(g and g.entries or {}) do if x.id == r.questID then e = x end end
+        e = e or { id = r.questID, level = r.level or 0, item = r.name, zone = "", name = r.where or "", note = "" }
+        local ok, rr = pcall(GT.Look, e)
+        if ok and rr and rr.step then GT.Track(rr) end
+    elseif r.boss and r.boss ~= "" then
+        dungeonOpen = GT.DungeonKey((r.where ~= "" and r.where) or r.source)
+        GT.WindowShow("dungeons")
+    end
+end
+
+panes.path = {
+    build = function(f)
+        -- Milestones across the top.
+        f.ms = {}
+        local mw = math.floor((CW - 4 * 8) / 5)
+        for i, m in ipairs(GT.MILESTONES) do
+            local b = Fancy(Box(CreateFrame("Button", nil, f)))
+            b:SetSize(mw, 44)
+            b:SetPoint("TOPLEFT", f, "TOPLEFT", (i - 1) * (mw + 8), 0)
+            local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.04)
+            b.label = Txt(b, "tab"); b.label:SetPoint("TOP", b, "TOP", 0, -6); b.label:SetJustifyH("CENTER")
+            b.note = Txt(b, "tiny"); b.note:SetPoint("TOP", b.label, "BOTTOM", 0, -2); b.note:SetJustifyH("CENTER")
+            b.bracket = m[1]
+            b.label:SetText(m[1] == "bis" and "Best in slot" or ("Level " .. m[1]))
+            b:SetScript("OnClick", function(self) pathBracket = self.bracket; Refresh() end)
+            f.ms[i] = b
+        end
+        local colW = math.floor((CW - CENTER_W - 20) / 2)
+        f.slots = {}
+        for i, s in ipairs(LEFT_SLOTS) do
+            local b = SlotCard(f, colW); b:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -54 - (i - 1) * (SLOT_H + SLOT_GAP))
+            b:SetScript("OnClick", function(self) TrackSlot(self.r) end)
+            f.slots[s] = b
+        end
+        for i, s in ipairs(RIGHT_SLOTS) do
+            local b = SlotCard(f, colW); b:SetPoint("TOPLEFT", f, "TOPLEFT", colW + CENTER_W + 20, -54 - (i - 1) * (SLOT_H + SLOT_GAP))
+            b:SetScript("OnClick", function(self) TrackSlot(self.r) end)
+            f.slots[s] = b
+        end
+        -- The middle: your character, and how much of this milestone you have.
+        local mid = Card(f, CENTER_W, 9 * (SLOT_H + SLOT_GAP) - SLOT_GAP)
+        mid:SetPoint("TOPLEFT", f, "TOPLEFT", colW + 10, -54)
+        f.mid = mid
+        local well = Box(CreateFrame("Frame", nil, mid)); well:SetSize(CENTER_W - 20, 250); well:SetPoint("TOP", mid, "TOP", 0, -10)
+        well.Paint(K.model, C.line); GreyWell(well); Fancy(well)
+        f.who = Txt(well, "big"); f.who:SetPoint("TOP", well, "TOP", 0, -8); f.who:SetJustifyH("CENTER")
+        f.whoLine = Txt(well, "small"); f.whoLine:SetPoint("TOP", f.who, "BOTTOM", 0, -1); f.whoLine:SetJustifyH("CENTER")
+        local ok, model = pcall(CreateFrame, "PlayerModel", nil, well)
+        if ok and model then
+            model:SetPoint("TOPLEFT", well, "TOPLEFT", 4, -46); model:SetPoint("BOTTOMRIGHT", well, "BOTTOMRIGHT", -4, 36)
+            f.model = model
+            -- Drag the character with the mouse to turn it, too.
+            model:EnableMouse(true)
+            local lastX
+            model:SetScript("OnMouseDown", function() lastX = GetCursorPosition and GetCursorPosition() end)
+            model:SetScript("OnMouseUp", function() lastX = nil end)
+            model:SetScript("OnHide", function() lastX = nil end)
+            model:SetScript("OnUpdate", function(self)
+                if not lastX or not GetCursorPosition then return end
+                local x = GetCursorPosition()
+                if self.GetFacing then self:SetFacing((self:GetFacing() or 0) + (x - lastX) * 0.01) end
+                lastX = x
+            end)
+        end
+        -- The turn buttons sit above the model so they always take the click,
+        -- and the controller can land on them (A turns it).
+        f.turn = {}
+        for i, d in ipairs({ { "‹", 0.4 }, { "›", -0.4 } }) do
+            local t = Btn(well, d[1], 30, 24)
+            t:SetPoint("BOTTOM", well, "BOTTOM", (i == 1) and -18 or 18, 8)
+            if f.model and t.SetFrameLevel then t:SetFrameLevel((f.model:GetFrameLevel() or 1) + 5) end
+            t:SetScript("OnClick", function()
+                if f.model and f.model.GetFacing then f.model:SetFacing((f.model:GetFacing() or 0) + d[2]) end
+            end)
+            f.turn[i] = t
+        end
+        f.count = Txt(mid, "huge"); f.count:SetPoint("TOP", well, "BOTTOM", 0, -10); f.count:SetJustifyH("CENTER")
+        f.countLine = Txt(mid, "small", CENTER_W - 20); f.countLine:SetPoint("TOP", f.count, "BOTTOM", 0, -2); f.countLine:SetJustifyH("CENTER")
+        if f.countLine.SetWordWrap then f.countLine:SetWordWrap(true) end
+        f.bar = Bar(mid, 8); f.bar:SetWidth(CENTER_W - 20); f.bar:SetPoint("TOP", f.countLine, "BOTTOM", 0, -8)
+        f.hint = Txt(mid, "small", CENTER_W - 20); f.hint:SetPoint("TOP", f.bar, "BOTTOM", 0, -8); f.hint:SetJustifyH("CENTER")
+        if f.hint.SetWordWrap then f.hint:SetWordWrap(true) end
+        f.hint:SetTextColor(unpack(C.ink))
+        f.legend = {}
+        for i, l in ipairs({ { C.good, "Have it" }, { C.gold, "Still to get" }, { C.off, "Faded: next gear" } }) do
+            local dot = mid:CreateTexture(nil, "ARTWORK")
+            dot:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"); dot:SetSize(8, 8)
+            dot:SetVertexColor(l[1][1], l[1][2], l[1][3], 1)
+            dot:SetPoint("BOTTOMLEFT", mid, "BOTTOMLEFT", 12, 12 + (3 - i) * 17)
+            local t = Txt(mid, "small", CENTER_W - 40); t:SetPoint("LEFT", dot, "RIGHT", 6, 0); t:SetText(l[2])
+            t:SetJustifyH("LEFT")
+            f.legend[i] = t
+        end
+        -- History: guide pieces you picked up lately.
+        f.hist = Card(f, CW, 46)
+        f.hist:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -54 - 9 * (SLOT_H + SLOT_GAP) - 4)
+        local hh = Txt(f.hist, "tab"); hh:SetPoint("LEFT", f.hist, "LEFT", 14, 0); hh:SetText("History"); hh:SetTextColor(1, 1, 1)
+        f.histCells = {}
+        local cw = math.floor((CW - 100) / 4)
+        for i = 1, 4 do
+            local x = 90 + (i - 1) * cw
+            local line = f.hist:CreateTexture(nil, "BORDER"); line:SetColorTexture(unpack(C.line)); line:SetSize(1, 30)
+            line:SetPoint("LEFT", f.hist, "LEFT", x, 0)
+            local a = Txt(f.hist, "small", cw - 20); a:SetPoint("TOPLEFT", f.hist, "TOPLEFT", x + 10, -8); a:SetTextColor(unpack(C.good))
+            local b = Txt(f.hist, "tiny", cw - 20); b:SetPoint("TOPLEFT", a, "BOTTOMLEFT", 0, -2); b:SetTextColor(unpack(C.label))
+            f.histCells[i] = { line = line, item = a, when = b }
+        end
+        f.empty = Txt(f, "body", CW - 40); f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -60); f.empty:SetTextColor(unpack(PAPER_TEXT))
+        if f.empty.SetWordWrap then f.empty:SetWordWrap(true) end
+        f.paste = Btn(f, "Paste code", 110, 28); f.paste:SetPoint("TOPLEFT", f.empty, "BOTTOMLEFT", 0, -12)
+        f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.GEARTRAILBETA("") end)
+        f:SetScript("OnShow", function() if f.model and f.model.SetUnit then pcall(f.model.SetUnit, f.model, "player") end end)
+    end,
+    refresh = function(f)
+        local g = Guide()
+        local level = UnitLevel and UnitLevel("player") or 1
+        local cur = CurrentMilestone(level)
+        pathBracket = pathBracket or cur
+        local hasGear = g and g.format == 2 and #(g.gear or {}) > 0
+        for _, b in pairs(f.slots) do b:SetShown(hasGear and true or false) end
+        for _, b in ipairs(f.ms) do b:SetShown(hasGear and true or false) end
+        f.mid:SetShown(hasGear and true or false); f.hist:SetShown(hasGear and true or false)
+        f.empty:SetShown(not hasGear); f.paste:SetShown(not g)
+        if not g then
+            f.empty:SetText("Guide not available. Paste a guide code to start your path.")
+            Nav(f.paste)
+            return
+        elseif not hasGear then
+            f.empty:SetText("Guide not available here: this code has the guide's quests and dungeon drops, but no gear slots.\n\n"
+                .. "Copy the full guide code from jemxas.github.io/Gear-Trail and paste it on the Gear Trail tab.")
+            return
+        end
+        -- Milestone tabs: Now, lit two levels early, or greyed out.
+        local nextLit
+        for i, b in ipairs(f.ms) do
+            local m = MilestoneLevel(b.bracket)
+            local lit = m <= level + 2
+            local picked = b.bracket == pathBracket
+            local note
+            if b.bracket == cur then note = "Now"
+            elseif lit and m > level then note = "Lit at " .. (m - 2); nextLit = nextLit or b.bracket
+            else note = "Level " .. m end
+            b.note:SetText(note)
+            if picked then
+                b.Paint(C.pickBg, C.gold); b.label:SetTextColor(unpack(C.gold)); b.note:SetTextColor(unpack(C.gold))
+            else
+                -- Not unlocked yet: grey.
+                if lit then b.Paint(C.panel, C.line) else b.Paint(K.empty, K.emptyEdge) end
+                b.label:SetTextColor(unpack(lit and C.ink or K.emptyInk)); b.note:SetTextColor(unpack(lit and C.label or K.emptyInk))
+            end
+            b:SetAlpha((lit or picked) and 1 or 0.55)
+            Nav(b)
+        end
+        -- Slots for the picked milestone, and the next one's names faded.
+        local bySlot, nxtSlot, have, total = {}, {}, 0, 0
+        local nextB
+        for i, m in ipairs(GT.MILESTONES) do if m[1] == pathBracket and GT.MILESTONES[i + 1] then nextB = GT.MILESTONES[i + 1][1] end end
+        local hasRanged = false
+        for _, r in ipairs(GT.MyGear()) do
+            if r.bracket == pathBracket and not bySlot[r.slot] then
+                bySlot[r.slot] = r
+                total = total + 1
+                if r.have then have = have + 1 end
+            elseif r.bracket == nextB and not nxtSlot[r.slot] then
+                nxtSlot[r.slot] = r
+            end
+            if r.slot == "Ranged" then hasRanged = true end
+        end
+        for slot, b in pairs(f.slots) do
+            b.Fill(slot, bySlot[slot], nxtSlot[slot])
+            if slot == "Ranged" then b:SetShown(hasRanged) end
+            if b:IsShown() then Nav(b) end
+        end
+        for _, t in ipairs(f.turn or {}) do Nav(t) end
+        -- The middle card.
+        local _, class = UnitClass and UnitClass("player")
+        f.who:SetText(Me())
+        f.whoLine:SetText("Level " .. level .. " " .. ClassName(class))
+        f.count:SetText(have .. " / " .. total)
+        f.countLine:SetText("guide pieces collected for " .. BracketLabel(pathBracket))
+        f.bar.Set(total > 0 and have / total or 0, C.good)
+        local pm = MilestoneLevel(pathBracket)
+        local hint
+        if pathBracket == cur then
+            hint = nextLit and ("Level " .. MilestoneLevel(nextLit) .. " lit up at " .. (MilestoneLevel(nextLit) - 2) .. ". Faded \"Next\" names show what replaces each piece.")
+                or "Faded \"Next\" names show what replaces each piece."
+        elseif pm > level and pm <= level + 2 then
+            hint = "Preview: these replace your " .. BracketLabel(cur) .. " gear once you hit " .. pm .. "."
+        elseif pm > level then
+            hint = "Greyed out for now. It lights up two levels before you reach it."
+        else
+            hint = "Gear from an earlier milestone. " .. BracketLabel(cur):gsub("^%l", string.upper) .. " is what you're on now."
+        end
+        f.hint:SetText(hint)
+        -- Short enough to fit the middle card's width.
+        f.legend[3]:SetText(nextB and ("Faded: next gear (level " .. (MilestoneLevel(nextB) - 2) .. ")") or "Faded: next gear")
+        -- History.
+        local hist = {}
+        for _, e in ipairs(GT.FriendsDB().feed) do
+            if e.who == Me() and #hist < 4 then hist[#hist + 1] = e end
+        end
+        for i, cell in ipairs(f.histCells) do
+            local e = hist[i]
+            cell.item:SetText(e and e.item or (i == 1 and "Guide items you pick up show here." or ""))
+            if not e and i == 1 then cell.item:SetTextColor(unpack(C.off)) else cell.item:SetTextColor(unpack(C.good)) end
+            local when = e and ((e.level and ("Level " .. e.level) or GT.FriendsAgo(e.at)) .. ((e.where or "") ~= "" and (" · " .. e.where) or "")) or ""
+            cell.when:SetText(when)
+            cell.line:SetShown(e ~= nil or i == 1)
+        end
+    end,
+}
+
+-- Guide --------------------------------------------------------------------------------
+
+local guideSec = 1
+local TABLE_COLS = { [2] = { 150 }, [3] = { 90, 220 }, [4] = { 70, 200, 110 }, [5] = { 70, 190, 100, 50 } }
+
+-- Draws a guide section's blocks as cards, on a canvas over `child`, W2 wide.
+-- Narrow (the quest log tab): table rows stack, the first cells on one line and
+-- the last one under them, so nothing gets squeezed.
+local function DrawGuide(cv, links, child, W2, blocks, onLink)
+    cv.Reset(); links.Reset()
+    local narrow = W2 < 600
+    local pad = narrow and 10 or 16
+    local y = 0
+    for _, b in ipairs(blocks) do
+        local top = y
+        local iy = y - (narrow and 10 or 12)
+        local _, th = cv.Text("big", pad, iy, W2 - 2 * pad, b.title, C.white, true)
+        iy = iy - th - 8
+        if b.text then
+            local _, h = cv.Text("body", pad, iy, W2 - 2 * pad, b.text, C.ink, true)
+            iy = iy - h - 8
+        end
+        if b.rows and #b.rows > 0 then
+            local n = math.max(#(b.head or {}), 2)
+            for _, r in ipairs(b.rows) do n = math.max(n, #r) end
+            n = math.min(n, 5)
+            if narrow then
+                -- Header as one line: "Level · Task · What to do".
+                if b.head then
+                    cv.Text("tiny", pad + 8, iy, W2 - 2 * pad - 16, table.concat(b.head, " · "), C.label, true)
+                    iy = iy - 16
+                end
+                for _, r in ipairs(b.rows) do
+                    local last = #r >= n and table.concat(r, " · ", n) or ""
+                    local firsts = {}
+                    for c = 2, math.min(n - 1, #r) do firsts[#firsts + 1] = r[c] end
+                    local ry = iy - 6
+                    local lead, lw = cv.Text("small", pad + 8, ry, 70, r[1] or "", C.gold)
+                    local w1 = lead:GetStringWidth()
+                    if type(w1) ~= "number" or w1 <= 0 then w1 = #(r[1] or "") * 6 end
+                    local _, h1 = cv.Text("smallBold", pad + 8 + w1 + 8, ry, W2 - 2 * pad - 24 - w1, table.concat(firsts, " · "), C.ink, true)
+                    local h = math.max(lw, h1)
+                    if last ~= "" and n > 1 then
+                        local _, h2 = cv.Text("body", pad + 8, ry - h - 2, W2 - 2 * pad - 16, last, C.ink, true)
+                        h = h + 2 + h2
+                    end
+                    local rh = h + 12
+                    cv.Rect(pad, iy, W2 - 2 * pad, rh, K.row, "BORDER", 2)
+                    iy = iy - rh - 4
+                end
+            else
+                local cols = (b.cols and #b.cols == n - 1) and b.cols or TABLE_COLS[n] or TABLE_COLS[3]
+                local xs, x = {}, pad + 8
+                for c = 1, n do xs[c] = x; x = x + (cols[c] or 0) + 10 end
+                local lastW = W2 - pad - xs[n] - 8
+                if b.head then
+                    for c = 1, n do cv.Text("tiny", xs[c], iy, (c == n and lastW or cols[c]), b.head[c] or "", c == n and C.ink or C.label) end
+                    iy = iy - 16
+                end
+                for _, r in ipairs(b.rows) do
+                    local rh = 0
+                    for c = 1, n do
+                        local cell = r[c] or ""
+                        if c == n and #r > n then cell = table.concat(r, " · ", n) end
+                        local kind = c == 1 and "small" or (c == 2 and "smallBold" or "body")
+                        local color = c == 1 and C.gold or C.ink
+                        local _, h = cv.Text(kind, xs[c], iy - 6, c == n and lastW or cols[c], cell, color, c == n)
+                        rh = math.max(rh, h)
+                    end
+                    rh = rh + 12
+                    cv.Rect(pad, iy, W2 - 2 * pad, rh, K.row, "BORDER", 2)
+                    iy = iy - rh - 4
+                end
+            end
+        end
+        if b.after then
+            local _, h = cv.Text("small", pad, iy - 2, W2 - 2 * pad, b.after, C.label, true)
+            iy = iy - h - 10
+        end
+        if b.items and #b.items > 0 then
+            for i, it in ipairs(b.items) do
+                cv.Text("head", pad + 8, iy, 24, b.numbered and (i .. ".") or "•", C.gold)
+                local _, h = cv.Text("body", pad + 32, iy, W2 - 2 * pad - 40, it, C.ink, true)
+                iy = iy - h - 6
+            end
+            iy = iy - 2
+        end
+        if b.link then
+            local l = links.Get()
+            l:SetPoint("TOPLEFT", child, "TOPLEFT", pad, iy)
+            l.SetLabel(b.linkLabel); l.Pick(true); l.link = b.link; l.onLink = onLink
+            l:SetWidth(#b.linkLabel * 7 + 30)
+            Nav(l)
+            iy = iy - 38
+        end
+        local h = top - iy + 4
+        cv.Box(0, top, W2, h, C.panel, C.line)
+        y = top - h - 10
+    end
+    return -y
+end
+
+local function LinkPool(child)
+    return Pool(function()
+        local b = Pill(child, 200, 30)
+        b:SetScript("OnClick", function(self) if self.link and self.onLink then self.onLink(self.link) end end)
+        return b
+    end)
+end
+
+local function GuideBlocksOf(g, sec)
+    return g and GT.GuideBlocks(g, sec) or { { title = "Guide not available", text = "Paste a guide code on the Gear Trail tab first." } }
+end
+
+panes.guide = {
+    build = function(f)
+        f.head = Card(f, CW, 62); f.head:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+        f.title = Txt(f.head, "title", CW - 200); f.title:SetPoint("TOPLEFT", f.head, "TOPLEFT", 16, -10)
+        f.by = Txt(f.head, "small", CW - 200); f.by:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2)
+        f.paste = Btn(f.head, "Paste a new code", 140, 30); f.paste:SetPoint("RIGHT", f.head, "RIGHT", -14, 0)
+        f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.GEARTRAILBETA("") end)
+        f.tabs = {}
+        local x = 0
+        for i, sec in ipairs(GT.GUIDE_SECTIONS) do
+            local w = #sec[1] * 7 + 30
+            local b = Pill(f, w, 28)
+            b.SetLabel(sec[1])
+            b:SetPoint("TOPLEFT", f, "TOPLEFT", x, -72)
+            x = x + w + 6
+            b:SetScript("OnClick", function() guideSec = i; Refresh() end)
+            f.tabs[i] = b
+        end
+        f.scroll = Scroller(f, CW, CH - 112)
+        f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -110)
+        f.cv = Canvas(f.scroll.child)
+        f.links = LinkPool(f.scroll.child)
+    end,
+    refresh = function(f)
+        local g = Guide()
+        f.title:SetText(g and g.title or "Guide")
+        local by = {}
+        if g and (g.madeBy or "") ~= "" then by[#by + 1] = "Made by " .. g.madeBy end
+        if g and (g.updated or "") ~= "" then by[#by + 1] = "updated " .. g.updated end
+        if g then by[#by + 1] = g.format == 2 and "loaded from a full guide code" or "loaded from a quest code" end
+        f.by:SetText(table.concat(by, " · "))
+        for i, b in ipairs(f.tabs) do b.Pick(i == guideSec); b:SetShown(g ~= nil); if g then Nav(b) end end
+        Nav(f.paste)
+        local h = DrawGuide(f.cv, f.links, f.scroll.child, CW - 16, GuideBlocksOf(g, guideSec), function(key) GT.WindowShow(key) end)
+        f.scroll:SetVerticalScroll(0)
+        f.scroll.Done(h)
+    end,
+}
+
+-- The same guide view for the Gear Trail tab in the quest log: section pills that
+-- wrap onto two rows when it's narrow, and the same cards. Sized from its parent.
+function GT.GuideView(parent, onSection)
+    local v = CreateFrame("Frame", nil, parent)
+    v:SetAllPoints(parent)
+    v.pills = {}
+    for i, sec in ipairs(GT.GUIDE_SECTIONS) do
+        local b = Pill(v, #sec[1] * 7 + 26, 26)
+        b.SetLabel(sec[1])
+        -- Wide enough for the label as the font draws it ("Combat" was clipped).
+        local sw = b.text.GetStringWidth and b.text:GetStringWidth()
+        if type(sw) == "number" and sw > 0 then b:SetWidth(math.max(b:GetWidth() or 0, math.ceil(sw) + 28)) end
+        b:SetScript("OnClick", function() if onSection then onSection(i) end end)
+        v.pills[i] = b
+    end
+    local s = CreateFrame("ScrollFrame", nil, v)
+    local child = CreateFrame("Frame", nil, s)
+    child:SetSize(200, 1)
+    s:SetScrollChild(child)
+    local bar = CreateFrame("Slider", nil, v)
+    bar:SetPoint("TOPLEFT", s, "TOPRIGHT", 4, 0); bar:SetPoint("BOTTOMLEFT", s, "BOTTOMRIGHT", 4, 0); bar:SetWidth(5)
+    if bar.SetOrientation then bar:SetOrientation("VERTICAL") end
+    local track = bar:CreateTexture(nil, "BACKGROUND"); track:SetAllPoints(); track:SetColorTexture(unpack(C.dark))
+    local thumb = bar:CreateTexture(nil, "ARTWORK"); thumb:SetSize(5, 40); thumb:SetColorTexture(unpack(C.pickEdge))
+    if bar.SetThumbTexture then bar:SetThumbTexture(thumb) end
+    if bar.SetMinMaxValues then bar:SetMinMaxValues(0, 0) end
+    bar:SetScript("OnValueChanged", function(_, val) s:SetVerticalScroll(val or 0) end)
+    local range = 0
+    local function To(val)
+        val = math.max(0, math.min(range, val))
+        s:SetVerticalScroll(val)
+        if bar.SetValue then bar:SetValue(val) end
+    end
+    s:EnableMouseWheel(true)
+    s:SetScript("OnMouseWheel", function(self, d) To((self:GetVerticalScroll() or 0) - d * 60) end)
+    local cv = Canvas(child)
+    local links = LinkPool(child)
+    v.scroll = s
+    function v.Draw(g, sec)
+        local w = parent:GetWidth()
+        if type(w) ~= "number" or w <= 0 then w = 400 end
+        -- Pills, wrapping onto a new row when they run out of room. Laid out
+        -- again only when the width changes: moving them under the controller's
+        -- highlight made it jump off the tab you'd just picked.
+        if v.laidW ~= w then
+            v.laidW = w
+            local x, y = 0, 0
+            for _, b in ipairs(v.pills) do
+                local bw = b:GetWidth() or 80
+                if x > 0 and x + bw > w then x = 0; y = y - 32 end
+                b:ClearAllPoints(); b:SetPoint("TOPLEFT", v, "TOPLEFT", x, y)
+                x = x + bw + 6
+            end
+            s:ClearAllPoints()
+            s:SetPoint("TOPLEFT", v, "TOPLEFT", 0, y - 36)
+            s:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -12, 0)
+        end
+        for i, b in ipairs(v.pills) do b.Pick(i == sec) end
+        local W2 = w - 12
+        child:SetWidth(W2)
+        local h = DrawGuide(cv, links, child, W2, GuideBlocksOf(g, sec), function(key)
+            -- From the quest log's guide, the map closes first, as the Window button does.
+            local inWin, f, hops = false, parent, 0
+            while f and hops < 12 do
+                if f == win then inWin = true; break end
+                f = f.GetParent and f:GetParent() or nil
+                hops = hops + 1
+            end
+            if not inWin and GT.OpenWindowFromLog then GT.OpenWindowFromLog(key) else GT.ToggleWindow(key, true) end
+        end)
+        child:SetHeight(math.max(1, h))
+        local sh = s:GetHeight()
+        if type(sh) ~= "number" or sh <= 0 then sh = 300 end
+        range = math.max(0, h - sh)
+        if bar.SetMinMaxValues then bar:SetMinMaxValues(0, range) end
+        bar:SetShown(range > 0)
+        To(0)
+    end
+    return v
+end
+
+-- Friends ------------------------------------------------------------------------------
+
+local friendSel, friendBracket
+local FRIEND_LEFT = LEFT_SLOTS
+local FRIEND_RIGHT = RIGHT_SLOTS
+local FEED_W, FEED_H = 230, 92
+-- The feed sits in a grey-brown bar (the same as empty slots), its cards inset by FEED_PAD.
+local FEED_PAD = 10
+local FEED_VIEW = CW - 2 * FEED_PAD
+
+local function InviteMenu(f, name)
+    local m = f.menu
+    m.name = name
+    m.title:SetText(name)
+    m:ClearAllPoints()
+    local x, y = GetCursorPosition and GetCursorPosition()
+    local scale = UIParent.GetEffectiveScale and UIParent:GetEffectiveScale() or 1
+    if x and y and scale and scale > 0 then
+        m:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    else
+        m:SetPoint("CENTER", f, "CENTER")
+    end
+    m:Show()
+end
+
+-- A compact slot: small box with the abbreviation, and the item's name.
+local function MiniSlot(parent, w)
+    local b = Fancy(Box(CreateFrame("Button", nil, parent)), 10)
+    b:SetSize(w, 28)
+    b.ab = Box(CreateFrame("Frame", nil, b)); b.ab:SetSize(22, 22); b.ab:SetPoint("LEFT", b, "LEFT", 4, 0)
+    b.abText = Txt(b.ab, "tiny"); b.abText:SetPoint("CENTER", b.ab, "CENTER", 0, 0); b.abText:SetJustifyH("CENTER")
+    b.name = Txt(b, "smallBold", w - 36); b.name:SetPoint("LEFT", b.ab, "RIGHT", 6, 0)
+    b:SetScript("OnEnter", Tip); b:SetScript("OnLeave", Untip)
+    function b.Fill(slot, r)
+        b.abText:SetText(ABBR[slot] or "")
+        local c = not r and C.off or (r.have and C.good or C.gold)
+        local edge = not r and K.emptyEdge or (r.have and K.haveEdge or C.pickEdge)
+        b.Paint(r and r.have and K.haveBg or C.panel, edge)
+        b.ab.Paint(C.dark, edge)
+        b.abText:SetTextColor(c[1], c[2], c[3])
+        b.name:SetText(r and r.name or SlotLabel(slot)); b.name:SetTextColor(c[1], c[2], c[3])
+        b:SetAlpha(r and 1 or 0.45)
+        b.itemID = r and r.itemID or nil
+        b.itemName = r and r.name or nil
+        b.tipText = r and nil or (SlotLabel(slot) .. ": no guide item")
+    end
+    return b
+end
+
+panes.friends = {
+    build = function(f)
+        local t = Txt(f, "tab"); t:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0); t:SetText("Recent gear"); t:SetTextColor(unpack(PAPER_TITLE))
+        local n = Txt(f, "small"); n:SetPoint("BOTTOMLEFT", t, "BOTTOMRIGHT", 10, 1); n:SetText("Keeps the last 20 pickups. Older ones drop off."); n:SetTextColor(unpack(PAPER_TEXT))
+        -- The feed: cards side by side, scrolling sideways, with a thin bar under them.
+        local bar = Fancy(Box(CreateFrame("Frame", nil, f)))
+        bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -24); bar:SetSize(CW, FEED_H + 2 * FEED_PAD + 11)
+        bar.Paint(K.drop, K.dropEdge)   -- a little lighter than the empty slots
+        f.feedBar = bar
+        local fs = CreateFrame("ScrollFrame", nil, f)
+        fs:SetPoint("TOPLEFT", bar, "TOPLEFT", FEED_PAD, -FEED_PAD); fs:SetSize(FEED_VIEW, FEED_H)
+        f.feedRow = CreateFrame("Frame", nil, fs); f.feedRow:SetSize(FEED_VIEW, FEED_H); fs:SetScrollChild(f.feedRow)
+        f.feedScroll = fs
+        local sl = CreateFrame("Slider", nil, f)
+        sl:SetPoint("TOPLEFT", fs, "BOTTOMLEFT", 0, -6); sl:SetSize(FEED_VIEW, 5)
+        if sl.SetOrientation then sl:SetOrientation("HORIZONTAL") end
+        local track = sl:CreateTexture(nil, "BACKGROUND"); track:SetAllPoints(); track:SetColorTexture(unpack(C.panel))
+        local thumb = sl:CreateTexture(nil, "ARTWORK"); thumb:SetSize(80, 5); thumb:SetColorTexture(unpack(C.pickEdge))
+        if sl.SetThumbTexture then sl:SetThumbTexture(thumb) end
+        if sl.SetMinMaxValues then sl:SetMinMaxValues(0, 0) end
+        sl:SetScript("OnValueChanged", function(_, v) fs:SetHorizontalScroll(v or 0) end)
+        f.slider = sl
+        fs:EnableMouseWheel(true)
+        fs:SetScript("OnMouseWheel", function(_, d)
+            local max = math.max(0, (f.feedRow:GetWidth() or 0) - FEED_VIEW)
+            local v = math.max(0, math.min(max, (fs:GetHorizontalScroll() or 0) - d * 120))
+            fs:SetHorizontalScroll(v)
+            if sl.SetValue then sl:SetValue(v) end
+        end)
+        f.feedEmpty = Txt(f, "small"); f.feedEmpty:SetPoint("TOPLEFT", fs, "TOPLEFT", 4, -36)
+        f.cards = Pool(function()
+            local c = Card(f.feedRow, FEED_W, FEED_H)
+            c.who = Txt(c, "small", FEED_W - 28); c.who:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -12)
+            c.item = Txt(c, "head", FEED_W - 28); c.item:SetPoint("TOPLEFT", c.who, "BOTTOMLEFT", 0, -3); c.item:SetTextColor(unpack(C.good))
+            c.where = Txt(c, "tiny", FEED_W - 28); c.where:SetPoint("TOPLEFT", c.item, "BOTTOMLEFT", 0, -3); c.where:SetTextColor(unpack(C.label))
+            c.when = Txt(c, "tiny", FEED_W - 28); c.when:SetPoint("TOPLEFT", c.where, "BOTTOMLEFT", 0, -3)
+            c:EnableMouse(true)
+            c:SetScript("OnEnter", Tip); c:SetScript("OnLeave", Untip)
+            return c
+        end)
+        -- Friends list.
+        local LY = -24 - (FEED_H + 2 * FEED_PAD + 11) - 18
+        local lh = Txt(f, "tab"); lh:SetPoint("TOPLEFT", f, "TOPLEFT", 0, LY); lh:SetText("Friends with Gear Trail"); lh:SetTextColor(unpack(PAPER_TITLE))
+        f.listEmpty = Txt(f, "small", 300); f.listEmpty:SetPoint("TOPLEFT", lh, "BOTTOMLEFT", 0, -10); f.listEmpty:SetTextColor(unpack(PAPER_TEXT))
+        if f.listEmpty.SetWordWrap then f.listEmpty:SetWordWrap(true) end
+        f.listEmpty:SetText("No friends with Gear Trail yet. Friends show up here once they have Gear Trail (Beta) too and are online.")
+        f.list = Pool(function()
+            local b = Fancy(Box(CreateFrame("Button", nil, f)))
+            b:SetSize(300, 62)
+            if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+            local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.05)
+            b.nameText = Txt(b, "head", 270); b.nameText:SetPoint("TOPLEFT", b, "TOPLEFT", 14, -9)
+            b.line = Txt(b, "small", 270); b.line:SetPoint("TOPLEFT", b.nameText, "BOTTOMLEFT", 0, -2)
+            b.status = Txt(b, "small", 270); b.status:SetPoint("TOPLEFT", b.line, "BOTTOMLEFT", 0, -2)
+            b:SetScript("OnClick", function(self, button)
+                friendSel = self.friend; friendBracket = nil
+                if button == "RightButton" then InviteMenu(f, self.friend) end
+                Refresh()
+            end)
+            return b
+        end)
+        f.listY = LY - 22
+        -- The picked friend's gear, compact.
+        local SX = 312
+        local SW = CW - SX
+        local sheet = Card(f, SW, CH + LY - 2)
+        sheet:SetPoint("TOPLEFT", f, "TOPLEFT", SX, LY + 4)
+        f.sheet = sheet
+        f.name = Txt(sheet, "big"); f.name:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16, -14); f.name:SetTextColor(1, 1, 1)
+        f.line = Txt(sheet, "small", SW - 200); f.line:SetPoint("BOTTOMLEFT", f.name, "BOTTOMRIGHT", 10, 1)
+        f.chipHost = CreateFrame("Frame", nil, sheet); f.chipHost:SetSize(280, 24); f.chipHost:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16, -44)
+        f.chips = Chips(f.chipHost, function(b) friendBracket = b; Refresh() end)
+        f.count = Txt(sheet, "small"); f.count:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -16, -49); f.count:SetJustifyH("RIGHT")
+        f.count:SetTextColor(unpack(C.ink))
+        local colW = math.floor((SW - 32 - 210 - 16) / 2)
+        f.minis = {}
+        for i, s in ipairs(FRIEND_LEFT) do
+            local b = MiniSlot(sheet, colW); b:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16, -78 - (i - 1) * 32); f.minis[s] = b
+        end
+        for i, s in ipairs(FRIEND_RIGHT) do
+            local b = MiniSlot(sheet, colW); b:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16 + colW + 8 + 210 + 8, -78 - (i - 1) * 32); f.minis[s] = b
+        end
+        local mw = Box(CreateFrame("Frame", nil, sheet)); mw:SetSize(210, 9 * 32 - 4); mw:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16 + colW + 8, -78)
+        mw.Paint(K.model, C.line); GreyWell(mw); Fancy(mw)
+        f.classIcon = mw:CreateTexture(nil, "ARTWORK"); f.classIcon:SetSize(96, 96); f.classIcon:SetPoint("CENTER", mw, "CENTER", 0, 14)
+        f.short = Txt(mw, "small", 190); f.short:SetPoint("TOP", f.classIcon, "BOTTOM", 0, -10); f.short:SetJustifyH("CENTER")
+        f.sheetEmpty = Txt(sheet, "small", SW - 32); f.sheetEmpty:SetPoint("TOPLEFT", sheet, "TOPLEFT", 16, -80)
+        if f.sheetEmpty.SetWordWrap then f.sheetEmpty:SetWordWrap(true) end
+        -- Right-click menu on a friend.
+        local m = Box(CreateFrame("Frame", nil, UIParent))
+        m:SetSize(160, 66); m:SetFrameStrata("DIALOG"); m:Hide()
+        m.Paint(C.panel, C.gold)
+        m.title = Txt(m, "head", 140); m.title:SetPoint("TOPLEFT", m, "TOPLEFT", 10, -8)
+        local inv = Btn(m, "Invite to group", 140, 26); inv:SetPoint("TOPLEFT", m, "TOPLEFT", 10, -30)
+        inv:SetScript("OnClick", function() GT.InviteFriend(m.name); m:Hide() end)
+        m:SetScript("OnShow", function() if C_Timer then C_Timer.After(6, function() m:Hide() end) end end)
+        f.menu = m
+        f:SetScript("OnHide", function() m:Hide() end)
+    end,
+    refresh = function(f)
+        local db = GT.FriendsDB()
+        -- Feed.
+        f.cards.Reset()
+        for i, e in ipairs(db.feed) do
+            local c = f.cards.Get()
+            c:SetPoint("TOPLEFT", f.feedRow, "TOPLEFT", (i - 1) * (FEED_W + 10), 0)
+            c.who:SetText((e.who or "") .. " got")
+            c.item:SetText(e.item or "")
+            c.where:SetText(e.where or "")
+            c.when:SetText(GT.FriendsAgo(e.at))
+            c.itemID, c.itemName = e.id, e.item
+        end
+        local width = math.max(FEED_VIEW, #db.feed * (FEED_W + 10) - 10)
+        f.feedRow:SetWidth(width)
+        if f.slider.SetMinMaxValues then f.slider:SetMinMaxValues(0, math.max(0, width - FEED_VIEW)) end
+        f.slider:SetShown(width > FEED_VIEW)
+        f.feedEmpty:SetText(#db.feed == 0 and "Nothing yet. Guide items you and your friends pick up show here." or "")
+        -- Friends list.
+        local names, online = GT.FriendNames()
+        if friendSel and not db.friends[friendSel] then friendSel = nil end
+        friendSel = friendSel or names[1]
+        f.list.Reset()
+        for i, name in ipairs(names) do
+            if i > 6 then break end
+            local b = f.list.Get()
+            local st, fr = db.friends[name], online[name]
+            b:SetPoint("TOPLEFT", f, "TOPLEFT", 0, f.listY - (i - 1) * 68)
+            b.nameText:SetText(name)
+            b.line:SetText(((st.title or "") ~= "" and st.title or ClassName(st.class)) .. " · Level " .. (st.level or "?"))
+            if fr.online then
+                b.status:SetText("Online"); b.status:SetTextColor(unpack(C.good))
+            else
+                b.status:SetText("Offline · seen " .. GT.FriendsAgo(st.seen)); b.status:SetTextColor(unpack(C.label))
+            end
+            b.friend = name
+            b.picked = name == friendSel
+            if b.picked then b.Paint(C.pickBg, C.gold) else b.Paint(C.panel, C.line) end
+            Nav(b)
+        end
+        f.listEmpty:SetShown(#names == 0)
+        -- Gear sheet.
+        local st = friendSel and db.friends[friendSel]
+        f.sheet:SetShown(st ~= nil)
+        if not st then return end
+        local now = GT.BracketNow(st.level)
+        friendBracket = friendBracket or now
+        f.chips.Set(friendBracket, now)
+        for _, c in ipairs(f.chips) do Nav(c) end
+        f.name:SetText(friendSel)
+        f.line:SetText(((st.title or "") ~= "" and st.title or ClassName(st.class)) .. " · Level " .. (st.level or "?") .. " · working towards " .. BracketLabel(now) .. " gear")
+        local coords = CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[string.upper(st.class or "")]
+        if coords then
+            f.classIcon:SetTexture("Interface\\TargetingFrame\\UI-Classes-Circles")
+            f.classIcon:SetTexCoord(unpack(coords)); f.classIcon:Show()
+        else
+            f.classIcon:Hide()
+        end
+        f.short:SetText(ClassName(st.class) .. " · Level " .. (st.level or "?"))
+        local gear = st.format == 2
+        for _, b in pairs(f.minis) do b:SetShown(gear) end
+        f.sheetEmpty:SetShown(not gear)
+        if not gear then
+            f.count:SetText("")
+            f.sheetEmpty:SetText("Guide not available: " .. friendSel .. "'s guide code has no gear slots. They need a full guide code from jemxas.github.io/Gear-Trail.")
+            return
+        end
+        local bySlot, have, total = {}, 0, 0
+        for _, r in ipairs(st.rows) do
+            if r.bracket == friendBracket and not bySlot[r.slot] then
+                bySlot[r.slot] = r
+                total = total + 1
+                if r.have then have = have + 1 end
+            end
+        end
+        for slot, b in pairs(f.minis) do b.Fill(slot, bySlot[slot]) end
+        f.count:SetText(Hex("GOOD", GOOD) .. have .. "|r of " .. total .. " collected for " .. BracketLabel(friendBracket))
+    end,
+}
+
+-- Current group: dungeons --------------------------------------------------------------
+
+local preview          -- kept for older callers: a dungeon picked in the overview
+local enteredRun       -- the dungeon the window opened for (Config: Open plan when entering)
+local runView          -- true: Current run, false: Dungeons overview, nil: picked by whether you're in one
+
+function GT.DungeonKey(name) return Norm(name) end
+
+-- A boss's items, drawn on a canvas: name on the left, items with who needs them on the right.
+local function DrawBosses(cv, chips, x, y, w, D, withCount, groupSize)
+    for _, bn in ipairs(D.bossOrder) do
+        local B = D.bosses[bn]
+        local people = {}
+        for _, ik in ipairs(B.order) do for _, n in ipairs(B.items[ik].who) do people[n] = true end end
+        local np = 0
+        for _ in pairs(people) do np = np + 1 end
+        local label = bn .. (withCount and ("  ·  " .. np .. " of " .. groupSize) or "")
+        cv.Text("smallBold", x, y - 6, 180, label, C.ink, true)
+        local iy = y
+        for _, ik in ipairs(B.order) do
+            local I = B.items[ik]
+            local clash = #I.who > 1
+            local rh = clash and 44 or 30
+            cv.Box(x + 190, iy, w - 190, rh, clash and K.clashBg or K.row, clash and K.clash or K.rowEdge, "BORDER", false)
+            cv.Text("head", x + 200, iy - 7, w - 190 - 30 - #I.who * 60, I.name or "", C.gold)
+            if clash then
+                cv.Text("small", x + 200, iy - 25, w - 190 - 30 - #I.who * 60, Join(I.who):gsub(", ([^,]*)$", " and %1") .. " both want this. Sort it out before the pull.", K.clash)
+            end
+            local cx = x + w - 10
+            for k = #I.who, 1, -1 do
+                local c = chips.Get()
+                c.Set(I.who[k], C.ink, K.row, C.line)
+                cx = cx - c:GetWidth()
+                c:SetPoint("TOPLEFT", cv.host, "TOPLEFT", cx, iy - (rh - 20) / 2)
+                cx = cx - 4
+            end
+            iy = iy - rh - 4
+        end
+        y = math.min(iy, y - 30) - 4
+    end
+    return y
+end
+
+local function LevelsLine(D, groupSize)
+    local lo, hi = D.level, D.maxLevel
+    local range = lo and ((hi and hi > lo) and ("Levels " .. lo .. " to " .. hi) or ("Level " .. lo .. "+")) or "Any level"
+    local fit
+    if #D.under == 0 then fit = "Right level for everyone"
+    elseif #D.ready == 0 then fit = "Too high for your group"
+    else
+        local t = {}
+        for _, p in ipairs(D.under) do t[#t + 1] = p.name .. " is " .. ((D.level or 0) - (p.level or 0)) .. " under" end
+        fit = table.concat(t, ", ")
+    end
+    return range .. " · " .. fit, #D.under > 0
+end
+
+-- A row you click to open (dungeons and quests).
+local function OpenRow(parent, w, onClick)
+    local b = Fancy(Box(CreateFrame("Button", nil, parent)))
+    b:SetSize(w, 50)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT"); hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.04)
+    b.rank = Txt(b, "big"); b.rank:SetPoint("LEFT", b, "LEFT", 16, 0); b.rank:SetTextColor(1, 1, 1)
+    b.title = Txt(b, "head", 240); b.title:SetPoint("TOPLEFT", b, "TOPLEFT", 46, -9)
+    b.sub = Txt(b, "tiny", 240); b.sub:SetPoint("TOPLEFT", b.title, "BOTTOMLEFT", 0, -2)
+    b.bar = Bar(b, 10); b.bar:SetPoint("LEFT", b, "LEFT", 300, 0); b.bar:SetWidth(w - 300 - 250 - 40)
+    b.split = Txt(b, "small", 236); b.split:SetPoint("LEFT", b, "RIGHT", -280, 6); b.split:SetTextColor(unpack(C.ink))
+    if b.split.SetWordWrap then b.split:SetWordWrap(true) end
+    b.tag = ChipFrame(b); b.tag:SetPoint("TOPLEFT", b.split, "BOTTOMLEFT", 0, -3)
+    b.arrow = Arrow(b); b.arrow:SetPoint("RIGHT", b, "RIGHT", -16, 0)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+panes.dungeons = {
+    build = function(f)
+        f.party = PartyChips(f, 0)
+        f.segRun = Pill(f, 110, 28); f.segRun.SetLabel("Current run"); f.segRun:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+        f.segOver = Pill(f, 150, 28); f.segOver.SetLabel("Dungeons overview"); f.segOver:SetPoint("RIGHT", f.segRun, "LEFT", -6, 0)
+        f.segRun:SetScript("OnClick", function() runView = true; Refresh() end)
+        f.segOver:SetScript("OnClick", function() runView = false; Refresh() end)
+        f.title = Txt(f, "title", CW); f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -42); f.title:SetTextColor(unpack(PAPER_TITLE))
+        f.desc = Txt(f, "small", CW); f.desc:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4); f.desc:SetTextColor(unpack(PAPER_TEXT))
+        if f.desc.SetWordWrap then f.desc:SetWordWrap(true) end
+        f.scroll = Scroller(f, CW, CH - 104)
+        f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -102)
+        f.cv = Canvas(f.scroll.child); f.cv.host = f.scroll.child
+        f.rows = Pool(function()
+            return OpenRow(f.scroll.child, CW - 16, function(self)
+                dungeonOpen = (dungeonOpen ~= self.key) and self.key or nil
+                Refresh()
+            end)
+        end)
+        f.chips = Pool(function() return ChipFrame(f.scroll.child) end)
+    end,
+    refresh = function(f)
+        local people = People()
+        local size = #people
+        local plan = GT.PlanDungeons(people)
+        f.party.Set(people)
+        local inside = InstanceName()
+        local runD
+        if inside then for _, D in ipairs(plan) do if Matches(D.name, inside) then runD = D end end end
+        local showRun = runView
+        if showRun == nil then showRun = inside ~= nil end
+        f.segRun.Pick(showRun); f.segOver.Pick(not showRun)
+        Nav(f.segOver); Nav(f.segRun)
+        local cv = f.cv
+        cv.Reset(); f.rows.Reset(); f.chips.Reset()
+        local W2 = CW - 16
+        local y = 0
+        if showRun then
+            if runD then
+                local clashes = 0
+                for _, bn in ipairs(runD.bossOrder) do
+                    for _, ik in ipairs(runD.bosses[bn].order) do if #runD.bosses[bn].items[ik].who > 1 then clashes = clashes + 1 end end
+                end
+                f.title:SetText(runD.name)
+                f.desc:SetText("Loot plan · bosses in the order you meet them" .. (clashes > 0 and (" · " .. clashes .. " need clash" .. (clashes == 1 and "" or "es")) or ""))
+                for _, bn in ipairs(runD.bossOrder) do
+                    local one = { bossOrder = { bn }, bosses = { [bn] = runD.bosses[bn] } }
+                    local top = y
+                    local ny = DrawBosses(cv, f.chips, 12, y - 8, W2 - 24, one, true, size)
+                    local h = top - ny + 4
+                    cv.Box(0, top, W2, h, C.panel, C.line)
+                    y = top - h - 6
+                end
+            else
+                f.title:SetText(inside or "Current run")
+                f.desc:SetText(inside and "Nobody's guide has drops here." or "You're not in a dungeon. When your group goes into one, its loot plan shows here, boss by boss.")
+            end
+        else
+            f.title:SetText("Suggested dungeons for your group")
+            f.desc:SetText("Top of the list: the dungeons where the most of your group need gear and everyone is the right level. Then by how many drops. Click one for a boss-by-boss preview.")
+            if #plan == 0 then
+                cv.Text("small", 0, 0, W2, "No dungeon drops left in anyone's guide.", C.label)
+            end
+            for i, D in ipairs(plan) do
+                local r = f.rows.Get()
+                local open = dungeonOpen == D.key
+                r:SetPoint("TOPLEFT", f.scroll.child, "TOPLEFT", 0, y)
+                r.key = D.key
+                r.rank:SetText(i)
+                r.title:SetText(D.name)
+                local line, low = LevelsLine(D, size)
+                r.sub:SetText(line); r.sub:SetTextColor(unpack(low and K.clash or C.label))
+                local needers, split = 0, {}
+                for _, p in ipairs(people) do
+                    if D.need[p.name] then needers = needers + 1; split[#split + 1] = p.name .. " " .. D.need[p.name] end
+                end
+                r.bar.Set(needers / size, needers == size and C.good or C.gold)
+                r.split:SetText(needers .. " of " .. size .. " need gear here · " .. D.drops .. " drop" .. (D.drops == 1 and "" or "s") .. " (" .. table.concat(split, " · ") .. ")")
+                r.tag:Hide()
+                r.arrow.Set(open)
+                if open then r.Paint(C.pickBg, C.pickEdge) else r.Paint(C.panel, C.line) end
+                Nav(r)
+                y = y - 50 - 4
+                if open then
+                    local top = y + 4
+                    cv.Text("small", 56, top - 10, W2 - 70, "Preview of " .. D.name .. ": who needs what, boss by boss. This isn't your current run.", C.label)
+                    local ny = DrawBosses(cv, f.chips, 56, top - 30, W2 - 68, D, false, size)
+                    local h = top - ny + 6
+                    cv.Box(44, top, W2 - 44, h, K.drop, K.dropEdge)
+                    y = top - h - 8
+                end
+            end
+        end
+        f.scroll.Done(-y)
+    end,
+}
+
+-- Current group: quests -------------------------------------------------------------------
+
+local questSel   -- the quest that's open
+
+local function MyEntry(id)
+    local g = Guide()
+    for _, e in ipairs(g and g.entries or {}) do if e.id == id then return e end end
+    return nil
+end
+
+local function QuestStatus(w)
+    if w.state == 2 then return "Done · has the reward", C.good end
+    if (w.of or 0) > 1 and (w.at or 0) > 0 then return "Step " .. w.at .. " of " .. w.of, C.gold end
+    if w.state == 1 then return "In quest log", C.gold end
+    return "Not picked up yet", C.label
+end
+
+panes.quests = {
+    build = function(f)
+        f.party = PartyChips(f, 0)
+        f.title = Txt(f, "title", CW); f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -42); f.title:SetTextColor(unpack(PAPER_TITLE))
+        f.title:SetText("Gear quests for your group")
+        f.desc = Txt(f, "small", CW); f.desc:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4); f.desc:SetTextColor(unpack(PAPER_TEXT))
+        if f.desc.SetWordWrap then f.desc:SetWordWrap(true) end
+        f.desc:SetText("Quests anyone in the group is tracking come first. Then the quests the most of you need and are the right level for. Click one to see where everyone is.")
+        f.scroll = Scroller(f, CW, CH - 104)
+        f.scroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -102)
+        f.cv = Canvas(f.scroll.child); f.cv.host = f.scroll.child
+        f.rows = Pool(function()
+            return OpenRow(f.scroll.child, CW - 16, function(self)
+                questSel = (questSel ~= self.id) and self.id or nil
+                Refresh()
+            end)
+        end)
+        f.track = Pill(f.scroll.child, 80, 28); f.track.SetLabel("Track")
+        f.track:SetScript("OnClick", function() if f.r then if GT.tracked == f.r.step then GT.Untrack() else GT.Track(f.r) end; Refresh() end end)
+        f.map = Pill(f.scroll.child, 110, 28); f.map.SetLabel("Show on map")
+        f.map:SetScript("OnClick", function() if f.r then GT.ShowOnMap(f.r) end end)
+    end,
+    refresh = function(f)
+        local people = People()
+        local size = #people
+        local plan = GT.PlanQuests(people)
+        f.party.Set(people)
+        local cv = f.cv
+        cv.Reset(); f.rows.Reset()
+        f.track:Hide(); f.map:Hide(); f.r = nil
+        local W2 = CW - 16
+        local y = 0
+        if #plan == 0 then cv.Text("small", 0, 0, W2, "No quests left in anyone's guide.", C.label) end
+        for i, Q in ipairs(plan) do
+            local r = f.rows.Get()
+            local open = questSel == Q.id
+            r:SetPoint("TOPLEFT", f.scroll.child, "TOPLEFT", 0, y)
+            r.id = Q.id
+            r.rank:SetText(i)
+            r.title:SetText(Q.name or "")
+            local need, low = 0, {}
+            for _, w in ipairs(Q.who) do
+                if w.state < 2 then
+                    need = need + 1
+                    if (w.p.level or 0) < (Q.level or 0) then low[#low + 1] = w.p.name .. " is " .. ((Q.level or 0) - (w.p.level or 0)) .. " under" end
+                end
+            end
+            local fit = #low == 0 and "Right level for everyone" or (#low == need and "Too high for your group" or table.concat(low, ", "))
+            r.sub:SetText("Level " .. (Q.level or "?") .. "+ · " .. fit); r.sub:SetTextColor(unpack(#low > 0 and K.clash or C.label))
+            r.bar.Set(need / size, need == size and C.good or C.gold)
+            r.split:SetText(need .. " of " .. size .. " need this")
+            if #Q.trackers > 0 then
+                r.tag.Set("Tracked by " .. Join(Q.trackers), { 0.106, 0.106, 0.122 }, C.gold); r.tag:Show()
+            else
+                r.tag:Hide()
+            end
+            r.arrow.Set(open)
+            if open then r.Paint(C.pickBg, C.pickEdge)
+            elseif #Q.trackers > 0 then r.Paint(K.tracked, C.pickEdge)
+            else r.Paint(C.panel, C.line) end
+            Nav(r)
+            y = y - 54
+            if open then
+                local top = y + 4
+                local zone = ""
+                local chain = 0
+                for _, w in ipairs(Q.who) do
+                    if (w.zone or "") ~= "" then zone = w.zone end
+                    chain = math.max(chain, w.of or 0)
+                end
+                local start = (zone ~= "" and ("Starts in " .. zone .. ".") or "") .. (chain > 1 and (" A chain of " .. chain .. " steps.") or "")
+                if start == "" then start = "Where everyone is on it:" end
+                cv.Text("small", 56, top - 10, W2 - 70, start, C.label)
+                local iy = top - 30
+                for _, w in ipairs(Q.who) do
+                    cv.Box(56, iy, W2 - 68, 30, K.row, K.rowEdge, "BORDER", false)
+                    cv.Text("smallBold", 68, iy - 8, 110, w.p.name, C.ink)
+                    local st, col = QuestStatus(w)
+                    cv.Text("body", 190, iy - 7, W2 - 68 - 360, st, col)
+                    cv.Text("small", W2 - 240, iy - 9, 220, w.item or "", C.gold)
+                    iy = iy - 34
+                end
+                -- Track and Show on map work for you.
+                local e = MyEntry(Q.id) or { id = Q.id, level = Q.level or 0, item = "", zone = "", name = Q.name or "", note = "" }
+                local ok, rr = pcall(GT.Look, e)
+                local can = ok and rr and rr.step and rr.state ~= "done" and rr.state ~= "other"
+                if can then
+                    f.r = rr
+                    f.track:SetPoint("TOPLEFT", f.scroll.child, "TOPLEFT", 56, iy - 2)
+                    f.track.SetLabel(GT.tracked == rr.step and "Untrack" or "Track"); f.track.Pick(true); f.track:Show()
+                    f.map:SetPoint("LEFT", f.track, "RIGHT", 8, 0); f.map.Pick(false); f.map:Show()
+                    Nav(f.track); Nav(f.map)
+                    iy = iy - 36
+                end
+                local h = top - iy + 4
+                cv.Box(44, top, W2 - 44, h, K.drop, K.dropEdge)
+                y = top - h - 8
+            end
+        end
+        f.scroll.Done(-y)
+    end,
+}
+
+-- Config ---------------------------------------------------------------------------------
+
+local CHOICES = {
+    tagColor = { { "gold", "Gold" }, { "blue", "Blue" }, { "purple", "Purple" } },
+    alertSpot = { { "toast", "Toast spot" }, { "chat", "Above chat" }, { "custom", "Custom" } },
+    alertTime = { { 5, "5 sec" }, { 8, "8 sec" }, { 12, "12 sec" }, { 20, "20 sec" } },
+    arrow = { { "routes", "Forever Routes" }, { "tomtom", "TomTom" }, { "game", "Game map" } },
+    ownedShow = { { true, "Show as Have it" }, { false, "Hide" } },
+}
+local CONFIG = {
+    display = { blurb = "How Gear Trail looks in the game.", rows = {
+        { "tipBanner", "Tooltip banner", 'The "Gear Trail Tracked Item" banner, icon and divider on item tooltips.' },
+        { "tipGlow", "Tooltip border and glow", "The thick border and glow around tracked item tooltips." },
+        { "journalTags", "Dungeon Journal tags", 'The border and tag on guide items in the Dungeon Journal, and green "Have it" on owned ones.' },
+        { "tagColor", "Tag colour", "The colour used for every Gear Trail highlight.", "choice" },
+        { "alertSpot", "Loot alert position", "Where the loot warning box shows up. Custom lets you drag it where you want it.", "choice" },
+        { "padHints", "Controller button hints", "The button prompts along the bottom of this window in gamepad mode." },
+    } },
+    behavior = { blurb = "What Gear Trail does on its own.", rows = {
+        { "alert", "Loot roll warning", "The warning box when a tracked item drops." },
+        { "sound", "Warning sound", "Play a sound with the warning box." },
+        { "alertTime", "Warning stays up for", "How long the box stays before it fades.", "choice" },
+        { "chatLines", "Chat messages", '"Roll Need!", "You can\'t Need it" and "You already own it" lines in chat.' },
+        { "arrow", "Track arrow", "Which arrow Track uses to point at a quest giver.", "choice" },
+        { "ownedShow", "Owned items in lists", 'Keep owned items as "Have it", or hide them.', "choice" },
+        { "padTabs", "Bumpers switch quest log tabs", "LB and RB move between Quests and Gear Trail Beta under the game's quest log (without Daylight UI)." },
+    } },
+    coop = { blurb = "What you share and see with other Gear Trail players. Only players who also have Gear Trail (Beta) show up.", rows = {
+        { "shareGroup", "Share with my group", "Send your needed drops and tracked quests to your party." },
+        { "shareFriends", "Share with friends", "Let friends with Gear Trail see your gear and recent drops." },
+        { "planOnZone", "Loot plan on zone-in", "Open the Dungeons page when your group enters a dungeon." },
+        { "clashWarn", "Need clash warnings", "Warn when two people in your group want the same item." },
+        { "whoNeeds", "Who needs this on rolls", "Say which groupmates need an item when it drops." },
+        { "friendsFeed", "Friends feed", "Show friends' recent gear on the Friends page." },
+    } },
+}
+
+GT.CONFIG, GT.CONFIG_CHOICES = CONFIG, CHOICES   -- the settings page under Options > AddOns uses the same list
+
+local function PlaceAlert()
+    local a = GT.ShowAlert("[Drag me where you want loot warnings]", "Drag to move")
+    if not a then return end
+    a:EnableMouse(true)
+    a:SetMovable(true)
+    a:RegisterForDrag("LeftButton")
+    a:SetScript("OnDragStart", a.StartMoving)
+    a:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        local p, _, rp, x, y = self:GetPoint(1)
+        GearTrailBetaDB.alertPoint = { p, rp, x, y }
+        GT.SetOpt("alertSpot", "custom")
+        self:EnableMouse(false)
+        GT.Say("Loot warnings will show here.")
+    end)
+end
+
+panes.config = {
+    build = function(f)
+        f.blurb = Txt(f, "small", CW); f.blurb:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0); f.blurb:SetTextColor(unpack(PAPER_TEXT))
+        if f.blurb.SetWordWrap then f.blurb:SetWordWrap(true) end
+        f.sections = {}
+        for sec, def in pairs(CONFIG) do
+            local holder = CreateFrame("Frame", nil, f)
+            holder:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -26)
+            holder:SetSize(CW, 6 * 58)
+            holder.items = {}
+            for r, row in ipairs(def.rows) do
+                local key, label, desc, kind = row[1], row[2], row[3], row[4]
+                local card = Card(holder, CW, 52)
+                card:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(r - 1) * 58)
+                local l = Txt(card, "head", CW - 330); l:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -9); l:SetText(label)
+                local d = Txt(card, "dim", CW - 330); d:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3); d:SetText(desc)
+                if kind == "choice" then
+                    local pills, x = {}, -10
+                    local list = CHOICES[key]
+                    for k = #list, 1, -1 do
+                        local v = list[k]
+                        local p = Pill(card, math.max(60, #v[2] * 7 + 22), 24)
+                        p.SetLabel(v[2])
+                        p:SetPoint("RIGHT", card, "RIGHT", x, 0)
+                        x = x - (p:GetWidth() or 60) - 4
+                        p.value = v[1]
+                        p:SetScript("OnClick", function(self)
+                            GT.SetOpt(key, self.value)
+                            if key == "alertSpot" and self.value == "custom" then PlaceAlert() end
+                        end)
+                        table.insert(pills, 1, p)
+                    end
+                    holder.items[#holder.items + 1] = { key = key, kind = "choice", pills = pills }
+                else
+                    local w = Switch(card, function(on) GT.SetOpt(key, on) end)
+                    w:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+                    holder.items[#holder.items + 1] = { key = key, kind = "switch", w = w }
+                end
+            end
+            holder:Hide()
+            f.sections[sec] = holder
+        end
+        -- Reset to default, under every section.
+        f.resetNote = Txt(f, "dim", CW - 170); f.resetNote:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 12); f.resetNote:SetTextColor(unpack(PAPER_TEXT))
+        f.resetNote:SetText("Puts every Display, Behavior and Co-op setting back to its default. Your guide code stays.")
+        f.reset = Btn(f, "Reset to default", 150, 30, "danger"); f.reset:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 4)
+        f.reset:SetScript("OnClick", function() GT.ResetOpts(); GT.Say("Settings are back to default.") end)
+    end,
+    refresh = function(f)
+        local def = CONFIG[cfgSec] or CONFIG.display
+        f.blurb:SetText(def.blurb)
+        for sec, holder in pairs(f.sections) do holder:SetShown(sec == cfgSec) end
+        for _, it in ipairs(f.sections[cfgSec].items) do
+            if it.kind == "switch" then
+                it.w.Set(GT.Opt(it.key) and true or false)
+                Nav(it.w)
+            else
+                local cur = GT.Opt(it.key)
+                for _, p in ipairs(it.pills) do p.Pick(p.value == cur); Nav(p) end
+            end
+        end
+        Nav(f.reset)
+    end,
+}
+
+-- Settings changed: redraw what they touch.
+function GT.OnOptChanged(key)
+    if GT.DropsChanged then pcall(GT.DropsChanged) end
+    if GT.RefreshPage then pcall(GT.RefreshPage) end
+    if key == "shareGroup" or key == "shareFriends" or key == "reset" then
+        if GT.FriendsHello then pcall(GT.FriendsHello) end
+    end
+    Refresh()
+end
+
+-- The window ----------------------------------------------------------------------------------
+
+-- The controller hint bar: the buttons that do something on this page (gamepad mode only).
+local PAD_FACE = { A = { 0.247, 0.561, 0.31 }, B = { 0.69, 0.282, 0.243 }, X = { 0.235, 0.435, 0.706 }, Y = { 0.769, 0.604, 0.173 } }
+local HINTS = {
+    path = { { "D-pad", "Move between slots" }, { "A", "Track where it drops" }, { "Y", "Next milestone" } },
+    guide = { { "D-pad", "Move" }, { "A", "Open a section" }, { "Y", "Next section" } },
+    friends = { { "D-pad", "Move" }, { "A", "Open friend" }, { "Y", "Invite to group" } },
+    dungeons = { { "D-pad", "Move" }, { "A", "Open preview" }, { "Y", "Overview / Current run" } },
+    quests = { { "D-pad", "Move" }, { "A", "Open quest" }, { "X", "Track / Show on map" } },
+    config = { { "D-pad", "Move" }, { "A", "Switch on or off" }, { "Y", "Reset to default" } },
+}
+-- Same look as Daylight UI's key (and the quest log's): round button faces
+-- with a light ring and a white letter, other buttons as small rounded keys.
+local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+local hintItems = {}
+local function HintItem(i)
+    local it = hintItems[i]
+    if it then return it end
+    it = CreateFrame("Frame", nil, hint)
+    it:SetSize(10, 24)
+    it.ring = it:CreateTexture(nil, "ARTWORK")
+    it.ring:SetTexture(CIRCLE); it.ring:SetVertexColor(0.78, 0.78, 0.78, 1); it.ring:SetSize(24, 24)
+    it.ring:SetPoint("LEFT", it, "LEFT", 0, 0)
+    it.face = it:CreateTexture(nil, "OVERLAY", nil, 1)
+    it.face:SetTexture(CIRCLE); it.face:SetVertexColor(0.12, 0.12, 0.13, 1); it.face:SetSize(20, 20)
+    it.face:SetPoint("CENTER", it.ring, "CENTER", 0, 0)
+    it.pad = CreateFrame("Frame", nil, it, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    it.pad:SetHeight(22); it.pad:SetPoint("LEFT", it, "LEFT", 0, 0)
+    if it.pad.SetBackdrop then
+        it.pad:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 10, insets = { left = 2, right = 2, top = 2, bottom = 2 } })
+        it.pad:SetBackdropColor(0.12, 0.12, 0.13, 1)
+        it.pad:SetBackdropBorderColor(0.78, 0.78, 0.78, 1)
+    end
+    -- The letter on a round face, and the name on a rounded key (that one
+    -- lives on the key so it draws above it).
+    it.faceKey = Txt(it, "smallBold"); it.faceKey:SetJustifyH("CENTER"); it.faceKey:SetTextColor(0.95, 0.95, 0.95)
+    if it.faceKey.SetDrawLayer then it.faceKey:SetDrawLayer("OVERLAY", 7) end
+    it.faceKey:SetPoint("CENTER", it.ring, "CENTER", 0, 0)
+    it.padKey = Txt(it.pad, "smallBold"); it.padKey:SetJustifyH("CENTER"); it.padKey:SetTextColor(0.95, 0.95, 0.95)
+    it.padKey:SetPoint("CENTER", it.pad, "CENTER", 0, 0)
+    it.label = Txt(it, "body"); it.label:SetTextColor(0.86, 0.86, 0.86)
+    hintItems[i] = it
+    return it
+end
+SetHints = function(view)
+    if not hint then return end
+    local list = { { "LB", "Main" }, { "RB", "Config" }, { "LT", "Section up" }, { "RT", "Section down" } }
+    for _, h in ipairs(HINTS[view] or {}) do list[#list + 1] = h end
+    list[#list + 1] = { "B", "Close" }
+    for _, it in ipairs(hintItems) do it:Hide() end
+    local x = 16
+    for i, h in ipairs(list) do
+        local it = HintItem(i)
+        local gw
+        if PAD_FACE[h[1]] then
+            it.pad:Hide(); it.ring:Show(); it.face:Show(); it.faceKey:Show()
+            it.faceKey:SetText(h[1])
+            gw = 24
+        else
+            it.ring:Hide(); it.face:Hide(); it.faceKey:Hide(); it.pad:Show()
+            gw = math.max(32, #h[1] * 8 + 16)
+            it.pad:SetWidth(gw)
+            it.padKey:SetText(h[1])
+        end
+        it.label:ClearAllPoints(); it.label:SetPoint("LEFT", it, "LEFT", gw + 7, 0)
+        it.label:SetText(h[2])
+        local w = gw + 7 + (it.label:GetStringWidth() or (#h[2] * 7))
+        it:SetWidth(w)
+        it:ClearAllPoints()
+        it:SetPoint("LEFT", hint, "LEFT", x, 0)
+        it:Show()
+        x = x + w + 24
+    end
+end
+
+-- Your name, class and level under the title.
+SetSubtitle = function()
+    if not (win and win.sub) then return end
+    local _, class = UnitClass and UnitClass("player")
+    local g = GT.ActiveGuide and GT.ActiveGuide()
+    local parts = { Me() }
+    parts[#parts + 1] = g and g.title or ClassName(class)
+    parts[#parts + 1] = "Level " .. (UnitLevel and UnitLevel("player") or "?")
+    win.sub:SetText(table.concat(parts, "  ·  "))
+end
+
+local function Build()
+    if win then return win end
+    -- A gold border all the way round.
+    win = Box(CreateFrame("Frame", "GearTrailBetaWindow", UIParent), 2)
+    -- The gold scroll-work on the window's corners and a second gold line inside
+    -- its border, on a layer above everything in it.
+    local deco = CreateFrame("Frame", nil, win)
+    deco:SetAllPoints(win)
+    deco:SetFrameLevel(win:GetFrameLevel() + 60)
+    if deco.EnableMouse then deco:EnableMouse(false) end
+    Fancy(deco, 30)
+    win.Paint(C.page, C.gold)  -- under the parchment, and in its place if the game lacks it
+    win:SetSize(W, H)
+    win:SetPoint("CENTER")
+    win:SetFrameStrata("HIGH")
+    win:SetToplevel(true)
+    win:SetClampedToScreen(true)
+    win:SetMovable(true); win:EnableMouse(true)
+    win:RegisterForDrag("LeftButton")
+    win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
+    win:Hide()
+    if UISpecialFrames then table.insert(UISpecialFrames, "GearTrailBetaWindow") end
+
+    -- Title bar: icon, "Gear Trail", you, and the close button.
+    local head = CreateFrame("Frame", nil, win)
+    head:SetPoint("TOPLEFT", win, "TOPLEFT", 2, -2); head:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -2)
+    head:SetHeight(HEAD_H)
+    local hbg = head:CreateTexture(nil, "BACKGROUND"); hbg:SetAllPoints(); hbg:SetColorTexture(unpack(C.top))
+    local icon = head:CreateTexture(nil, "ARTWORK"); icon:SetSize(32, 32); icon:SetPoint("LEFT", head, "LEFT", 16, 0)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
+    if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    local title = Txt(head, "title"); title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 2); title:SetText("Gear Trail")
+    local tag = Box(CreateFrame("Frame", nil, head)); tag:SetSize(44, 18); tag.Paint(C.none, C.line)
+    tag:SetPoint("LEFT", title, "RIGHT", 8, 0)
+    local tagText = Txt(tag, "small"); tagText:SetPoint("CENTER", tag, "CENTER", 0, 0); tagText:SetText("BETA")
+    win.sub = Txt(head, "small"); win.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    local close = Btn(head, "X", 30, 30); close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
+    close:SetScript("OnClick", function() win:Hide() end)
+
+    -- The Main / Config row.
+    local tabs = CreateFrame("Frame", nil, win)
+    tabs:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, 0); tabs:SetPoint("TOPRIGHT", head, "BOTTOMRIGHT", 0, 0)
+    tabs:SetHeight(TABS_H)
+    local tbg = tabs:CreateTexture(nil, "BACKGROUND"); tbg:SetAllPoints(); tbg:SetColorTexture(unpack(C.top))
+    local hline = head:CreateTexture(nil, "BORDER"); hline:SetColorTexture(unpack(C.line)); hline:SetHeight(1)
+    hline:SetPoint("BOTTOMLEFT", head, "BOTTOMLEFT"); hline:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT")
+    local tline = tabs:CreateTexture(nil, "BORDER"); tline:SetColorTexture(unpack(C.line)); tline:SetHeight(1)
+    tline:SetPoint("BOTTOMLEFT", tabs, "BOTTOMLEFT"); tline:SetPoint("BOTTOMRIGHT", tabs, "BOTTOMRIGHT")
+    topTabs = {}
+    for i, label in ipairs({ "Main", "Config" }) do
+        local t = TopTab(tabs, label)
+        t:SetFrameLevel(tabs:GetFrameLevel() + 2)
+        if i == 1 then t:SetPoint("BOTTOMLEFT", tabs, "BOTTOMLEFT", 18, 0)
+        else t:SetPoint("LEFT", topTabs[1], "RIGHT", 4, 0) end
+        t:SetScript("OnClick", function() Show(i == 1 and mainPane or "config") end)
+        topTabs[i] = t
+    end
+
+    -- Sidebar, down the left from under the tabs.
+    side = CreateFrame("Frame", nil, win)
+    side:SetPoint("TOPLEFT", tabs, "BOTTOMLEFT", 0, 0)
+    side:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 2, 2)
+    side:SetWidth(SIDE)
+    local sbg = side:CreateTexture(nil, "BACKGROUND"); sbg:SetAllPoints(); sbg:SetColorTexture(unpack(C.side))
+    -- The page: lighter brown parchment, right of the sidebar and under the tabs.
+    local paper = win:CreateTexture(nil, "BACKGROUND", nil, 2)
+    paper:SetPoint("TOPLEFT", side, "TOPRIGHT", 0, 0)
+    paper:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 2)
+    local okAtlas = false
+    if paper.SetAtlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo("QuestBG-Parchment") then
+        okAtlas = pcall(paper.SetAtlas, paper, "QuestBG-Parchment")
+    end
+    if not okAtlas then paper:SetTexture("Interface\\QuestFrame\\QuestBG") end
+    paper:SetVertexColor(PAGE_TINT[1], PAGE_TINT[2], PAGE_TINT[3], 1)
+    win.paper = paper
+    local sline = side:CreateTexture(nil, "BORDER"); sline:SetColorTexture(unpack(C.line)); sline:SetWidth(1)
+    sline:SetPoint("TOPRIGHT", side, "TOPRIGHT"); sline:SetPoint("BOTTOMRIGHT", side, "BOTTOMRIGHT")
+    sideBtns, sideHeads = {}, {}
+    for _, mode in ipairs({ "main", "config" }) do
+        local y = -14
+        for _, it in ipairs(SIDEBAR[mode]) do
+            if it.header then
+                local h = Txt(side, "dim"); h:SetPoint("TOPLEFT", side, "TOPLEFT", 16, y - 10); h:SetText(string.upper(it.header))
+                h.mode = mode
+                sideHeads[#sideHeads + 1] = h
+                y = y - 32
+            else
+                local b = NavBtn(side, it.label, SIDE - 20, it.indent)
+                b:SetPoint("TOPLEFT", side, "TOPLEFT", 10, y)
+                b.key, b.mode = it.key, mode
+                b:SetScript("OnClick", function(self)
+                    if self.mode == "config" then ShowSection(self.key)
+                    elseif self.key == "group" then Show((current == "quests") and "quests" or "dungeons")
+                    else Show(self.key) end
+                end)
+                sideBtns[#sideBtns + 1] = b
+                y = y - (it.indent and 30 or 38)
+            end
+        end
+    end
+
+    -- The controller hint bar along the bottom (gamepad mode only).
+    hint = CreateFrame("Frame", nil, win)
+    hint:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 2, 2)
+    hint:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 2)
+    hint:SetHeight(34)
+    hint:SetFrameLevel(side:GetFrameLevel() + 5)
+    local hb = hint:CreateTexture(nil, "BACKGROUND"); hb:SetAllPoints(); hb:SetColorTexture(0.06, 0.06, 0.07, 0.95)
+    local hl = hint:CreateTexture(nil, "BORDER"); hl:SetColorTexture(unpack(C.line)); hl:SetHeight(1)
+    hl:SetPoint("TOPLEFT", hint, "TOPLEFT"); hl:SetPoint("TOPRIGHT", hint, "TOPRIGHT")
+    hint:Hide()
+
+    -- The controller's focus box.
+    focusBox = CreateFrame("Frame", nil, win)
+    focusBox:SetFrameStrata("DIALOG")
+    local r, g, b = GT.TagRGB()
+    for _, side4 in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 2 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 2 }, { "TOPLEFT", "BOTTOMLEFT", 2 }, { "TOPRIGHT", "BOTTOMRIGHT", 2 } }) do
+        local e = focusBox:CreateTexture(nil, "OVERLAY")
+        e:SetColorTexture(r, g, b, 1)
+        e:SetPoint(side4[1], focusBox, side4[1]); e:SetPoint(side4[2], focusBox, side4[2])
+        if side4[3] then e:SetWidth(side4[3]) else e:SetHeight(side4[4]) end
+    end
+    focusBox:Hide()
+
+    -- Gamepad buttons while the window is open.
+    if win.EnableGamePadButton then
+        win:SetScript("OnGamePadButtonDown", function(_, button) GT.WindowPad(button) end)
+    end
+    -- The right stick scrolls the page (the recent gear strip sideways on Friends).
+    if win.EnableGamePadStick then
+        win:SetScript("OnGamePadStick", function(_, stick, x, y)
+            if stick ~= "Right" then return end
+            local f = current and panes[current] and panes[current].frame
+            if not f then return end
+            if f.scroll and math.abs(y or 0) > 0.2 then
+                local s = f.scroll
+                local range = s.range or (s.GetVerticalScrollRange and s:GetVerticalScrollRange()) or 0
+                local v = math.max(0, math.min(range, (s:GetVerticalScroll() or 0) - (y or 0) * 18))
+                s:SetVerticalScroll(v)
+                if s.bar and s.bar.SetValue then s.bar:SetValue(v) end
+            elseif f.feedScroll and math.abs(x or 0) > 0.2 then
+                local fs = f.feedScroll
+                local max = math.max(0, (f.feedRow:GetWidth() or 0) - FEED_VIEW)
+                local v = math.max(0, math.min(max, (fs:GetHorizontalScroll() or 0) + (x or 0) * 24))
+                fs:SetHorizontalScroll(v)
+                if f.slider and f.slider.SetValue then f.slider:SetValue(v) end
+            end
+        end)
+    end
+    win:SetScript("OnShow", function(self)
+        if not padActive and GuessPad() then padActive = true end
+        -- Smaller screens (or a big UI scale): the whole window shrinks to fit.
+        local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+        if type(sw) == "number" and type(sh) == "number" and sw > 0 and sh > 0 then
+            self:SetScale(math.min(1, (sh - 40) / H, (sw - 40) / W))
+        end
+        local m = USE_GAME_NAV and Manager() or nil
+        managed = m ~= nil and not InCombatLockdown()
+        if managed then
+            -- The game drives the D-pad, A and B; Gear Trail binds the rest.
+            if self.EnableGamePadButton then pcall(self.EnableGamePadButton, self, false) end
+            if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end
+            C_Timer.After(0, function()
+                if self:IsShown() and not InCombatLockdown() then pcall(m.FrameShown, m, self) end
+            end)
+            GT.WindowBindKeys(true)
+        else
+            -- The window takes the controller's buttons and right stick while
+            -- it's open (nothing happens to them with the mouse and keyboard).
+            if self.EnableGamePadButton then pcall(self.EnableGamePadButton, self, true) end
+            if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, true) end
+            GT.WindowBindKeys(false)
+        end
+        if GT.FriendsHello then pcall(GT.FriendsHello) end
+        Show(current or "path")
+    end)
+    win:SetScript("OnHide", function(self)
+        HoverTo(nil)   -- the tooltip goes with the window
+        if self.EnableGamePadButton then pcall(self.EnableGamePadButton, self, false) end
+        if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end
+        if managed then
+            local m = Manager()
+            if m and not InCombatLockdown() then pcall(m.FrameHidden, m, self) end
+            GT.WindowBindKeys(false)
+            managed = false
+        end
+    end)
+    -- B (the game's close) shuts it.
+    win.SmartNavigationCloseHandler = function() win:Hide(); return true end
+    return win
+end
+
+-- With the game driving the D-pad: the shoulders, triggers, X and Y on keys of
+-- Gear Trail's own while the window is open (out of a fight).
+local winKeys = CreateFrame("Frame")
+local WIN_KEYS = { PADLSHOULDER = "LB", PADRSHOULDER = "RB", PADLTRIGGER = "LT", PADRTRIGGER = "RT", PAD3 = "X", PAD4 = "Y" }
+for key, short in pairs(WIN_KEYS) do
+    local b = CreateFrame("Button", "GearTrailBetaWin" .. short, UIParent)
+    b:SetScript("OnClick", function() GT.WindowPad(key) end)
+end
+local winBound = false
+function GT.WindowBindKeys(on)
+    if InCombatLockdown() or (not on and not winBound) then return end
+    ClearOverrideBindings(winKeys)
+    winBound = on and true or false
+    if not on then return end
+    for key, short in pairs(WIN_KEYS) do SetOverrideBindingClick(winKeys, true, key, "GearTrailBetaWin" .. short) end
+end
+
+-- What each controller button does in the window. Exported for tests.
+function GT.WindowPad(button)
+    if not (win and win:IsShown()) then return end
+    -- Any controller press means you're on the controller: hints and the gold box show.
+    if not padActive then padActive = true; Refresh() end
+    local at = nav[navAt]
+    if not (at and at:IsVisible()) and (button == "PADDUP" or button == "PADDDOWN" or button == "PADDLEFT" or button == "PADDRIGHT") then
+        Move(1)   -- first press: onto the first button
+        return
+    end
+    if button == "PADDUP" then Move(-1, 0, 1)
+    elseif button == "PADDDOWN" then Move(1, 0, -1)
+    elseif button == "PADDLEFT" then Move(-1, -1, 0)
+    elseif button == "PADDRIGHT" then Move(1, 1, 0)
+    elseif button == "PAD1" then
+        local b = nav[navAt]
+        if b and b:IsVisible() then
+            if b.Click then b:Click("LeftButton") end
+        else
+            Move(1)
+        end
+    elseif button == "PAD2" then win:Hide()
+    elseif button == "PADLSHOULDER" then Show(mainPane)
+    elseif button == "PADRSHOULDER" then Show("config")
+    elseif button == "PADLTRIGGER" then Step(-1)
+    elseif button == "PADRTRIGGER" then Step(1)
+    elseif button == "PAD3" then
+        -- X on Quests: track the open quest.
+        if current == "quests" then
+            local f = panes.quests.frame
+            if f and f.r then GT.Track(f.r); Refresh() end
+        end
+    elseif button == "PAD4" then
+        if current == "config" then GT.ResetOpts(); GT.Say("Settings are back to default."); return end
+        if current == "path" then
+            -- Next milestone.
+            local at = 1
+            for i, m in ipairs(GT.MILESTONES) do if m[1] == pathBracket then at = i end end
+            pathBracket = GT.MILESTONES[(at % #GT.MILESTONES) + 1][1]
+            Refresh(); return
+        end
+        if current == "guide" then guideSec = (guideSec % #GT.GUIDE_SECTIONS) + 1; Refresh(); return end
+        if current == "dungeons" then
+            local inside = InstanceName() ~= nil
+            local showing = runView; if showing == nil then showing = inside end
+            runView = not showing; Refresh(); return
+        end
+        local b = nav[navAt]
+        if managed and _G.SmartNavigation and _G.SmartNavigation.GetCurrentButton then b = _G.SmartNavigation:GetCurrentButton() end
+        local name = b and b.friend or (current == "friends" and friendSel)
+        if name then GT.InviteFriend(name) end
+    end
+end
+
+-- Opens or closes the window; `key` opens it on that page.
+function GT.ToggleWindow(key, show)
+    Build()
+    if key and win:IsShown() and current ~= key then Show(key); return end
+    if show == nil then show = not win:IsShown() end
+    if key then current = key end
+    win:SetShown(show)
+end
+function GT.ToggleFriends(show) GT.ToggleWindow("friends", show) end
+function GT.WindowFrame() return win end
+-- Opens a row on a page (a dungeon's preview, a quest), as clicking it would. For tests.
+function GT.WindowOpen(kind, key, run)
+    if kind == "dungeon" then dungeonOpen = key; runView = run end
+    if kind == "quest" then questSel = key end
+    Refresh()
+end
+function GT.RefreshWindow() if win and win:IsShown() and Refresh then Refresh() end end
+function GT.WindowHintShown() return hint ~= nil and hint:IsShown() and true or false end
+
+-- Key Bindings > AddOns (unset to start with) and the add-on menu by the minimap.
+BINDING_HEADER_GEARTRAILBETA = "Gear Trail (Beta)"
+BINDING_NAME_GEARTRAILBETA_TOGGLE = "Open or close the Gear Trail window"
+BINDING_NAME_GEARTRAILBETA_FRIENDS = "Open Friends"
+BINDING_NAME_GEARTRAILBETA_GROUP = "Open the dungeon plan"
+function GearTrailBeta_Toggle(key) GT.ToggleWindow(key) end
+function GearTrailBeta_OnAddonCompartmentClick() GT.ToggleWindow() end
+function GearTrailBeta_OnAddonCompartmentEnter(_, button)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
+    GameTooltip:SetText("Gear Trail (Beta)")
+    GameTooltip:AddLine("Click to open your path, friends and group plans.", 1, 1, 1)
+    GameTooltip:Show()
+end
+function GearTrailBeta_OnAddonCompartmentLeave() if GameTooltip then GameTooltip:Hide() end end
+
+-- Events ------------------------------------------------------------------------------------
+
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+pcall(ev.RegisterEvent, ev, "GAME_PAD_ACTIVE_CHANGED")
+ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "GAME_PAD_ACTIVE_CHANGED" then
+        -- Switched between the controller and the mouse / keyboard: the hint bar
+        -- and the window's controller buttons follow.
+        padActive = arg1 and true or false
+        if win and win:IsShown() then
+            if win.EnableGamePadButton then pcall(win.EnableGamePadButton, win, padActive) end
+            if win.EnableGamePadStick then pcall(win.EnableGamePadStick, win, padActive) end
+            Refresh()
+        end
+        return
+    end
+    if event == "PLAYER_LOGIN" then
+        -- A launcher for data broker displays (Titan, ChocolateBar, Daylight UI's data text...).
+        local LS = _G.LibStub
+        local ldb = type(LS) == "table" and LS.GetLibrary and select(2, pcall(LS.GetLibrary, LS, "LibDataBroker-1.1", true))
+        if type(ldb) == "table" and ldb.NewDataObject then
+            pcall(ldb.NewDataObject, ldb, "Gear Trail (Beta)", {
+                type = "launcher", label = "Gear Trail (Beta)", icon = "Interface\\Icons\\INV_Chest_Chain_05",
+                OnClick = function() GT.ToggleWindow() end,
+                OnTooltipShow = function(tt) tt:AddLine("Gear Trail (Beta)"); tt:AddLine("Click to open the Gear Trail window.", 1, 1, 1) end,
+            })
+        end
+        return
+    end
+    -- Entering a dungeon: open the plan on it (Config: Co-op), once per visit.
+    local inside = InstanceName()
+    if not inside then enteredRun = nil; return end
+    if enteredRun == inside or not GT.Opt("planOnZone") then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    for _, D in ipairs(GT.PlanDungeons(People())) do
+        if Matches(D.name, inside) then
+            enteredRun = inside
+            preview = nil
+            runView = nil
+            GT.ToggleWindow("dungeons", true)
+            return
+        end
+    end
+end)

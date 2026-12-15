@@ -33,6 +33,13 @@ don't make a release on your own. When he says a version is final:
 5. Check the release with `gh api repos/jemxas/Gear-Trail/releases/tags/<tag>`
    and tell Jemxas it's up, with its link.
 
+## Beta
+
+The test version lives in `addon-beta/GearTrailBeta/`. A notes file
+`releases/beta-vX.md` (X = the beta .toc's Version, e.g. 1.4.0-beta1) makes a
+pre-release titled `Gear Trail beta X` with `GearTrailBeta-X.zip` attached.
+Betas go up when Jemxas asks for them; they aren't final releases.
+
 Version numbers: bump the last number for fixes, the middle one for new
 features, the first one for big changes. Ask him if unsure.
 
