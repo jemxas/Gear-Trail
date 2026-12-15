@@ -54,14 +54,18 @@ end
 GT.FriendsDB = DB
 
 local function Now() return (time and time()) or 0 end
+-- Everyone is known by their character name alone. Messages arrive as
+-- "Name-Realm" (WoW Forever adds the realm even for your own), while the group
+-- and friends lists give the bare name, so the realm is dropped for matching.
+-- The full name is kept to whisper them back.
+local fullName = {}
 local function Short(name)
-    if not name then return "" end
-    if Ambiguate then
-        local ok, n = pcall(Ambiguate, name, "none")
-        if ok and n then return n end
-    end
-    return (string.gsub(name, "%-.*$", ""))
+    if not name or name == "" then return "" end
+    local base = (string.gsub(name, "%-.*$", ""))
+    if string.find(name, "-", 1, true) then fullName[base] = name end
+    return base
 end
+GT.FullName = function(n) return fullName[n] or n end
 GT.ShortName = Short
 local function Clean(t) return (string.gsub(tostring(t or ""), "[%^~;,|]", " ")) end
 local function Me() return UnitName and UnitName("player") or "You" end
@@ -266,17 +270,31 @@ end
 
 -- Sending ------------------------------------------------------------------------------
 
+-- The group's add-on channel: a group made by the dungeon finder talks on
+-- INSTANCE_CHAT, not PARTY (PARTY messages there never arrive).
+function GT.GroupChannel()
+    if IsInGroup and LE_PARTY_CATEGORY_INSTANCE and LE_PARTY_CATEGORY_HOME then
+        local okI, inst = pcall(IsInGroup, LE_PARTY_CATEGORY_INSTANCE)
+        local okH, home = pcall(IsInGroup, LE_PARTY_CATEGORY_HOME)
+        if okI and inst and not (okH and home) then return "INSTANCE_CHAT" end
+    end
+    return "PARTY"
+end
+
 local queue, sending = {}, false
 local function Pump()
     local m = table.remove(queue, 1)
     if not m then sending = false; return end
-    local channel, target = "WHISPER", m[1]
-    if m[1] == "PARTY" then channel, target = "PARTY", nil end
+    local channel, target = "WHISPER", fullName[m[1]] or m[1]
+    if m[1] == "PARTY" then channel, target = GT.GroupChannel(), nil end
+    local ok, res
     if C_ChatInfo and C_ChatInfo.SendAddonMessage then
-        pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], channel, target)
+        ok, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], channel, target)
     elseif SendAddonMessage then
-        pcall(SendAddonMessage, PREFIX, m[2], channel, target)
+        ok, res = pcall(SendAddonMessage, PREFIX, m[2], channel, target)
     end
+    GT.lastSend = GT.lastSend or {}
+    GT.lastSend[channel] = { at = Now(), ok = ok, res = res }
     if C_Timer and C_Timer.After then C_Timer.After(SEND_GAP, Pump) else Pump() end
 end
 -- `to` is a friend's name, or "PARTY" for your group.
@@ -373,7 +391,7 @@ local function OnMessage(prefix, text, channel, sender)
     local who = Short(sender)
     heard[who] = { at = Now(), channel = channel, kind = string.sub(text, 1, 1), sender = sender }
     if who == Me() then return end
-    local fromParty = channel == "PARTY"
+    local fromParty = channel == "PARTY" or channel == "INSTANCE_CHAT"
     if fromParty then
         if not InParty(who) then return end
     elseif not FriendsList()[who] then
@@ -452,6 +470,10 @@ function GT.PartyReport()
     local names = {}
     for n, h in pairs(heard) do if not InParty(n) then names[#names + 1] = n .. " (" .. tostring(h.sender) .. ")" end end
     if #names > 0 then GT.Say("Party check: also heard from " .. table.concat(names, ", ") .. ".") end
+    local ch = GT.GroupChannel()
+    local ls = GT.lastSend and GT.lastSend[ch]
+    GT.Say(string.format("Party check: group channel %s; last send %s.", ch,
+        ls and string.format("%ds ago, %s (result %s)", math.floor(Now() - ls.at), ls.ok and "sent" or "FAILED", tostring(ls.res)) or "none yet"))
     GT.Say("Party check: sharing with the group is " .. (GT.Opt("shareGroup") and "on" or "OFF") .. ". Asking the group again now.")
     if GT.Opt("shareGroup") then SayHello("PARTY") end
 end
