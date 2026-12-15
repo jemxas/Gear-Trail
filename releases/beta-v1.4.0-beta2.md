@@ -5,9 +5,7 @@ Gear Trail (Beta) installs next to the official add-on as its own folder, **Gear
 
 ## 🆕 New in beta 2
 - **Battle.net friends:** friends on your Battle.net list who are playing WoW Forever now count as friends, not just your in-game friends list.
-- **Highlights with Daylight UI:** the gold tooltip border and tag show over Daylight UI's tooltips, and guide rewards are tagged with a gold border in Daylight UI's quest log.
-- **Controller:** moving onto an item in the Gear Trail window opens its tooltip beside it.
-- **Full guide codes for every guide** on the website.
+- **Full guide codes for every guide** on the website: Hunter, Mage, Warlock and both Rogues now have one.
 
 ## ✨ What's new
 - **The Gear Trail window:** your gear path by milestone (levels 20, 30, 40, 50 and best in slot) with your character, a Guide page, Friends, your group's dungeon and quest plans, and Config. It has its own quest-log look: brown and parchment, with gold borders.
