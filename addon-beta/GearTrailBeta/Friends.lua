@@ -87,6 +87,27 @@ local function FriendsList()
             if name then out[Short(name)] = { online = connected and true or false, level = level, class = class } end
         end
     end
+    -- Battle.net friends: whichever of their characters is in this same game
+    -- (WoW Forever, not another WoW) counts as a friend while they're on it.
+    if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendGameAccountInfo then
+        local okN, total = pcall(BNGetNumFriends)
+        for i = 1, (okN and tonumber(total) or 0) do
+            local okA, na = pcall(C_BattleNet.GetFriendNumGameAccounts, i)
+            for j = 1, (okA and tonumber(na) or 0) do
+                local okG, g = pcall(C_BattleNet.GetFriendGameAccountInfo, i, j)
+                if okG and type(g) == "table" and g.isOnline and g.clientProgram == (BNET_CLIENT_WOW or "WoW")
+                    and (not WOW_PROJECT_ID or not g.wowProjectID or g.wowProjectID == WOW_PROJECT_ID)
+                    and type(g.characterName) == "string" and g.characterName ~= "" then
+                    local full = g.characterName
+                    if type(g.realmName) == "string" and g.realmName ~= "" then full = full .. "-" .. g.realmName:gsub("%s", "") end
+                    local key = Short(full)
+                    if not out[key] then
+                        out[key] = { online = true, level = g.characterLevel, class = g.className, bnet = true }
+                    end
+                end
+            end
+        end
+    end
     return out
 end
 GT.FriendsList = FriendsList
@@ -498,6 +519,8 @@ local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("CHAT_MSG_ADDON")
 ev:RegisterEvent("FRIENDLIST_UPDATE")
+-- Battle.net friends coming online, logging into a character, or leaving.
+for _, e in ipairs({ "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE", "BN_FRIEND_ACCOUNT_OFFLINE" }) do pcall(ev.RegisterEvent, ev, e) end
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 ev:RegisterEvent("GROUP_ROSTER_UPDATE")
@@ -518,12 +541,17 @@ ev:SetScript("OnEvent", function(_, event, ...)
         for _, m in ipairs(PartyMembers()) do wasParty[m.name] = true end
     elseif event == "CHAT_MSG_ADDON" then
         OnMessage(...)
-    elseif event == "FRIENDLIST_UPDATE" then
+    elseif event == "FRIENDLIST_UPDATE" or event == "BN_FRIEND_INFO_CHANGED" or event == "BN_FRIEND_ACCOUNT_ONLINE" or event == "BN_FRIEND_ACCOUNT_OFFLINE" then
         -- Say hello to friends who just came online.
-        for name, f in pairs(FriendsList()) do
+        local list = FriendsList()
+        for name, f in pairs(list) do
             if f.online and not wasOnline[name] and GT.Opt("shareFriends") then SayHello(name) end
             if not f.online then known[name] = nil end
             wasOnline[name] = f.online
+        end
+        -- A Battle.net friend who left the game drops off the list: they're offline now.
+        for name in pairs(wasOnline) do
+            if not list[name] then wasOnline[name] = false; known[name] = nil end
         end
         Redraw()
     elseif event == "GROUP_ROSTER_UPDATE" then
