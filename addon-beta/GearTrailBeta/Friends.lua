@@ -325,6 +325,21 @@ local function HelloAll()
 end
 GT.FriendsHello = HelloAll
 
+-- Groupmates we haven't heard from get asked again now and then, in case a
+-- hello went missing (both joined before logging in, a /reload, a zone change).
+do
+    local t, acc = CreateFrame("Frame"), 0
+    t:SetScript("OnUpdate", function(_, dt)
+        acc = acc + (dt or 0)
+        if acc < 20 then return end
+        acc = 0
+        if not GT.Opt("shareGroup") then return end
+        for _, m in ipairs(PartyMembers()) do
+            if not (GT.PartyState and GT.PartyState(m.name)) then SayHello("PARTY"); return end
+        end
+    end)
+end
+
 local function AddFeed(who, itemID, name, where, level)
     local feed = DB().feed
     table.insert(feed, 1, { who = who, id = tonumber(itemID) or 0, item = name, where = where or "", at = Now(), level = tonumber(level) })
@@ -352,9 +367,11 @@ GT.CoopDirty = Dirty
 local party = {}    -- groupmate name -> what they sent (not saved)
 local pieces = {}   -- sender .. channel -> { seq, got = { [i] = text }, total }
 
+local heard = {}     -- name -> { at, channel, kind } of the last Gear Trail message (for /gtbeta partycheck)
 local function OnMessage(prefix, text, channel, sender)
     if prefix ~= PREFIX or type(text) ~= "string" then return end
     local who = Short(sender)
+    heard[who] = { at = Now(), channel = channel, kind = string.sub(text, 1, 1), sender = sender }
     if who == Me() then return end
     local fromParty = channel == "PARTY"
     if fromParty then
@@ -385,7 +402,8 @@ local function OnMessage(prefix, text, channel, sender)
         if st then
             st.seen = Now(); st.fresh = true
             if fromParty then party[who] = st end
-            if FriendsList()[who] then DB().friends[who] = st end
+            local fl = FriendsList()[who]
+            if fl then st.bnet = fl.bnet; DB().friends[who] = st end
             Redraw()
         end
     elseif kind == "G^" then
@@ -410,8 +428,33 @@ end
 GT.FriendsOnMessage = OnMessage
 
 -- What a groupmate sent, by name (nil if they haven't, or don't have Gear Trail).
-function GT.PartyState(name) return party[name] end
+-- A groupmate's guide: what they sent the group, or, for a friend, what they
+-- last sent you directly (the group's copy can lag or be off in settings).
+function GT.PartyState(name)
+    if party[name] then return party[name] end
+    if not InParty(name) then return nil end
+    local f = DB().friends[name]
+    if f and f.fresh then return f end
+    return nil
+end
 function GT.ClearParty() party = {} end
+
+-- /gtbeta partycheck: who's in the group, and what Gear Trail heard from each.
+function GT.PartyReport()
+    local ms = PartyMembers()
+    if #ms == 0 then GT.Say("Party check: you're not in a party" .. ((IsInRaid and IsInRaid()) and " (raids aren't used)." or ".")) return end
+    for _, m in ipairs(ms) do
+        local h = heard[m.name]
+        GT.Say(string.format("Party check: %s - %s, %s.", m.name,
+            h and string.format("heard %ds ago on %s (%s from %s)", math.floor(Now() - h.at), tostring(h.channel), tostring(h.kind), tostring(h.sender)) or "nothing heard yet",
+            party[m.name] and "group guide received" or (DB().friends[m.name] and "friend guide only" or "no guide")))
+    end
+    local names = {}
+    for n, h in pairs(heard) do if not InParty(n) then names[#names + 1] = n .. " (" .. tostring(h.sender) .. ")" end end
+    if #names > 0 then GT.Say("Party check: also heard from " .. table.concat(names, ", ") .. ".") end
+    GT.Say("Party check: sharing with the group is " .. (GT.Opt("shareGroup") and "on" or "OFF") .. ". Asking the group again now.")
+    if GT.Opt("shareGroup") then SayHello("PARTY") end
+end
 
 -- Groupmates whose guides want this item and don't have it yet.
 function GT.GroupNeeders(itemID, name)
@@ -481,7 +524,16 @@ end
 -- Friends who have sent their gear and are still on your friends list, online first.
 function GT.FriendNames()
     local list, out = FriendsList(), {}
-    for name in pairs(DB().friends) do if list[name] then out[#out + 1] = name end end
+    for name, st in pairs(DB().friends) do
+        if list[name] then
+            out[#out + 1] = name
+        elseif st.bnet then
+            -- A Battle.net friend who isn't on WoW Forever right now: still listed, offline.
+            list[name] = { online = false, level = st.level, class = st.class, bnet = true }
+            out[#out + 1] = name
+        end
+    end
+    -- Online friends first, then by name.
     table.sort(out, function(a, b)
         local oa, ob = list[a].online and 1 or 0, list[b].online and 1 or 0
         if oa ~= ob then return oa > ob end

@@ -899,8 +899,9 @@ local function PartyChips(f, y)
                 -- Open spots, and groupmates without Gear Trail (Beta).
                 -- The same grey-brown as the empty gear slots.
                 c.Paint({ 0.165, 0.145, 0.122 }, { 0.337, 0.302, 0.263 })   -- a shade lighter than the empty gear slots
-                c.name:SetText("Empty"); c.name:SetTextColor(unpack(K.emptyInk))
-                c.cls:SetText(names[i] and "(no Gear Trail)" or ""); c.cls:SetTextColor(unpack(K.emptyInk))
+                -- A groupmate we've heard nothing from still shows by name.
+                c.name:SetText(names[i] or "Empty"); c.name:SetTextColor(unpack(K.emptyInk))
+                c.cls:SetText(names[i] and "(no Gear Trail beta yet)" or ""); c.cls:SetTextColor(unpack(K.emptyInk))
             end
             local w1, w2 = c.name:GetStringWidth(), c.cls:GetStringWidth()
             if type(w1) ~= "number" then w1 = 40 end

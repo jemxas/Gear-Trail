@@ -2144,6 +2144,11 @@ SlashCmdList.GEARTRAILBETA = function(text)
         GT.Say("Loot roll warning: " .. (GT.Opt("alert") and "on" or "off") .. ". The gold mark and the chat line stay on.")
         return
     end
+    if text == "partycheck" then
+        local ok, err = pcall(GT.PartyReport)
+        if not ok then GT.Say("Party check failed: " .. tostring(err)) end
+        return
+    end
     if text == "rewardcheck" then
         local ok, n = pcall(GT.MarkRewards, true)
         GT.Say(ok and ("Reward check: " .. tostring(n) .. " tagged.") or ("Reward check failed: " .. tostring(n)))
