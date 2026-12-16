@@ -10,7 +10,7 @@ local GT = ns.GT
 
 local NAME = "Gear Trail (Beta)"
 local BRAND = "|cff7fd1ff"          -- the add-on's colour, as in its chat lines
-local ICON = "Interface\\Icons\\INV_Misc_Map_01"   -- a trail map: what Gear Trail does
+local ICON = "Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall"   -- the Gear Trail badge
 local GOLD, WHITE, GREY, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.8, 0.8, 0.8 }, { 0.7, 0.7, 0.7 }
 local GOOD, BAD = { 0.2, 1, 0.2 }, { 1, 0.25, 0.25 }
 
@@ -76,8 +76,7 @@ local function BuildMini()
     local bg = mini:CreateTexture(nil, "BACKGROUND")
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background"); bg:SetSize(20, 20); bg:SetPoint("TOPLEFT", 7, -5)
     local icon = mini:CreateTexture(nil, "ARTWORK")
-    icon:SetTexture(ICON); icon:SetSize(17, 17); icon:SetPoint("TOPLEFT", 7, -6)
-    icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
+    icon:SetTexture(ICON); icon:SetSize(20, 20); icon:SetPoint("TOPLEFT", 6, -5)
     local ring = mini:CreateTexture(nil, "OVERLAY")
     ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder"); ring:SetSize(53, 53); ring:SetPoint("TOPLEFT")
     mini:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")

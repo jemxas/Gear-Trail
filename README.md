@@ -1,6 +1,8 @@
 <div align="center">
 
-# ⚙️ Gear Trail guides
+<img src="media/cover.jpg" alt="Gear Trail for WoW Forever" width="100%">
+
+# <img src="media/badge.png" alt="" width="44" align="center"> Gear Trail guides
 
 **Class guides for WoW Forever, ready to paste into the Gear Trail add-on.**
 
@@ -87,7 +89,7 @@ The website always has the newest list.
 | --- | --- | --- |
 | Gear Trail add-on | 1.3.1 | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.3.1) |
 | Website | 1.0.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) |
-| Gear Trail beta: The Co-op Update (test version) | 1.4.0-beta5 | [Beta release post](https://github.com/jemxas/Gear-Trail/releases/tag/beta-v1.4.0-beta5) |
+| Gear Trail beta: The Co-op Update (test version) | 1.4.0-beta6 | [Beta release post](https://github.com/jemxas/Gear-Trail/releases/tag/beta-v1.4.0-beta6) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 

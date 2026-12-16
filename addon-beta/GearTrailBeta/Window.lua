@@ -2325,8 +2325,7 @@ local function Build()
     head:SetHeight(HEAD_H)
     local hbg = head:CreateTexture(nil, "BACKGROUND"); hbg:SetAllPoints(); hbg:SetColorTexture(unpack(C.top))
     local icon = head:CreateTexture(nil, "ARTWORK"); icon:SetSize(32, 32); icon:SetPoint("LEFT", head, "LEFT", 16, 0)
-    icon:SetTexture("Interface\\Icons\\INV_Misc_Map_01")
-    if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    icon:SetTexture("Interface\\AddOns\\GearTrailBeta\\Media\\Icon")   -- the Gear Trail badge
     local title = Txt(head, "title"); title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 2); title:SetText("Gear Trail")
     local tag = Box(CreateFrame("Frame", nil, head)); tag:SetSize(44, 18); tag.Paint(C.none, C.line)
     tag:SetPoint("LEFT", title, "RIGHT", 8, 0)
@@ -2641,7 +2640,7 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         local ldb = type(LS) == "table" and LS.GetLibrary and select(2, pcall(LS.GetLibrary, LS, "LibDataBroker-1.1", true))
         if type(ldb) == "table" and ldb.NewDataObject then
             pcall(ldb.NewDataObject, ldb, "Gear Trail (Beta)", {
-                type = "launcher", label = "Gear Trail (Beta)", icon = "Interface\\Icons\\INV_Chest_Chain_05",
+                type = "launcher", label = "Gear Trail (Beta)", icon = "Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall",
                 OnClick = function() GT.ToggleWindow() end,
                 OnTooltipShow = function(tt) tt:AddLine("Gear Trail (Beta)"); tt:AddLine("Click to open the Gear Trail window.", 1, 1, 1) end,
             })

@@ -436,7 +436,7 @@ GT.HookDaylightRewards = hookDaylight
 -- It's all frames of ours laid over the tooltip, so whatever skin the tooltip
 -- has stays. The name gets one empty line under it to make room for the banner.
 local TIP_LABEL = "Gear Trail Tracked Item"
-local TIP_ICON = "Interface\\Icons\\INV_Misc_Gear_01"
+local TIP_ICON = "Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall"   -- the Gear Trail badge
 local GOLD = { 1, 0.84, 0.1 }
 local BORDER, GLOW = 3, 10
 local tipMarks = setmetatable({}, { __mode = "k" })
@@ -504,7 +504,6 @@ local function markOf(tip)
     b.icon:SetSize(15, 15)
     b.icon:SetPoint("LEFT", b, "LEFT", 0, 0)
     b.icon:SetTexture(TIP_ICON)
-    if b.icon.SetTexCoord then b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     b.text:SetPoint("LEFT", b.icon, "RIGHT", 5, 0)
     b.text:SetText(TIP_LABEL)
