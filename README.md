@@ -88,12 +88,17 @@ The website always has the newest list.
 | Part | Current version | Download |
 | --- | --- | --- |
 | Gear Trail add-on | 1.3.1 | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.3.1) |
-| Website | 1.0.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) |
+| Website | 1.1.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.1.0) |
 | Gear Trail beta: The Co-op Update (test version) | 1.4.0-beta6 | [Beta release post](https://github.com/jemxas/Gear-Trail/releases/tag/beta-v1.4.0-beta6) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Website 1.1.0
+- **New look:** the site now matches the Gear Trail window in the game: a gold-framed window, a brown title bar with page tabs, a parchment page, and dark cards with gold corner scroll-work.
+- **Gear Trail badge:** the new round badge is the site's logo and browser tab icon.
+- **Cover art:** the Find a guide page opens with the Gear Trail cover art in a gold frame, and it shows as the picture when the site link is shared.
 
 #### Add-on 1.3.1
 - **Tooltips:** guide items get a **Gear Trail Tracked Item** banner under the name, with a gold border and glow.
