@@ -406,7 +406,8 @@
   // ---- Find a guide
   function renderFind() {
     var f = S.find;
-    return '<div class="panel">' +
+    return '<div class="cover"><img src="media/cover.jpg" alt="Gear Trail for WoW Forever"></div>' +
+      '<div class="panel">' +
       '<h2>Find a guide</h2>' +
       '<p class="muted">Pick your class, spec and faction. Copy the code, then paste it into the Gear Trail tab in your quest log.</p>' +
       '<div class="grid">' +
