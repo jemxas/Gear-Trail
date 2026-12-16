@@ -46,7 +46,7 @@ GT.OPT_DEFAULTS = {
     -- Behavior
     alert = true, sound = true, alertTime = 8, chatLines = true, arrow = "routes", ownedShow = true,
     -- Co-op
-    shareGroup = true, shareFriends = true, planOnZone = true, clashWarn = true, whoNeeds = true, friendsFeed = true, padTabs = true,
+    shareGroup = true, shareFriends = true, clashWarn = true, whoNeeds = true, friendsFeed = true, padTabs = true,
 }
 GT.TAG_COLORS = { gold = { 1, 0.84, 0.1 }, blue = { 0.35, 0.7, 1 }, purple = { 0.75, 0.5, 1 } }
 local function Opts()

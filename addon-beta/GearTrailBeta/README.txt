@@ -18,9 +18,11 @@ New in this beta:
     with < and > to move between sections. "Gear list" goes back.
   * The Gear section lists every guide item by level, and marks the ones you own.
   * The Gear Trail window. Open it with /gtbeta menu, the "Window" button on the
-    Gear Trail tab, the add-on menu by the minimap, or a key you set in
-    Key Bindings > AddOns > Gear Trail (Beta) (no key to start with; a controller
-    combo can be set there too). Pages down the left:
+    Gear Trail tab, the add-on menu by the minimap, or a key or controller
+    button you set in Config > Keybinds (also under Options > AddOns, and the
+    game's Key Bindings > AddOns). Each page can have its own key and its own
+    controller button or combo of up to three buttons (hold the first one
+    or two, press the last, like LB + Y or LB + RB + Y); none are set to start with. Pages down the left:
       My Gear Trail Path  your gear by milestone (20, 30, 40, 50, BiS) laid out
                           like the character window, with what's next and what
                           you got lately. The milestone you're working towards

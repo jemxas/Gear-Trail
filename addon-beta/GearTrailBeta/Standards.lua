@@ -199,77 +199,355 @@ local function OptionsPage(page, sec, extra)
     ResetButton(page, keys, sec == "display" and function() GT.SetMinimapShown(true) end or nil)
 end
 
--- Keybinds: a Set key / Clear row per action (the same ones as the game's Key
--- Bindings > AddOns). Keys the game or Windows keeps can't be picked.
+-- Keybinds: each action (the same ones as the game's Key Bindings > AddOns) can have
+-- one keyboard key and one controller button. Both the Options page and the window's
+-- Config > Keybinds use these helpers. Keys the game or Windows keeps can't be picked.
 local BIND = {
-    { "GEARTRAILBETA_TOGGLE", "Open the Gear Trail window" },
-    { "GEARTRAILBETA_FRIENDS", "Open the Friends page" },
-    { "GEARTRAILBETA_GROUP", "Open the group's dungeon plan" },
+    { "GEARTRAILBETA_TOGGLE", "Open or close the Gear Trail window" },
+    { "GEARTRAILBETA_PATH", "Open My Gear Trail Path" },
+    { "GEARTRAILBETA_GUIDE", "Open the Guide" },
+    { "GEARTRAILBETA_FRIENDS", "Open Friends" },
+    { "GEARTRAILBETA_GROUP", "Open Dungeons (Current group)" },
+    { "GEARTRAILBETA_QUESTS", "Open Quests (Current group)" },
+    { "GEARTRAILBETA_CONFIG", "Open Config" },
 }
-local RESERVED = { ESCAPE = true, PRINTSCREEN = true, LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true,
-    LALT = true, RALT = true, LMETA = true, RMETA = true, UNKNOWN = true }
-local catcher
-local function KeyName(action)
-    local k = GetBindingKey and GetBindingKey(action)
-    return k and (GetBindingText and GetBindingText(k, "KEY_") or k) or "Not set"
+GT.BINDS = BIND
+local RESERVED = { ESCAPE = true, PRINTSCREEN = true, UNKNOWN = true }
+local MODKEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true, RMETA = true }
+local CATCH_TIME = 8
+
+local function IsPad(key) return string.find(key or "", "PAD", 1, true) ~= nil end
+-- The controller buttons the game uses as Shift / Ctrl / Alt (its controller settings):
+-- pressing one alone waits for the button that goes with it.
+local function PadModifier(button)
+    if not GetCVar then return false end
+    for _, cv in ipairs({ "GamePadEmulateShift", "GamePadEmulateCtrl", "GamePadEmulateAlt" }) do
+        local ok, v = pcall(GetCVar, cv)
+        if ok and v == button then return true end
+    end
+    return false
 end
 local function SaveBinds()
     if SaveBindings and GetCurrentBindingSet then pcall(SaveBindings, GetCurrentBindingSet()) end
 end
+-- This action's keyboard key and controller button (either can be nil).
+local function Keys(action)
+    local kb, pad
+    if GetBindingKey then
+        for _, k in ipairs({ GetBindingKey(action) }) do
+            if IsPad(k) then pad = pad or k else kb = kb or k end
+        end
+    end
+    return kb, pad
+end
+local function Pretty(k) return k and (GetBindingText and GetBindingText(k, "KEY_") or k) or nil end
+
+-- Controller combos of 2 or 3 buttons (hold the first ones, press the last). The game's bindings
+-- can't do these, so Gear Trail watches the controller itself. Saved as "HOLD+PRESS" or "HOLD+HOLD+PRESS".
+local function Combos()
+    GearTrailBetaDB = GearTrailBetaDB or {}
+    GearTrailBetaDB.combos = GearTrailBetaDB.combos or {}
+    return GearTrailBetaDB.combos
+end
+-- The buttons of a combo in order: the held ones first, the pressed one last.
+local function ComboParts(c)
+    if not c then return nil end
+    local out = {}
+    for b in string.gmatch(c, "[^+]+") do out[#out + 1] = b end
+    if #out < 2 then return nil end
+    return out
+end
+local function PrettyCombo(c)
+    local parts = ComboParts(c)
+    if not parts then return nil end
+    local names = {}
+    for i, b in ipairs(parts) do names[i] = Pretty(b) end
+    return table.concat(names, " + ")
+end
+GT.Combos = Combos
+
+function GT.BindText(action)
+    local kb, pad = Keys(action)
+    local ctl = PrettyCombo(Combos()[action]) or Pretty(pad)
+    return "Key: " .. (Pretty(kb) or "not set") .. "   ·   Controller: " .. (ctl or "not set")
+end
+function GT.ClearBind(action)
+    if InCombatLockdown and InCombatLockdown() then GT.Say("Keys can't be changed in a fight. Try again once it's over.") return end
+    local kb, pad = Keys(action)
+    if kb then SetBinding(kb) end
+    if pad then SetBinding(pad) end
+    Combos()[action] = nil
+    SaveBinds()
+end
+
+-- Is this controller button held right now? (The game's controller state, when it has it.)
+local padIndex, padBase
+local function PadState()
+    local G = C_GamePad
+    if not (G and G.GetDeviceMappedState and G.GetActiveDeviceID) then return nil end
+    local okId, id = pcall(G.GetActiveDeviceID)
+    if not okId or not id then return nil end
+    local ok, st = pcall(G.GetDeviceMappedState, id)
+    if not ok or type(st) ~= "table" or type(st.buttons) ~= "table" then return nil end
+    if not padIndex and G.ButtonIndexToBinding then
+        padIndex = {}
+        local ok0, b0 = pcall(G.ButtonIndexToBinding, 0)
+        padBase = (ok0 and b0) and 0 or 1
+        for i = 1, #st.buttons do
+            local okb, name = pcall(G.ButtonIndexToBinding, i - 1 + padBase)
+            if okb and name then padIndex[i] = name end
+        end
+    end
+    if not padIndex then return nil end
+    local down = {}
+    for i, on in ipairs(st.buttons) do if on and padIndex[i] then down[padIndex[i]] = true end end
+    return down
+end
+GT.PadState = PadState
+GT.CanCombo = function() return PadState() ~= nil end
+
+-- Catching the next key (kind "key") or controller button (kind "pad").
+local catcher, catching, caughtAt = nil, nil, 0
+local function Mods()
+    return (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "")
+end
+local function StopCatch()
+    catching = nil
+    if catcher then
+        catcher:EnableKeyboard(false)
+        if catcher.EnableGamePadButton then pcall(catcher.EnableGamePadButton, catcher, false) end
+        catcher:SetScript("OnUpdate", nil)
+    end
+end
+local function Finish(full)
+    local c = catching
+    StopCatch()
+    caughtAt = GetTime and GetTime() or 0
+    local action = c.action
+    local was = GetBindingAction and GetBindingAction(full) or ""
+    if was ~= "" and was ~= action then
+        local nameOf = _G["BINDING_NAME_" .. was] or was
+        GT.Say(Pretty(full) .. " used to " .. string.lower(nameOf) .. ". It now does this Gear Trail action.")
+    end
+    local kb, pad = Keys(action)
+    local old = (c.kind == "pad") and pad or kb
+    if old and old ~= full then SetBinding(old) end
+    SetBinding(full, action)
+    if c.kind == "pad" then Combos()[action] = nil end
+    SaveBinds()
+    if c.done then pcall(c.done) end
+end
+-- A combo picked: it replaces the action's single controller button.
+local function FinishCombo(chain)
+    local c = catching
+    StopCatch()
+    caughtAt = GetTime and GetTime() or 0
+    local action = c.action
+    local combo = table.concat(chain, "+")
+    local press = chain[#chain]
+    for a, v in pairs(Combos()) do
+        if v == combo and a ~= action then
+            Combos()[a] = nil
+            GT.Say(PrettyCombo(v) .. " used to " .. string.lower(_G["BINDING_NAME_" .. a] or a) .. ". It now does this action.")
+        end
+    end
+    local _, pad = Keys(action)
+    if pad then SetBinding(pad) end
+    Combos()[action] = combo
+    SaveBinds()
+    local own = GetBindingAction and GetBindingAction(press) or ""
+    if own ~= "" then
+        GT.Say("Note: in a fight, " .. Pretty(press) .. " still does its own thing too (" .. string.lower(_G["BINDING_NAME_" .. own] or own) .. ") when you use this combo. Out of a fight, the combo takes it over.")
+    end
+    if not PadState() and not GT.TestPad then
+        GT.Say("This game client doesn't let add-ons read the controller, so the combo may not work. A single button, or a button with your Shift / Ctrl trigger, always works.")
+    end
+    if c.done then pcall(c.done) end
+end
+local function Cancel(say)
+    local c = catching
+    StopCatch()
+    caughtAt = GetTime and GetTime() or 0
+    if say then GT.Say(say) end
+    if c and c.done then pcall(c.done) end
+end
+-- A key press while catching.
+local function OnKey(key)
+    if not catching then return end
+    if key == "ESCAPE" then Cancel() return end
+    if MODKEYS[key] then return end                -- wait for the key that goes with it
+    if catching.kind ~= "key" then return end
+    local action = GetBindingAction and GetBindingAction(key) or ""
+    if RESERVED[key] or (type(action) == "string" and (action:find("^MOVE") or action:find("^TURN") or action:find("^STRAFE"))) then
+        Cancel("That key can't be used for Gear Trail. Pick another.")
+        return
+    end
+    Finish(Mods() .. key)
+end
+-- A controller press while catching.
+-- Buttons pressed while the earlier ones are still held build a combo (up to three:
+-- hold the first, or first two, and press the last). It's set when you let go of them
+-- all, or right away on the third. One button alone is a single button. The game's
+-- Shift / Ctrl / Alt button makes a normal game binding with the next button instead.
+local MAX_COMBO = 3
+local function Held(button)
+    local st = PadState()
+    if st then return st[button] and true or false end
+    return catching and catching.held[button] or false
+end
+function GT.CatchPad(button)
+    if not catching or catching.kind ~= "pad" then return false end
+    if (GetTime and GetTime() or 0) - catching.at < 0.2 then return true end   -- the press that started it
+    if PadModifier(button) then return true end   -- the game's Shift / Ctrl / Alt button: wait for the next
+    catching.held[button] = true
+    local chain = catching.chain
+    for _, b in ipairs(chain) do if b == button then return true end end
+    chain[#chain + 1] = button
+    if #chain >= MAX_COMBO then FinishCombo(chain) end
+    return true
+end
+function GT.CatchPadUp(button)
+    if not catching or catching.kind ~= "pad" then return false end
+    catching.held[button] = nil
+    return true
+end
+-- True while waiting for a key or button, and for a moment after (so that press does nothing else).
+function GT.CatchingBind()
+    if catching then return true end
+    return (GetTime and GetTime() or 0) - caughtAt < 0.25
+end
+function GT.CatchBind(action, kind, done)
+    if InCombatLockdown and InCombatLockdown() then GT.Say("Keys can't be changed in a fight. Try again once it's over.") return false end
+    if catching then Cancel() end
+    catcher = catcher or CreateFrame("Frame", nil, UIParent)
+    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    catching = { action = action, kind = kind, done = done, at = GetTime and GetTime() or 0, held = {}, chain = {} }
+    catcher:EnableKeyboard(true)
+    if catcher.SetPropagateKeyboardInput then catcher:SetPropagateKeyboardInput(false) end
+    catcher:SetScript("OnKeyDown", function(_, key) OnKey(key) end)
+    if kind == "pad" and catcher.EnableGamePadButton then
+        pcall(catcher.EnableGamePadButton, catcher, true)
+        catcher:SetScript("OnGamePadButtonDown", function(_, button) GT.CatchPad(button) end)
+        catcher:SetScript("OnGamePadButtonUp", function(_, button) GT.CatchPadUp(button) end)
+    end
+    catcher:SetScript("OnUpdate", function()
+        if not catching then return end
+        -- Let go of everything: one button is a single button, more is a combo.
+        local chain = catching.chain
+        if #chain > 0 then
+            local any = false
+            for _, b in ipairs(chain) do if Held(b) then any = true end end
+            if not any then
+                if #chain == 1 then Finish(Mods() .. chain[1]) else FinishCombo(chain) end
+            end
+            return
+        end
+        -- Nothing pressed for a while: give up.
+        if (GetTime and GetTime() or 0) - catching.at > CATCH_TIME then Cancel("No key picked. Nothing changed.") end
+    end)
+    return true
+end
+function GT.BindBusy() return catching ~= nil end
+
+-- Watching for combos: hold the first button, then press the second.
+local ACTION_PAGE = { GEARTRAILBETA_TOGGLE = false, GEARTRAILBETA_PATH = "path", GEARTRAILBETA_GUIDE = "guide",
+    GEARTRAILBETA_FRIENDS = "friends", GEARTRAILBETA_GROUP = "dungeons", GEARTRAILBETA_QUESTS = "quests",
+    GEARTRAILBETA_CONFIG = "config" }
+local wasDown = {}
+-- While the first button(s) of a combo are held, its last button is taken over so it
+-- does nothing else: a hidden do-nothing button gets it (an override binding). Let go
+-- and the button is back to normal. Bindings can't change in a fight, so in combat the
+-- last button still does its own job too (overrides are dropped as the fight starts).
+local sink = CreateFrame("Button", "GearTrailBetaComboSink", UIParent)
+sink:Hide()
+local owner = CreateFrame("Frame")
+local applied = {}      -- button -> true while taken over
+local function SameSet(a, b)
+    for k in pairs(a) do if not b[k] then return false end end
+    for k in pairs(b) do if not a[k] then return false end end
+    return true
+end
+local function ApplyOverrides(want)
+    if SameSet(applied, want) then return end
+    if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    ClearOverrideBindings(owner)
+    for b in pairs(want) do SetOverrideBindingClick(owner, true, b, "GearTrailBetaComboSink") end
+    applied = want
+end
+GT.ComboOverrides = function() return applied end
+owner:RegisterEvent("PLAYER_REGEN_DISABLED")
+owner:SetScript("OnEvent", function()
+    -- A fight is starting: give every button back (still allowed during this event).
+    if ClearOverrideBindings then ClearOverrideBindings(owner) end
+    applied = {}
+end)
+
+function GT.ComboTick(down)
+    down = down or PadState()
+    if not down then return end
+    if catching then ApplyOverrides({}); wasDown = down return end
+    local want = {}
+    for action, c in pairs(Combos()) do
+        local parts = ComboParts(c)
+        if parts then
+            local p = parts[#parts]
+            local holding = true
+            for i = 1, #parts - 1 do if not down[parts[i]] then holding = false end end
+            if holding then want[p] = true end
+            if holding and down[p] and not wasDown[p] then
+                local page = ACTION_PAGE[action]
+                if page ~= nil and GearTrailBeta_Toggle then GearTrailBeta_Toggle(page or nil) end
+            end
+        end
+    end
+    -- Keep the last button taken over until it's let go, even if the held ones go first.
+    for b in pairs(applied) do if down[b] then want[b] = true end end
+    ApplyOverrides(want)
+    wasDown = down
+end
+do
+    local w = CreateFrame("Frame")
+    w:SetScript("OnUpdate", function()
+        if next(Combos()) or next(applied) then pcall(GT.ComboTick) end
+    end)
+end
+GT.CancelBind = function() if catching then Cancel() end end
+
 local function KeybindsPage(page)
     local rows = {}
     local y = -8
+    local sync
     for _, b in ipairs(BIND) do
         local l = Font(page, "GameFontHighlight", WHITE); l:SetPoint("TOPLEFT", page, "TOPLEFT", 16, y); l:SetText(b[2])
         local k = Font(page, "GameFontDisableSmall", GREY); k:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
-        local set = CreateFrame("Button", nil, page, "UIPanelButtonTemplate"); set:SetSize(90, 22); set:SetText("Set key")
-        set:SetPoint("TOPRIGHT", page, "TOPRIGHT", -112, y + 2)
-        local clr = CreateFrame("Button", nil, page, "UIPanelButtonTemplate"); clr:SetSize(80, 22); clr:SetText("Clear")
-        clr:SetPoint("LEFT", set, "RIGHT", 6, 0)
-        GT.ButtonTip(set, "Set key", { "Left-click: then press the key you want." }, { "Escape cancels. Print Screen, movement keys and Shift, Ctrl or Alt on their own can't be used." })
-        GT.ButtonTip(clr, "Clear", { "Left-click: remove this action's key." })
+        local set = CreateFrame("Button", nil, page, "UIPanelButtonTemplate"); set:SetSize(80, 22); set:SetText("Set key")
+        set:SetPoint("TOPRIGHT", page, "TOPRIGHT", -188, y + 2)
+        local pad = CreateFrame("Button", nil, page, "UIPanelButtonTemplate"); pad:SetSize(96, 22); pad:SetText("Set button")
+        pad:SetPoint("LEFT", set, "RIGHT", 6, 0)
+        local clr = CreateFrame("Button", nil, page, "UIPanelButtonTemplate"); clr:SetSize(70, 22); clr:SetText("Clear")
+        clr:SetPoint("LEFT", pad, "RIGHT", 6, 0)
+        GT.ButtonTip(set, "Set key", { "Left-click: then press the keyboard key you want." }, { "Hold Shift, Ctrl or Alt with it for a combo. Escape cancels." })
+        GT.ButtonTip(pad, "Set button", { "Left-click: then press the controller button you want." }, { "For a combo, hold one button and press another (like LB + Y, or LB + RB + Y). Escape, or waiting 8 seconds, cancels." })
+        GT.ButtonTip(clr, "Clear", { "Left-click: remove this action's key and button." })
         set:SetScript("OnClick", function()
-            if InCombatLockdown() then GT.Say("Keys can't be changed in a fight. Try again once it's over.") return end
-            catcher = catcher or CreateFrame("Frame", nil, UIParent)
-            catcher:EnableKeyboard(true)
-            catcher:SetPropagateKeyboardInput(false)
-            k:SetText("Press a key...")
-            catcher:SetScript("OnKeyDown", function(self, key)
-                self:EnableKeyboard(false); self:SetScript("OnKeyDown", nil)
-                if key == "ESCAPE" then page.Sync() return end
-                local action = GetBindingAction and GetBindingAction(key) or ""
-                if RESERVED[key] or (type(action) == "string" and action:find("^MOVE") or action:find("^TURN") or action:find("^STRAFE")) then
-                    GT.Say("That key can't be used for Gear Trail. Pick another.")
-                    page.Sync()
-                    return
-                end
-                local mods = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "") .. (IsShiftKeyDown() and "SHIFT-" or "")
-                local full = mods .. key
-                local was = GetBindingAction and GetBindingAction(full) or ""
-                if was ~= "" and was ~= b[1] then
-                    local nameOf = _G["BINDING_NAME_" .. was] or was
-                    GT.Say(full .. " used to " .. string.lower(nameOf) .. ". It now opens Gear Trail.")
-                end
-                local old = GetBindingKey and GetBindingKey(b[1])
-                if old then SetBinding(old) end
-                SetBinding(full, b[1])
-                SaveBinds()
-                page.Sync()
-            end)
+            if GT.CatchBind(b[1], "key", function() sync() end) then k:SetText("Press a key...") end
         end)
-        clr:SetScript("OnClick", function()
-            if InCombatLockdown() then GT.Say("Keys can't be changed in a fight. Try again once it's over.") return end
-            local old = GetBindingKey and GetBindingKey(b[1])
-            if old then SetBinding(old); SaveBinds() end
-            page.Sync()
+        pad:SetScript("OnClick", function()
+            if GT.CatchBind(b[1], "pad", function() sync() end) then k:SetText("Press a button, or hold one or two and press another for a combo...") end
         end)
+        clr:SetScript("OnClick", function() GT.ClearBind(b[1]); sync() end)
         rows[#rows + 1] = { k, b[1] }
         y = y - 48
     end
     local note = Font(page, "GameFontDisableSmall", DIM)
     note:SetPoint("TOPLEFT", page, "TOPLEFT", 16, y - 4)
-    note:SetText("The same actions are in the game's Key Bindings under AddOns.")
-    page.Sync = function() for _, r in ipairs(rows) do r[1]:SetText(KeyName(r[2])) end end
+    note:SetText("The same actions are in the game's Key Bindings under AddOns, and in the Gear Trail window under Config > Keybinds.")
+    sync = function()
+        for _, r in ipairs(rows) do r[1]:SetText(GT.BindText(r[2])) end
+        if GT.RefreshWindow then pcall(GT.RefreshWindow) end
+    end
+    page.Sync = sync
 end
 
 local function AboutPage(page)
@@ -402,7 +680,7 @@ end
 GT.OpenSettings = OpenSettings
 
 -- Slash commands -------------------------------------------------------------------
-local KNOWN = { [""] = true, alerts = true, partycheck = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
+local KNOWN = { [""] = true, alerts = true, partycheck = true, runcheck = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
     guide = true, list = true }
 local HELP = {

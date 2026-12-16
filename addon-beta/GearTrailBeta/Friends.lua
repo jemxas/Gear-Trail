@@ -342,6 +342,14 @@ local function HelloAll()
     if GT.Opt("shareGroup") and #PartyMembers() > 0 then SayHello("PARTY") end
 end
 GT.FriendsHello = HelloAll
+-- Ask the group for plans we don't have yet (e.g. right after loading into a dungeon,
+-- where the group may now talk on the instance channel).
+function GT.GroupHello()
+    if not GT.Opt("shareGroup") then return end
+    for _, m in ipairs(PartyMembers()) do
+        if not (GT.PartyState and GT.PartyState(m.name)) then SayHello("PARTY"); return end
+    end
+end
 
 -- Groupmates we haven't heard from get asked again now and then, in case a
 -- hello went missing (both joined before logging in, a /reload, a zone change).

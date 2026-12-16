@@ -522,6 +522,7 @@ local SIDEBAR = {
         { key = "display", label = "Display" },
         { key = "behavior", label = "Behavior" },
         { key = "coop", label = "Co-op" },
+        { key = "keybinds", label = "Keybinds" },
     },
 }
 local cfgSec = "display"
@@ -708,13 +709,49 @@ function GT.PlanQuests(people)
 end
 
 -- The dungeon you're in, if any.
+-- Dungeons can report as "party", "raid" (a raid group in a dungeon) or "scenario"
+-- (some follower / special runs), so any of those counts.
+local RUN_KINDS = { party = true, raid = true, scenario = true }
 local function InstanceName()
-    if not GetInstanceInfo then return nil end
-    local ok, name, kind = pcall(GetInstanceInfo)
-    if ok and name and kind == "party" then return name end
-    return nil
+    local name, kind
+    if GetInstanceInfo then
+        local ok, n, k = pcall(GetInstanceInfo)
+        if ok then name, kind = n, k end
+    end
+    if not RUN_KINDS[kind or ""] and IsInInstance then
+        local ok, inInst, k = pcall(IsInInstance)
+        if ok and inInst and RUN_KINDS[k or ""] then kind = k end
+    end
+    if not RUN_KINDS[kind or ""] then return nil end
+    if (name or "") == "" and GetRealZoneText then name = GetRealZoneText() end
+    if (name or "") == "" then return nil end
+    return name
 end
 GT.InstanceName = InstanceName
+
+-- /gtbeta runcheck: what the game says about where you are, and which plan dungeon matches.
+function GT.RunReport(people)
+    local n, k, d = "?", "?", "?"
+    if GetInstanceInfo then
+        local ok, a, b, c = pcall(GetInstanceInfo)
+        if ok then n, k, d = tostring(a), tostring(b), tostring(c) end
+    end
+    local inInst, ik = "?", "?"
+    if IsInInstance then
+        local ok, a, b = pcall(IsInInstance)
+        if ok then inInst, ik = tostring(a), tostring(b) end
+    end
+    local zone = GetRealZoneText and GetRealZoneText() or "?"
+    GT.Say("Run check: instance \"" .. n .. "\" type " .. k .. " (difficulty " .. d .. "), in instance " .. inInst .. " (" .. ik .. "), zone \"" .. zone .. "\".")
+    local inside = InstanceName()
+    if not inside then GT.Say("Run check: Gear Trail doesn't count this as a dungeon.") return end
+    local names = {}
+    for _, D in ipairs(GT.PlanDungeons(people or {})) do
+        names[#names + 1] = D.name
+        if GT.SameDungeon(D.name, inside) then GT.Say("Run check: matches \"" .. D.name .. "\" in the plan.") return end
+    end
+    GT.Say("Run check: no guide dungeon matches \"" .. inside .. "\". Plan has: " .. (#names > 0 and table.concat(names, ", ") or "nothing"))
+end
 local function Matches(a, b)
     a, b = Norm(a), Norm(b)
     if a == "" or b == "" then return false end
@@ -1710,7 +1747,6 @@ panes.friends = {
 -- Current group: dungeons --------------------------------------------------------------
 
 local preview          -- kept for older callers: a dungeon picked in the overview
-local enteredRun       -- the dungeon the window opened for (Config: Open plan when entering)
 local runView          -- true: Current run, false: Dungeons overview, nil: picked by whether you're in one
 
 function GT.DungeonKey(name) return Norm(name) end
@@ -2028,7 +2064,6 @@ local CONFIG = {
     coop = { blurb = "What you share and see with other Gear Trail players. Only players who also have Gear Trail (Beta) show up.", rows = {
         { "shareGroup", "Share with my group", "Send your needed drops and tracked quests to your party." },
         { "shareFriends", "Share with friends", "Let friends with Gear Trail see your gear and recent drops." },
-        { "planOnZone", "Loot plan on zone-in", "Open the Dungeons page when your group enters a dungeon." },
         { "clashWarn", "Need clash warnings", "Warn when two people in your group want the same item." },
         { "whoNeeds", "Who needs this on rolls", "Say which groupmates need an item when it drops." },
         { "friendsFeed", "Friends feed", "Show friends' recent gear on the Friends page." },
@@ -2096,6 +2131,38 @@ panes.config = {
             holder:Hide()
             f.sections[sec] = holder
         end
+        -- Keybinds: a keyboard key and a controller button for each action.
+        do
+            local holder = CreateFrame("Frame", nil, f)
+            holder:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -26)
+            holder:SetSize(CW, 7 * 52)
+            holder.binds = {}
+            for r, b in ipairs(GT.BINDS or {}) do
+                local card = Card(holder, CW, 46)
+                card:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -(r - 1) * 52)
+                local l = Txt(card, "head", CW - 330); l:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -7); l:SetText(b[2])
+                local d = Txt(card, "dim", CW - 330); d:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
+                local clr = Btn(card, "Clear", 64, 26); clr:SetPoint("RIGHT", card, "RIGHT", -10, 0)
+                local pad = Btn(card, "Set button", 96, 26); pad:SetPoint("RIGHT", clr, "LEFT", -6, 0)
+                local key = Btn(card, "Set key", 80, 26); key:SetPoint("RIGHT", pad, "LEFT", -6, 0)
+                local function done() Refresh() end
+                key:SetScript("OnClick", function()
+                    if GT.CatchBind and GT.CatchBind(b[1], "key", done) then d:SetText("Press a key... (Escape cancels)") end
+                end)
+                pad:SetScript("OnClick", function()
+                    if GT.CatchBind and GT.CatchBind(b[1], "pad", done) then d:SetText("Press a button, or hold one or two and press another for a combo...") end
+                end)
+                clr:SetScript("OnClick", function() if GT.ClearBind then GT.ClearBind(b[1]) end; Refresh() end)
+                if GT.ButtonTip then
+                    GT.ButtonTip(key, "Set key", { "Click: then press the keyboard key you want." }, { "Hold Shift, Ctrl or Alt with it for a combo. Escape cancels." })
+                    GT.ButtonTip(pad, "Set button", { "Click or A: then press the controller button you want." }, { "For a combo, hold one button and press another (like LB + Y, or LB + RB + Y). Waiting 8 seconds cancels." })
+                    GT.ButtonTip(clr, "Clear", { "Click: remove this action's key and button." })
+                end
+                holder.binds[#holder.binds + 1] = { action = b[1], d = d, key = key, pad = pad, clr = clr }
+            end
+            holder:Hide()
+            f.sections.keybinds = holder
+        end
         -- Reset to default, under every section.
         f.resetNote = Txt(f, "dim", CW - 170); f.resetNote:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 12); f.resetNote:SetTextColor(unpack(PAPER_TEXT))
         f.resetNote:SetText("Puts every Display, Behavior and Co-op setting back to its default. Your guide code stays.")
@@ -2103,9 +2170,21 @@ panes.config = {
         f.reset:SetScript("OnClick", function() GT.ResetOpts(); GT.Say("Settings are back to default.") end)
     end,
     refresh = function(f)
+        if not f.sections[cfgSec] then cfgSec = "display" end
+        for sec, holder in pairs(f.sections) do holder:SetShown(sec == cfgSec) end
+        if cfgSec == "keybinds" then
+            f.blurb:SetText("Keys and controller buttons that open Gear Trail's pages. Each action can have one key and one controller button or combo of up to three buttons.")
+            local busy = GT.BindBusy and GT.BindBusy()
+            for _, it in ipairs(f.sections.keybinds.binds) do
+                if not busy then it.d:SetText(GT.BindText and GT.BindText(it.action) or "") end
+                Nav(it.key); Nav(it.pad); Nav(it.clr)
+            end
+            f.reset:Hide(); f.resetNote:Hide()
+            return
+        end
+        f.reset:Show(); f.resetNote:Show()
         local def = CONFIG[cfgSec] or CONFIG.display
         f.blurb:SetText(def.blurb)
-        for sec, holder in pairs(f.sections) do holder:SetShown(sec == cfgSec) end
         for _, it in ipairs(f.sections[cfgSec].items) do
             if it.kind == "switch" then
                 it.w.Set(GT.Opt(it.key) and true or false)
@@ -2344,6 +2423,7 @@ local function Build()
     -- Gamepad buttons while the window is open.
     if win.EnableGamePadButton then
         win:SetScript("OnGamePadButtonDown", function(_, button) GT.WindowPad(button) end)
+        win:SetScript("OnGamePadButtonUp", function(_, button) if GT.CatchPadUp then GT.CatchPadUp(button) end end)
     end
     -- The right stick scrolls the page (the recent gear strip sideways on Friends).
     if win.EnableGamePadStick then
@@ -2429,6 +2509,11 @@ end
 -- What each controller button does in the window. Exported for tests.
 function GT.WindowPad(button)
     if not (win and win:IsShown()) then return end
+    -- Setting a controller button (Config > Keybinds): the press is the new button, not a move.
+    if GT.CatchingBind and GT.CatchingBind() then
+        if GT.CatchPad then GT.CatchPad(button) end
+        return
+    end
     -- Any controller press means you're on the controller: hints and the gold box show.
     if not padActive then padActive = true; Refresh() end
     local at = nav[navAt]
@@ -2502,8 +2587,12 @@ function GT.WindowHintShown() return hint ~= nil and hint:IsShown() and true or 
 -- Key Bindings > AddOns (unset to start with) and the add-on menu by the minimap.
 BINDING_HEADER_GEARTRAILBETA = "Gear Trail (Beta)"
 BINDING_NAME_GEARTRAILBETA_TOGGLE = "Open or close the Gear Trail window"
+BINDING_NAME_GEARTRAILBETA_PATH = "Open My Gear Trail Path"
+BINDING_NAME_GEARTRAILBETA_GUIDE = "Open the Guide"
 BINDING_NAME_GEARTRAILBETA_FRIENDS = "Open Friends"
-BINDING_NAME_GEARTRAILBETA_GROUP = "Open the dungeon plan"
+BINDING_NAME_GEARTRAILBETA_GROUP = "Open Dungeons"
+BINDING_NAME_GEARTRAILBETA_QUESTS = "Open Quests"
+BINDING_NAME_GEARTRAILBETA_CONFIG = "Open Config"
 function GearTrailBeta_Toggle(key) GT.ToggleWindow(key) end
 function GearTrailBeta_OnAddonCompartmentClick() GT.ToggleWindow() end
 function GearTrailBeta_OnAddonCompartmentEnter(_, button)
@@ -2516,6 +2605,18 @@ end
 function GearTrailBeta_OnAddonCompartmentLeave() if GameTooltip then GameTooltip:Hide() end end
 
 -- Events ------------------------------------------------------------------------------------
+
+-- Where are we? Only senses it: the open window updates to the dungeon you're in.
+-- It never opens the window on its own; opening it later reads the dungeon then.
+local function CheckRun()
+    if win and win:IsShown() then Refresh() end
+end
+local function EnteredWorld()
+    CheckRun()
+    -- In a dungeon: ask groupmates whose plans we're missing, so Current run shows them too.
+    if InstanceName() and GT.GroupHello then pcall(GT.GroupHello) end
+end
+GT.CheckRun = CheckRun
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
@@ -2547,18 +2648,13 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         end
         return
     end
-    -- Entering a dungeon: open the plan on it (Config: Co-op), once per visit.
-    local inside = InstanceName()
-    if not inside then enteredRun = nil; return end
-    if enteredRun == inside or not GT.Opt("planOnZone") then return end
-    if InCombatLockdown and InCombatLockdown() then return end
-    for _, D in ipairs(GT.PlanDungeons(People())) do
-        if Matches(D.name, inside) then
-            enteredRun = inside
-            preview = nil
-            runView = nil
-            GT.ToggleWindow("dungeons", true)
-            return
-        end
+    -- Zoning in or out: the open window follows you to Current run (or back to the overview).
+    if win and win:IsShown() then runView = nil end
+    -- Check now, then again shortly after: right as a loading screen ends the game
+    -- doesn't always know the dungeon yet (also after a /reload inside one).
+    CheckRun()
+    if C_Timer and C_Timer.After then
+        C_Timer.After(1, CheckRun)
+        C_Timer.After(3, EnteredWorld)
     end
 end)

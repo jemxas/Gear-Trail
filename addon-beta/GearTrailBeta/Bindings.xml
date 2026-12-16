@@ -2,10 +2,22 @@
 	<Binding name="GEARTRAILBETA_TOGGLE" header="GEARTRAILBETA" category="ADDONS">
 		GearTrailBeta_Toggle()
 	</Binding>
+	<Binding name="GEARTRAILBETA_PATH" category="ADDONS">
+		GearTrailBeta_Toggle("path")
+	</Binding>
+	<Binding name="GEARTRAILBETA_GUIDE" category="ADDONS">
+		GearTrailBeta_Toggle("guide")
+	</Binding>
 	<Binding name="GEARTRAILBETA_FRIENDS" category="ADDONS">
 		GearTrailBeta_Toggle("friends")
 	</Binding>
 	<Binding name="GEARTRAILBETA_GROUP" category="ADDONS">
 		GearTrailBeta_Toggle("dungeons")
+	</Binding>
+	<Binding name="GEARTRAILBETA_QUESTS" category="ADDONS">
+		GearTrailBeta_Toggle("quests")
+	</Binding>
+	<Binding name="GEARTRAILBETA_CONFIG" category="ADDONS">
+		GearTrailBeta_Toggle("config")
 	</Binding>
 </Bindings>
