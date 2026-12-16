@@ -373,6 +373,7 @@ local function Scroller(parent, w, h)
         bar:SetShown(s.range > 0)
         To(s:GetVerticalScroll() or 0)
     end
+    s.To = To
     return s
 end
 
@@ -1817,6 +1818,158 @@ local function OpenRow(parent, w, onClick)
     return b
 end
 
+-- The dungeon map on Current run: the floor's map art with each boss's head shot
+-- where it stands. Bosses with drops on someone's guide get a gold ring; hover (or
+-- the controller) shows who needs what, and clicking one finds it in the list.
+local MAP_W = 452
+local PORTRAIT_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local mapFloor = {}      -- dungeon name -> the floor picked
+local selBoss            -- the boss picked on the map
+local function Round(tex, parent)
+    if not (parent.CreateMaskTexture and tex.AddMaskTexture) then return end
+    local m = parent:CreateMaskTexture()
+    if not m then return end
+    m:SetTexture(PORTRAIT_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    m:SetAllPoints(tex)
+    tex:AddMaskTexture(m)
+end
+local function MapPanel(parent, w, h)
+    local p = Fancy(Box(CreateFrame("Frame", nil, parent)))
+    p:SetSize(w, h)
+    p.Paint(C.panel, C.line)
+    p.title = Txt(p, "head", w - 24); p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -10)
+    p.note = Txt(p, "tiny", w - 24); p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 9); p.note:SetTextColor(unpack(C.label))
+    p.floors = Pool(function()
+        local b = Pill(p, 90, 24)
+        b:SetScript("OnClick", function(self) mapFloor[p.dname] = self.index; Refresh() end)
+        return b
+    end)
+    -- The art, clipped to the map's own shape.
+    p.art = CreateFrame("Frame", nil, p)
+    if p.art.SetClipsChildren then p.art:SetClipsChildren(true) end
+    local edge = p:CreateTexture(nil, "BORDER"); edge:SetColorTexture(unpack(C.line))
+    edge:SetPoint("TOPLEFT", p.art, "TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", p.art, "BOTTOMRIGHT", 1, -1)
+    local back = p.art:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(); back:SetColorTexture(0.06, 0.05, 0.04, 1)
+    p.tiles = {}
+    p.pins = Pool(function()
+        local b = CreateFrame("Button", nil, p.art)
+        b:SetSize(36, 36)
+        b:SetFrameLevel(p.art:GetFrameLevel() + 5)
+        b.ring = b:CreateTexture(nil, "ARTWORK", nil, 1); b.ring:SetAllPoints(); Round(b.ring, b)
+        b.face = b:CreateTexture(nil, "ARTWORK", nil, 2)
+        b.face:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3); b.face:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3)
+        if b.face.SetTexCoord then b.face:SetTexCoord(0.25, 0.75, 0, 1) end   -- the head, from the journal's wide portrait
+        Round(b.face, b)
+        b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.18); Round(b.hl, b)
+        b:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.boss or "", 1, 1, 1)
+            if self.needs and #self.needs.order > 0 then
+                for _, ik in ipairs(self.needs.order) do
+                    local I = self.needs.items[ik]
+                    GameTooltip:AddDoubleLine(I.name or "", Join(I.who), C.gold[1], C.gold[2], C.gold[3], 1, 1, 1)
+                end
+                GameTooltip:AddLine("Click to find it in the list.", C.label[1], C.label[2], C.label[3])
+            else
+                GameTooltip:AddLine("Nothing here on anyone's guide.", C.label[1], C.label[2], C.label[3])
+            end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", Untip)
+        b:SetScript("OnClick", function(self)
+            selBoss = (selBoss ~= self.planName) and self.planName or nil
+            Refresh()
+            if selBoss and p.onPick then p.onPick(selBoss) end
+        end)
+        return b
+    end)
+    -- Draw a dungeon's map: data from GT.DungeonMap, D = the loot plan for it (or nil).
+    function p.Draw(data, D, dname)
+        p.dname = dname
+        p.floors.Reset(); p.pins.Reset()
+        for _, t in ipairs(p.tiles) do t:Hide() end
+        local n = #data.floors
+        local pick = mapFloor[dname]
+        if not pick or not data.floors[pick] then
+            pick = GT.DungeonMapFloor and GT.DungeonMapFloor(data)
+            if not pick then
+                -- The floor with the most bosses someone needs, else the first.
+                local best, bestN = 1, -1
+                for i, fl in ipairs(data.floors) do
+                    local c = 0
+                    for _, bo in ipairs(fl.bosses) do
+                        for _, bn in ipairs(D and D.bossOrder or {}) do if GT.MapSame(bn, bo.name) then c = c + 1 end end
+                    end
+                    if c > bestN then best, bestN = i, c end
+                end
+                pick = best
+            end
+        end
+        local fl = data.floors[pick]
+        p.title:SetText(n > 1 and (fl.name or ("Floor " .. pick)) or "Map")
+        -- Floor buttons, right of the title.
+        local top = -10
+        if n > 1 then
+            local fx = w - 12
+            for i = n, 1, -1 do
+                local b = p.floors.Get()
+                b.index = i
+                b.SetLabel(tostring(i))
+                b:SetSize(30, 24)
+                fx = fx - 30
+                b:SetPoint("TOPLEFT", p, "TOPLEFT", fx, -8)
+                fx = fx - 4
+                b.Pick(i == pick)
+                Nav(b)
+            end
+        end
+        -- Fit the art in the panel.
+        local aw, ah = w - 24, h - 40 - 26
+        local sc = math.min(aw / fl.w, ah / fl.h)
+        local dw, dh = fl.w * sc, fl.h * sc
+        p.art:ClearAllPoints()
+        p.art:SetSize(dw, dh)
+        p.art:SetPoint("TOP", p, "TOP", 0, -38 - (ah - dh) / 2)
+        for i, fid in ipairs(fl.tex) do
+            local t = p.tiles[i]
+            if not t then t = p.art:CreateTexture(nil, "ARTWORK"); p.tiles[i] = t end
+            local col, row = (i - 1) % fl.cols, math.floor((i - 1) / fl.cols)
+            t:SetTexture(fid)
+            t:ClearAllPoints()
+            t:SetSize(fl.tileW * sc, fl.tileH * sc)
+            t:SetPoint("TOPLEFT", p.art, "TOPLEFT", col * fl.tileW * sc, -row * fl.tileH * sc)
+            t:Show()
+        end
+        -- The bosses.
+        local needed = 0
+        for _, bo in ipairs(fl.bosses) do
+            local b = p.pins.Get()
+            local planName
+            for _, bn in ipairs(D and D.bossOrder or {}) do if GT.MapSame(bn, bo.name) then planName = bn end end
+            b.boss, b.planName = bo.name, planName
+            b.needs = planName and D.bosses[planName] or nil
+            local on = b.needs ~= nil
+            if on then needed = needed + 1 end
+            local size = (planName and planName == selBoss) and 44 or (on and 38 or 30)
+            b:SetSize(size, size)
+            local ring = (planName and planName == selBoss) and { 1, 0.93, 0.6 } or (on and C.gold or { 0.35, 0.30, 0.24 })
+            b.ring:SetColorTexture(ring[1], ring[2], ring[3], 1)
+            b.face:SetTexture(bo.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            if b.face.SetDesaturated then b.face:SetDesaturated(not on) end
+            b.face:SetAlpha(on and 1 or 0.8)
+            b:SetPoint("CENTER", p.art, "TOPLEFT", bo.x * dw, -bo.y * dh)
+            Nav(b)
+        end
+        if #fl.bosses == 0 then
+            p.note:SetText("No bosses on this floor.")
+        else
+            p.note:SetText("Gold ring: drops someone needs (" .. needed .. " here). Hover a boss for who needs what.")
+        end
+    end
+    return p
+end
+
 panes.dungeons = {
     build = function(f)
         f.party = PartyChips(f, 0)
@@ -1837,6 +1990,20 @@ panes.dungeons = {
             end)
         end)
         f.chips = Pool(function() return ChipFrame(f.scroll.child) end)
+        -- Current run with a map: the boss list on the left (its own scroll), the map on the right.
+        local LW = CW - MAP_W - 14
+        f.runScroll = Scroller(f, LW, CH - 104)
+        f.runScroll:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -102)
+        f.runCv = Canvas(f.runScroll.child); f.runCv.host = f.runScroll.child
+        f.runChips = Pool(function() return ChipFrame(f.runScroll.child) end)
+        f.map = MapPanel(f, MAP_W, CH - 104)
+        f.map:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -102)
+        f.map.onPick = function(bn)
+            local y = f.bossY and f.bossY[bn]
+            if y and f.runScroll.To then f.runScroll.To(y) end
+        end
+        f.runScroll:Hide(); f.runScroll.bar:Hide(); f.map:Hide()
+        GT.RunMapPanel = function() return f.map end
     end,
     refresh = function(f)
         local people = People()
@@ -1850,10 +2017,19 @@ panes.dungeons = {
         if showRun == nil then showRun = inside ~= nil end
         f.segRun.Pick(showRun); f.segOver.Pick(not showRun)
         Nav(f.segOver); Nav(f.segRun)
-        local cv = f.cv
-        cv.Reset(); f.rows.Reset(); f.chips.Reset()
-        local W2 = CW - 16
+        -- A map for the dungeon you're in, when the game has one.
+        local mapData = showRun and inside and GT.DungeonMap and GT.DungeonMap(runD and runD.name or inside) or nil
+        local withMap = mapData ~= nil
+        f.scroll:SetShown(not withMap); if withMap then f.scroll.bar:Hide() end
+        f.runScroll:SetShown(withMap); if not withMap then f.runScroll.bar:Hide() end
+        f.map:SetShown(withMap)
+        f.runCv.Reset(); f.runChips.Reset(); f.cv.Reset()
+        local cv, chips = f.cv, f.chips
+        if withMap then cv, chips = f.runCv, f.runChips end
+        f.rows.Reset(); f.chips.Reset()
+        local W2 = withMap and (CW - MAP_W - 14 - 16) or (CW - 16)
         local y = 0
+        f.bossY = {}
         if showRun then
             if runD then
                 local clashes = 0
@@ -1865,15 +2041,18 @@ panes.dungeons = {
                 for _, bn in ipairs(runD.bossOrder) do
                     local one = { bossOrder = { bn }, bosses = { [bn] = runD.bosses[bn] } }
                     local top = y
-                    local ny = DrawBosses(cv, f.chips, 12, y - 8, W2 - 24, one, true, size)
+                    f.bossY[bn] = -top
+                    local ny = DrawBosses(cv, chips, 12, y - 8, W2 - 24, one, true, size)
                     local h = top - ny + 4
-                    cv.Box(0, top, W2, h, C.panel, C.line)
+                    local picked = withMap and bn == selBoss
+                    cv.Box(0, top, W2, h, picked and C.pickBg or C.panel, picked and C.gold or C.line)
                     y = top - h - 6
                 end
             else
                 f.title:SetText(inside or "Current run")
                 f.desc:SetText(inside and "Nobody's guide has drops here." or "You're not in a dungeon. When your group goes into one, its loot plan shows here, boss by boss.")
             end
+            if withMap then f.map.Draw(mapData, runD, runD and runD.name or inside) end
         else
             f.title:SetText("Suggested dungeons for your group")
             f.desc:SetText("Top of the list: the dungeons where the most of your group need gear and everyone is the right level. Then by how many drops. Click one for a boss-by-boss preview.")
@@ -1910,7 +2089,7 @@ panes.dungeons = {
                 end
             end
         end
-        f.scroll.Done(-y)
+        if withMap then f.runScroll.Done(-y) else f.scroll.Done(-y) end
     end,
 }
 
