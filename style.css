@@ -67,20 +67,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .foot.wrap { color: var(--off); font-size: 13px; padding-top: 14px; padding-bottom: 28px; }
 
 /* Cover art on the Find page */
-.cover { position: relative; width: 100%; max-width: 900px; margin: 0 auto; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 4px 16px rgba(40, 22, 8, 0.45); }
-.cover img { display: block; width: 100%; height: auto; aspect-ratio: 1672 / 941; }
+/* A framed picture: a bronze-gold frame with a dark inner edge, a thin gold line
+   round the picture and big gold scroll-work at the corners. */
+.cover {
+  position: relative; width: 100%; max-width: 900px; margin: 6px auto; padding: 14px;
+  border-radius: 12px; border: 3px solid #5a3a14;
+  background: linear-gradient(135deg, #f6d38a 0%, #c8913e 22%, #8a5f22 45%, #d9a94e 62%, #f2c46e 78%, #9a6a28 100%);
+  box-shadow: 0 6px 20px rgba(40, 22, 8, 0.55), inset 0 0 0 1px rgba(255, 235, 190, 0.55), inset 0 0 6px rgba(60, 35, 12, 0.6);
+}
+.cover img {
+  display: block; width: 100%; height: auto; aspect-ratio: 1672 / 941;
+  border-radius: 4px; border: 2px solid #3a2412; box-shadow: 0 0 0 1px rgba(255, 225, 160, 0.7);
+}
+@media (max-width: 520px) { .cover { padding: 8px; } }
 
 /* Dark cards with fancy gold edges, as in the window. Inside them, light text again. */
-.panel, .card, .li, .note, .code, .cover {
+.panel, .card, .li, .note, .code {
   --text: #f2eee6; --label: #ccb894;
 }
 .panel, .card {
   position: relative; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px;
 }
-.panel::before, .card::before, .cover::before {
+.panel::before, .card::before {
   content: ""; position: absolute; inset: 3px; border: 1px solid var(--inner-gold); border-radius: 6px; pointer-events: none; z-index: 1;
 }
-.panel::after, .card::after, .cover::after {
+.panel::after, .card::after {
   content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1;
   background:
     url(media/corner-tl.svg) left -1px top -1px / 18px 18px no-repeat,
@@ -162,3 +173,17 @@ button.card:hover { border-color: var(--sel-line); }
 .panel .card { background: #2a221a; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--good-bg); color: var(--good); border: 1px solid #3f6b46; padding: 10px 16px; border-radius: 8px; font-weight: 600; z-index: 9; }
 .hidden { display: none !important; }
+
+.cover::before {
+  content: ""; position: absolute; inset: 5px; border: 2px solid rgba(58, 36, 18, 0.75); border-radius: 8px; pointer-events: none;
+}
+.cover::after {
+  content: ""; position: absolute; inset: -6px; pointer-events: none;
+  background:
+    url(media/corner-tl.svg) left top / 60px 60px no-repeat,
+    url(media/corner-tr.svg) right top / 60px 60px no-repeat,
+    url(media/corner-bl.svg) left bottom / 60px 60px no-repeat,
+    url(media/corner-br.svg) right bottom / 60px 60px no-repeat;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+@media (max-width: 520px) { .cover::after { background-size: 34px 34px; } }
