@@ -42,7 +42,7 @@ _G.GearTrailBeta = GT
 -- not set yet uses its default, so "Reset to default" just empties the table.
 GT.OPT_DEFAULTS = {
     -- Display
-    tipBanner = true, tipGlow = true, journalTags = true, tagColor = "gold", alertSpot = "toast", padHints = true,
+    tipBanner = true, tipGlow = true, journalTags = true, tagColor = "gold", alertSpot = "toast", padHints = true, runMap = true,
     -- Behavior
     alert = true, sound = true, alertTime = 8, chatLines = true, arrow = "routes", ownedShow = true,
     -- Co-op

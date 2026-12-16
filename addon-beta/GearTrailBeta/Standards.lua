@@ -33,6 +33,7 @@ local VERSION = Meta(ADDON, "Version") or "?"
 local OPTIONAL = {
     { "Questie", "Quest giver spots for Track and Show on map" },
     { "DaylightUI", "Daylight UI's look and its quest log tab" },
+    { "ForeverDungeonJournal", "Dungeon Journal's maps, boss spots and portraits for the Current run map" },
     { "ForeverRoutes", "The Forever Routes arrow for Track" },
     { "TomTom", "The TomTom arrow for Track" },
     { "ForeverDungeonJournal", "Tags on guide items in the dungeon journal" },
@@ -679,7 +680,7 @@ end
 GT.OpenSettings = OpenSettings
 
 -- Slash commands -------------------------------------------------------------------
-local KNOWN = { [""] = true, alerts = true, partycheck = true, runcheck = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
+local KNOWN = { [""] = true, alerts = true, partycheck = true, runcheck = true, mapcheck = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
     guide = true, list = true }
 local HELP = {
@@ -708,7 +709,7 @@ function GT.SlashStandard(text)
         return true
     end
     if text == "settings" or text == "options" then OpenSettings() return true end
-    if text == "help" or not KNOWN[text] then
+    if text == "help" or not (KNOWN[text] or text:match("^mapcheck ")) then
         GT.Say("Commands:")
         for _, h in ipairs(HELP) do GT.Say("/gtbeta" .. h[1] .. " - " .. h[2]) end
         return true

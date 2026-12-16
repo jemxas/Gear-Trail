@@ -746,6 +746,7 @@ function GT.RunReport(people)
     GT.Say("Run check: instance \"" .. n .. "\" type " .. k .. " (difficulty " .. d .. "), in instance " .. inInst .. " (" .. ik .. "), zone \"" .. zone .. "\".")
     local inside = InstanceName()
     if not inside then GT.Say("Run check: Gear Trail doesn't count this as a dungeon.") return end
+    if GT.MapReport then pcall(GT.MapReport, inside) end
     local names = {}
     for _, D in ipairs(GT.PlanDungeons(people or {})) do
         names[#names + 1] = D.name
@@ -1931,15 +1932,40 @@ local function MapPanel(parent, w, h)
         p.art:ClearAllPoints()
         p.art:SetSize(dw, dh)
         p.art:SetPoint("TOP", p, "TOP", 0, -38 - (ah - dh) / 2)
-        for i, fid in ipairs(fl.tex) do
+        local function Tile(i)
             local t = p.tiles[i]
             if not t then t = p.art:CreateTexture(nil, "ARTWORK"); p.tiles[i] = t end
-            local col, row = (i - 1) % fl.cols, math.floor((i - 1) / fl.cols)
-            t:SetTexture(fid)
             t:ClearAllPoints()
-            t:SetSize(fl.tileW * sc, fl.tileH * sc)
-            t:SetPoint("TOPLEFT", p.art, "TOPLEFT", col * fl.tileW * sc, -row * fl.tileH * sc)
+            if t.SetTexCoord then t:SetTexCoord(0, 1, 0, 1) end
+            if t.SetDrawLayer then t:SetDrawLayer("ARTWORK", 0) end
             t:Show()
+            return t
+        end
+        local used = 0
+        if fl.image then
+            -- One picture (Dungeon Journal's drawn maps): just its visible part.
+            local t = Tile(1); used = 1
+            t:SetTexture(fl.image)
+            t:SetAllPoints(p.art)
+            if t.SetTexCoord then t:SetTexCoord(0, fl.texRight or 1, 0, fl.texBottom or 1) end
+        else
+            for i, fid in ipairs(fl.tex) do
+                local t = Tile(i); used = i
+                local col, row = (i - 1) % fl.cols, math.floor((i - 1) / fl.cols)
+                t:SetTexture(fid)
+                t:SetSize(fl.tileW * sc, fl.tileH * sc)
+                t:SetPoint("TOPLEFT", p.art, "TOPLEFT", col * fl.tileW * sc, -row * fl.tileH * sc)
+            end
+        end
+        -- Small fixes Dungeon Journal lays over the game's pictures.
+        for _, pt in ipairs(fl.patches or {}) do
+            used = used + 1
+            local t = Tile(used)
+            t:SetTexture(pt.tex)
+            if t.SetDrawLayer then t:SetDrawLayer("ARTWORK", 1) end
+            t:SetPoint("TOPLEFT", p.art, "TOPLEFT", pt.x0 * dw, -pt.y0 * dh)
+            t:SetPoint("BOTTOMRIGHT", p.art, "TOPLEFT", pt.x1 * dw, -pt.y1 * dh)
+            t:SetAlpha(pt.alpha or 1)
         end
         -- The bosses.
         local needed = 0
@@ -1956,12 +1982,18 @@ local function MapPanel(parent, w, h)
             local ring = (planName and planName == selBoss) and { 1, 0.93, 0.6 } or (on and C.gold or { 0.35, 0.30, 0.24 })
             b.ring:SetColorTexture(ring[1], ring[2], ring[3], 1)
             b.face:SetTexture(bo.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            if b.face.SetTexCoord then
+                if data.source == "journal" or not bo.icon then b.face:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+                else b.face:SetTexCoord(0.25, 0.75, 0, 1) end   -- the game's journal portraits are wide
+            end
             if b.face.SetDesaturated then b.face:SetDesaturated(not on) end
             b.face:SetAlpha(on and 1 or 0.8)
             b:SetPoint("CENTER", p.art, "TOPLEFT", bo.x * dw, -bo.y * dh)
             Nav(b)
         end
-        if #fl.bosses == 0 then
+        if data.source == "journal" then
+            p.note:SetText("Map and boss spots from Dungeon Journal. Gold ring: drops someone needs (" .. needed .. " here).")
+        elseif #fl.bosses == 0 then
             p.note:SetText("No bosses on this floor.")
         else
             p.note:SetText("Gold ring: drops someone needs (" .. needed .. " here). Hover a boss for who needs what.")
@@ -2018,7 +2050,7 @@ panes.dungeons = {
         f.segRun.Pick(showRun); f.segOver.Pick(not showRun)
         Nav(f.segOver); Nav(f.segRun)
         -- A map for the dungeon you're in, when the game has one.
-        local mapData = showRun and inside and GT.DungeonMap and GT.DungeonMap(runD and runD.name or inside) or nil
+        local mapData = showRun and inside and GT.Opt("runMap") and GT.DungeonMap and GT.DungeonMap(runD and runD.name or inside, runD and runD.bossOrder) or nil
         local withMap = mapData ~= nil
         f.scroll:SetShown(not withMap); if withMap then f.scroll.bar:Hide() end
         f.runScroll:SetShown(withMap); if not withMap then f.runScroll.bar:Hide() end
@@ -2230,6 +2262,7 @@ local CONFIG = {
         { "tagColor", "Tag colour", "The colour used for every Gear Trail highlight.", "choice" },
         { "alertSpot", "Loot alert position", "Where the loot warning box shows up. Custom lets you drag it where you want it.", "choice" },
         { "padHints", "Controller button hints", "The button prompts along the bottom of this window in gamepad mode." },
+        { "runMap", "Dungeon map in Current run", "The dungeon's map with boss head shots beside the boss list. Needs the Dungeon Journal add-on on WoW Forever." },
     } },
     behavior = { blurb = "What Gear Trail does on its own.", rows = {
         { "alert", "Loot roll warning", "The warning box when a tracked item drops." },
@@ -2834,5 +2867,6 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     if C_Timer and C_Timer.After then
         C_Timer.After(1, CheckRun)
         C_Timer.After(3, EnteredWorld)
+        C_Timer.After(6, CheckRun)
     end
 end)
