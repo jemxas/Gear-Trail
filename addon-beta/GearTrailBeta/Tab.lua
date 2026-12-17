@@ -1249,8 +1249,20 @@ local function BlizzLeave()
     blizzList = nil
 end
 
+-- A quest's own details page (opened from the list) sits where the list was: close
+-- it first, or it shows through under the Gear Trail page.
+local function CloseQuestDetails()
+    local d = blizz and blizz.DetailsFrame
+    if not (type(d) == "table" and d.IsShown and d:IsShown()) then return end
+    if type(_G.QuestMapFrame_ReturnFromQuestDetails) == "function" then
+        pcall(_G.QuestMapFrame_ReturnFromQuestDetails)
+    end
+    if d:IsShown() and not InCombatLockdown() then d:Hide() end
+end
+
 local function BlizzEnter()
     if not blizz then return end
+    CloseQuestDetails()
     BlizzPick(true)
     if GT.PlacePage and _G.QuestScrollFrame then GT.PlacePage() end
     local list = ListOf(blizz)
@@ -1468,6 +1480,13 @@ local function BuildBlizzard()
     if type(Q) ~= "table" or not Q.HookScript then return false end
     blizz = Q
     BuildPage(Q)
+    -- Opening a quest (from the map, the tracker or a link) while the Gear Trail page
+    -- is up: back to the Quests tab so the quest's page shows on its own.
+    if type(_G.QuestMapFrame_ShowQuestDetails) == "function" and hooksecurefunc then
+        hooksecurefunc("QuestMapFrame_ShowQuestDetails", function()
+            if page and page:IsShown() then BlizzLeave() end
+        end)
+    end
     -- In the quest list's own spot, inside its border; else inside the quest
     -- log's border, clear of its scroll bar.
     local sf = _G.QuestScrollFrame
