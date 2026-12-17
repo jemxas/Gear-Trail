@@ -1,0 +1,75 @@
+# 🤝 Gear Trail: The Co-op Update (Beta 1.4.0-beta10)
+**A test version of the next Gear Trail. Things may change before it's final.**
+
+Gear Trail (Beta) installs next to the official add-on as its own folder, **GearTrailBeta**, with its own settings. Turn the official Gear Trail off while you test: the beta stays off while both are on. Use `/gtbeta` for its commands.
+
+## 🆕 New in beta 10
+- **Who needs a drop, in party chat:** when a drop is on someone's gear guide, one line in party chat says who it's for, like "Gear Trail: [Sporid Cape] is on Jemxas and Jethel's gear guide." Everyone sees it, even without Gear Trail. Only one Gear Trail user in the group posts it. Turn it off in Config > Co-op.
+- **Dungeon mini map:** once Current run knows the dungeon you're in, Gear Trail asks whether to open a small square map of it. Drag it anywhere; click it to open Current run; the X closes it until your next dungeon. Ask turned off in Config > Display, or open it with `/gtbeta dungeonmap`.
+- **Bosses marked done:** when a boss dies, its head shot greys out with a check on the map and the mini map, and its row says "Done". A corpse run or `/reload` keeps them; `/gtbeta resetrun` clears them.
+- **Route on the map:** each boss shows its number in the order you meet them, with a dotted line to the next. The Route button hides it.
+- **Zoom and look around:** scroll to zoom, drag to move, or use the +, − and Fit buttons. With a controller, moving to a boss slides the map to it.
+- **Group names fit:** with a full group, the names along the top shorten so none run under the buttons.
+- **Controller:** LT and RT move between the Guide's section tabs in the quest log, and the cursor no longer jumps off the Window / Guide / Paste code buttons.
+
+## 🆕 New in beta 9
+- **No more overlapping quest text:** switching from a quest's page to the Gear Trail Beta tab now closes the quest page first, so its text no longer shows through under the Gear Trail page.
+- **Opening a quest from the Gear Trail tab:** clicking a quest on the map, in the tracker or in a link takes the log back to the Quests tab, so the quest shows on its own.
+
+## 🆕 New in beta 8
+- **The dungeon map now works on WoW Forever:** WoW Forever doesn't give add-ons dungeon maps, so the Current run map now comes from the **Dungeon Journal** add-on when you have it. You get the dungeon's map, where each boss stands and their portraits.
+- **Optional:** get Dungeon Journal (the WoW Forever download, ForeverDungeonJournal) from [CurseForge](https://www.curseforge.com/wow/addons/dungeonjournal). Without it, Current run shows just the boss list, as before.
+- **Turn it off:** Config > Display > "Dungeon map in Current run".
+- **Finds the map after loading:** the map shows a moment after a loading screen, instead of not at all.
+- **`/gtbeta mapcheck`:** shows what the game and Dungeon Journal have for the dungeon you're in.
+
+## 🆕 New in beta 7
+- **Dungeon map in Current run:** inside a dungeon, the boss list sits on the left and the dungeon's map on the right, with each boss's head shot where it stands.
+- **Gold rings:** bosses with drops someone in your group needs get a gold ring. Hover one (or land on it with the controller) to see who needs which item. Click it to jump to that boss in the list.
+- **Floors:** dungeons with more than one level get floor buttons, and the map opens on the floor you're on.
+- Dungeons the game has no map for still show the full boss list.
+
+## 🆕 New in beta 6
+- **New Gear Trail icon:** the round Gear Trail badge now shows in the add-on list, on the minimap button, in the window's title bar, on the new-gear pop-up and on the tooltip banner.
+
+## 🆕 New in beta 5
+- **Current run finds your dungeon:** it now spots the dungeon you're in for raid groups and follower runs too, and checks again after every loading screen (and after a `/reload` inside).
+- **Your group in Current run:** each boss lists the groupmates who need its drops, and Gear Trail asks the group for their plans as soon as you load in.
+- **No pop-ups:** the window never opens on its own when you enter a dungeon. The "Loot plan on zone-in" option is gone.
+- **Keybinds for every page:** open or close the window, My Gear Trail Path, Guide, Friends, Dungeons, Quests and Config. Each one can have a keyboard key and a controller button, set in Config > Keybinds or under Options > AddOns.
+- **Controller combos:** set two- or three-button combos, like LB + Y or LB + RB + Y. Hold the first button(s) and press the last. Out of combat, the last button only opens the page while you hold the others.
+- **`/gtbeta runcheck`:** shows what the game says about where you are, and which dungeon in the plan it matches.
+
+## 🆕 New in beta 4
+- **Groups and friends now connect:** WoW Forever adds your realm to every add-on message, so Gear Trail couldn't match groupmates and friends to their messages. It now matches by character name, so you see each other's guides.
+- **Dungeon finder groups:** Gear Trail talks on the right channel in groups made by the dungeon finder.
+- **`/gtbeta partycheck`** also shows which channel the group uses and whether the last message went out.
+
+## 🆕 New in beta 3
+- **Groups:** groupmates with the beta show up in your party row more reliably. Gear Trail asks again every 20 seconds until it hears from them, and uses a friend's guide if the group's copy hasn't come through.
+- **Party row:** groupmates without the beta show by name, marked "no Gear Trail beta yet", instead of "Empty".
+- **Friends list:** online friends come first, and Battle.net friends stay listed (as offline) when they log off.
+- **`/gtbeta partycheck`:** shows who's in your group and what Gear Trail has heard from each of them.
+
+## 🆕 New in beta 2
+- **Battle.net friends:** friends on your Battle.net list who are playing WoW Forever now count as friends, not just your in-game friends list.
+- **Full guide codes for every guide** on the website: Hunter, Mage, Warlock and both Rogues now have one.
+
+## ✨ What's new
+- **The Gear Trail window:** your gear path by milestone (levels 20, 30, 40, 50 and best in slot) with your character, a Guide page, Friends, your group's dungeon and quest plans, and Config. It has its own quest-log look: brown and parchment, with gold borders.
+- **Co-op:** friends and groupmates who also run the beta share their gear and recent pickups. The window suggests dungeons and quests where most of your group needs gear, and warns about need clashes.
+- **Full guide codes:** the Guide view shows the whole class guide (overview, leveling tips, gear, combat, professions and more) in the quest log and in the window.
+- **Highlights everywhere:** guide items you don't own yet get the gold tag in tooltips, on quest rewards (quest givers, the quest log, and Daylight UI's windows) and in the Dungeon Journal.
+- **Tracking:** picking up a tracked quest clears its arrow and map pin.
+- **Controller:** LB / RB switch tabs, the D-pad stays inside the window and the quest log tab, and the button key matches Daylight UI's.
+- **Standard parts:** a minimap button, settings under Options > AddOns (General, Co-op, Display, Keybinds, About), and `/gtbeta status`, `/gtbeta minimap` and `/gtbeta help`.
+
+## 📥 How to install
+1. Download **GearTrailBeta-1.4.0-beta10.zip** below and unzip it.
+2. Put the **GearTrailBeta** folder in `World of Warcraft\_forever_\Interface\AddOns`.
+3. Turn off the official **Gear Trail**, then restart the game (needed for the new keybinds and icon).
+4. Paste a full guide code from [the website](https://jemxas.github.io/Gear-Trail/) with `/gtbeta`.
+
+Questie, Daylight UI, Forever Routes, TomTom and Dungeon Journal are optional: each one adds extras.
+
+Found a problem? Say what you were doing and, if you can, send a screenshot.

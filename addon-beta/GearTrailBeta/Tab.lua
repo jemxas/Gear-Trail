@@ -1751,6 +1751,21 @@ local function KeepInGuide()
     if frame and nav.SetTargetButtonForFrame then pcall(nav.SetTargetButtonForFrame, nav, frame, to) end
     stepTo, stepAt = to, GetTime()
 end
+-- LT / RT: the Guide's section tabs (Overview, Talents, ...), one to the left or right,
+-- the way LB / RB move between the quest log's own tabs.
+local function StepSection(d)
+    if not (gView and gView.pills and gPanel and gPanel:IsVisible()) then return end
+    local pills, sel = {}, 1
+    for _, b in ipairs(gView.pills) do
+        if b:IsVisible() then pills[#pills + 1] = b; if b.picked then sel = #pills end end
+    end
+    local to = pills[sel + d]
+    if not to then return end
+    local fn = to.GetScript and to:GetScript("OnClick")
+    if fn then fn(to) end
+end
+PadButton("GearTrailBetaPadSecPrev", function() StepSection(-1) end)
+PadButton("GearTrailBetaPadSecNext", function() StepSection(1) end)
 PadButton("GearTrailBetaPadTextLeft", function() StepFromText(-1) end)
 PadButton("GearTrailBetaPadTextRight", function() StepFromText(1) end)
 PadButton("GearTrailBetaPadLeft", function() StepHeader(-1) end)
@@ -1779,6 +1794,17 @@ local function BindKeys()
     if logOpen and blizzActive then
         want[#want + 1] = { "PAD4", "GearTrailBetaPadWindow" }
         if guide then want[#want + 1] = { "PAD3", "GearTrailBetaPadGuide" } end
+        -- The triggers step through the Guide's section tabs while the Guide shows,
+        -- unless the game uses that trigger as Shift / Ctrl / Alt.
+        if guide and guideMode and gPanel and gPanel:IsVisible() then
+            local mods = {}
+            for _, cv in ipairs({ "GamePadEmulateShift", "GamePadEmulateCtrl", "GamePadEmulateAlt" }) do
+                local ok, v = pcall(GetCVar, cv)
+                if ok and v then mods[v] = true end
+            end
+            if not mods.PADLTRIGGER then want[#want + 1] = { "PADLTRIGGER", "GearTrailBetaPadSecPrev" } end
+            if not mods.PADRTRIGGER then want[#want + 1] = { "PADRTRIGGER", "GearTrailBetaPadSecNext" } end
+        end
     end
     local sig = ""
     for _, k in ipairs(want) do sig = sig .. k[1] .. "=" .. k[2] .. ";" end
@@ -1804,6 +1830,50 @@ local function KeepOffTabs()
     end
 end
 
+-- The top buttons (Window, Guide / Gear list, Paste code): the cursor only leaves
+-- them downward, into the page. Guide and Gear list swap places when pressed, and
+-- Paste code changes the page, so for a moment the game can lose which button it's
+-- on and let Up through to the quest log's buttons above; this puts it back.
+local lastTop, lastTopAt = nil, 0
+local function InPage(f)
+    local hops = 0
+    while f and hops < 14 do
+        if f == page then return true end
+        f = f.GetParent and f:GetParent() or nil
+        hops = hops + 1
+    end
+    return false
+end
+local function OnTop(f)
+    return f and (f == header.win or f == header.imp or f == guideBtn or f == listBtn)
+end
+local function KeepOnTopRow()
+    local nav, cur = NavHere()
+    if not (nav and cur) then return end
+    local frame = nav.GetActiveFrame and nav:GetActiveFrame()
+    local function Put(to)
+        if to and to:IsVisible() and frame and nav.SetTargetButtonForFrame then
+            pcall(nav.SetTargetButtonForFrame, nav, frame, to)
+            stepTo, stepAt = to, GetTime()
+        end
+    end
+    -- On the button that just swapped out (Guide <-> Gear list): onto the one showing.
+    if (cur == guideBtn or cur == listBtn) and not cur:IsVisible() then
+        Put((guideBtn and guideBtn:IsVisible() and guideBtn) or (listBtn and listBtn:IsVisible() and listBtn))
+        return
+    end
+    if OnTop(cur) then lastTop, lastTopAt = cur, GetTime(); return end
+    if InPage(cur) then lastTop = nil; return end
+    -- Left the top row for something outside the page (not by LB / RB): back again.
+    local onTab = false
+    for _, t in ipairs(blizzTabs) do if cur == t then onTab = true end end
+    if lastTop and not onTab and GetTime() - lastTopAt < 1.5 then
+        local to = lastTop
+        if not to:IsVisible() then to = (guideBtn and guideBtn:IsVisible() and guideBtn) or (listBtn and listBtn:IsVisible() and listBtn) or header.win end
+        Put(to)
+    end
+end
+
 -- Checked every frame while the page is up, so the D-pad is ready the moment
 -- the highlight lands on a button (a slower check missed quick presses).
 local watch = CreateFrame("Frame")
@@ -1817,6 +1887,7 @@ watch:SetScript("OnUpdate", function(_, dt)
     if not shown and leftBound == "" then return end
     local want = ""
     if shown and gPanel and gPanel:IsVisible() then KeepInGuide() end
+    if shown then KeepOnTopRow() end
     if shown then
         local _, cur = Current()
         local list, at = StripAt(cur)
@@ -1826,8 +1897,11 @@ watch:SetScript("OnUpdate", function(_, dt)
             want = "L" .. (at < #list and "R" or "")
             -- Up from the top buttons stays put too (the tabs are LB / RB).
             local top = false
-            for _, x in ipairs(list) do if x == header.win or x == header.imp then top = true end end
+            for _, x in ipairs(list) do if OnTop(x) then top = true end end
             if top then want = want .. "U" end
+        elseif OnTop(cur) or (lastTop and GetTime() - lastTopAt < 0.5) then
+            -- On a top button the game hasn't caught up on yet: still no Up.
+            want = "LU"
         elseif InGuideText(cur) then
             want = "T"
         else
@@ -1954,6 +2028,9 @@ local function LegendList()
     end
     if GT.Opt("padTabs") then
         list[#list + 1] = { "LB", "RB", #names > 1 and table.concat(names, " / ") or "Tabs" }
+    end
+    if guide and guideMode and keysSig:find("GearTrailBetaPadSec", 1, true) then
+        list[#list + 1] = { "LT", "RT", "Sections" }
     end
     return list
 end
@@ -2161,6 +2238,17 @@ SlashCmdList.GEARTRAILBETA = function(text)
     if text == "alerts" then
         GT.SetOpt("alert", not GT.Opt("alert"))
         GT.Say("Loot roll warning: " .. (GT.Opt("alert") and "on" or "off") .. ". The gold mark and the chat line stay on.")
+        return
+    end
+    if text == "dungeonmap" then
+        if GT.OpenMiniMap and GT.InstanceName and GT.InstanceName() then GT.OpenMiniMap() else GT.Say("The dungeon mini map opens inside a dungeon.") end
+        return
+    end
+    if text == "resetrun" then
+        if GT.ResetRun then GT.ResetRun() end
+        if GT.UpdateMiniMap then GT.UpdateMiniMap() end
+        if GT.RefreshWindow then GT.RefreshWindow() end
+        GT.Say("Run reset: no bosses marked done.")
         return
     end
     if text == "mapcheck" or text:match("^mapcheck ") then

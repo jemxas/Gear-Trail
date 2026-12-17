@@ -911,15 +911,24 @@ local function Arrow(parent)
     return t
 end
 
--- Your groupmates along the top: name and class, or an empty spot.
-local function PartyChips(f, y)
+-- Your groupmates along the top: name and class, or an empty spot. They share the
+-- room they're given (maxW): long notes get shorter first, then every chip gets an
+-- even share and long names end in "...", so none run under the buttons beside them.
+local function PartyChips(f, y, maxW)
     local chips = {}
+    local GAP = 8
     for i = 1, 5 do
         local c = Box(CreateFrame("Frame", nil, f))
         c:SetHeight(30)
         c.name = Txt(c, "head"); c.name:SetPoint("LEFT", c, "LEFT", 12, 0)
+        if c.name.SetWordWrap then c.name:SetWordWrap(false) end
         c.cls = Txt(c, "small"); c.cls:SetPoint("LEFT", c.name, "RIGHT", 6, 0)
+        if c.cls.SetWordWrap then c.cls:SetWordWrap(false) end
         chips[i] = c
+    end
+    local function Measure(t)
+        local w = t:GetStringWidth()
+        return type(w) == "number" and w or 40
     end
     function chips.Set(people)
         local byName = {}
@@ -927,29 +936,69 @@ local function PartyChips(f, y)
         local names = { Me() }
         local members = GT.PartyMembers()
         for _, m in ipairs(members) do names[#names + 1] = m.name end
+        local room = maxW or CW
+        -- Fill in, with the long note for groupmates without the beta.
+        local function Fill(short)
+            for i = 1, 5 do
+                local c, p = chips[i], byName[names[i] or ""]
+                c.name:SetWidth(0); c.cls:SetWidth(0)
+                if p then
+                    c.Paint(C.panel, C.line)
+                    c.name:SetText(p.name); c.name:SetTextColor(unpack(C.ink))
+                    c.cls:SetText(short and tostring(p.level or "?") or (ClassName(p.class) .. " " .. (p.level or "?")))
+                    c.cls:SetTextColor(unpack(C.label))
+                else
+                    -- Open spots, and groupmates without Gear Trail (Beta): the same
+                    -- grey-brown as the empty gear slots, a shade lighter.
+                    c.Paint({ 0.165, 0.145, 0.122 }, { 0.337, 0.302, 0.263 })
+                    c.name:SetText(names[i] or "Empty"); c.name:SetTextColor(unpack(K.emptyInk))
+                    c.cls:SetText(names[i] and (short and "(no beta)" or "(no Gear Trail beta yet)") or "")
+                    c.cls:SetTextColor(unpack(K.emptyInk))
+                end
+                c.wName, c.wCls = Measure(c.name), (c.cls:GetText() ~= "" and Measure(c.cls) or 0)
+                c.want = 24 + c.wName + (c.wCls > 0 and (6 + c.wCls) or 0)
+            end
+        end
+        local function Total()
+            local t = GAP * 4
+            for i = 1, 5 do t = t + chips[i].want end
+            return t
+        end
+        Fill(false)
+        if Total() > room then Fill(true) end
+        -- Still too wide: chips that fit keep their size, the rest share what's left.
+        local widths = {}
+        for i = 1, 5 do widths[i] = chips[i].want end
+        if Total() > room then
+            local left, big = room - GAP * 4, {}
+            for i = 1, 5 do big[i] = true end
+            local changed = true
+            while changed do
+                changed = false
+                local n = 0
+                for i = 1, 5 do if big[i] then n = n + 1 end end
+                local share = n > 0 and left / n or 0
+                for i = 1, 5 do
+                    if big[i] and widths[i] <= share then big[i] = false; left = left - widths[i]; changed = true end
+                end
+            end
+            local n = 0
+            for i = 1, 5 do if big[i] then n = n + 1 end end
+            for i = 1, 5 do if big[i] then widths[i] = math.floor(left / math.max(1, n)) end end
+        end
         local x = 0
         for i = 1, 5 do
-            local c, p = chips[i], byName[names[i] or ""]
-            if p then
-                c.Paint(C.panel, C.line)
-                c.name:SetText(p.name); c.name:SetTextColor(unpack(C.ink))
-                c.cls:SetText(ClassName(p.class) .. " " .. (p.level or "?")); c.cls:SetTextColor(unpack(C.label))
-            else
-                -- Open spots, and groupmates without Gear Trail (Beta).
-                -- The same grey-brown as the empty gear slots.
-                c.Paint({ 0.165, 0.145, 0.122 }, { 0.337, 0.302, 0.263 })   -- a shade lighter than the empty gear slots
-                -- A groupmate we've heard nothing from still shows by name.
-                c.name:SetText(names[i] or "Empty"); c.name:SetTextColor(unpack(K.emptyInk))
-                c.cls:SetText(names[i] and "(no Gear Trail beta yet)" or ""); c.cls:SetTextColor(unpack(K.emptyInk))
+            local c, w = chips[i], math.max(40, widths[i])
+            if w < c.want then
+                -- Squeezed: the note keeps its size, the name ends in "...".
+                local nameRoom = w - 24 - (c.wCls > 0 and (6 + c.wCls) or 0)
+                if nameRoom < 30 then c.cls:SetText(""); nameRoom = w - 24 end
+                c.name:SetWidth(math.max(10, nameRoom))
             end
-            local w1, w2 = c.name:GetStringWidth(), c.cls:GetStringWidth()
-            if type(w1) ~= "number" then w1 = 40 end
-            if type(w2) ~= "number" then w2 = 40 end
-            local w = 24 + w1 + (c.cls:GetText() ~= "" and (6 + w2) or 0)
             c:SetWidth(w)
             c:ClearAllPoints()
             c:SetPoint("TOPLEFT", f, "TOPLEFT", x, y or 0)
-            x = x + w + 8
+            x = x + w + GAP
         end
     end
     return chips
@@ -1834,24 +1883,173 @@ local function Round(tex, parent)
     m:SetAllPoints(tex)
     tex:AddMaskTexture(m)
 end
+-- Which floor to show: the one picked, else the one you're on, else the one with the
+-- most bosses someone needs.
+local function PickFloor(data, D, dname)
+    local pick = mapFloor[dname]
+    if pick and data.floors[pick] then return pick end
+    pick = GT.DungeonMapFloor and GT.DungeonMapFloor(data)
+    if pick then return pick end
+    local best, bestN = 1, -1
+    for i, fl in ipairs(data.floors) do
+        local c = 0
+        for _, bo in ipairs(fl.bosses) do
+            for _, bn in ipairs(D and D.bossOrder or {}) do if GT.MapSame(bn, bo.name) then c = c + 1 end end
+        end
+        if c > bestN then best, bestN = i, c end
+    end
+    return best
+end
+
+-- Bosses killed this run. Saved, so a /reload or a corpse run keeps them; a new run
+-- starts clean: another dungeon, or coming back after 15 minutes away.
+local LEFT_FOR = 15 * 60
+local function RunKills()
+    GearTrailBetaDB = GearTrailBetaDB or {}
+    GearTrailBetaDB.runKills = GearTrailBetaDB.runKills or { bosses = {} }
+    return GearTrailBetaDB.runKills
+end
+function GT.BossDone(dname, boss)
+    local k = RunKills()
+    if not (dname and boss) or not k.dungeon or not GT.MapSame(k.dungeon, dname) then return false end
+    for n in pairs(k.bosses or {}) do if GT.MapSame(n, boss) then return true end end
+    return false
+end
+function GT.ResetRun()
+    local k = RunKills()
+    k.dungeon, k.bosses, k.leftAt = nil, {}, nil
+end
+-- Called on every loading screen: a new dungeon, or a long time away, starts over.
+local function RunZoned(inside)
+    local k = RunKills()
+    local now = time and time() or 0
+    if inside then
+        if k.dungeon and (not GT.MapSame(k.dungeon, inside) or (k.leftAt and now - k.leftAt > LEFT_FOR)) then
+            k.bosses = {}
+        end
+        if not k.dungeon or not GT.MapSame(k.dungeon, inside) then k.dungeon = inside end
+        k.leftAt = nil
+    elseif k.dungeon and not k.leftAt then
+        k.leftAt = now
+    end
+end
+GT.RunZoned = RunZoned
+local UpdateMini   -- below
+-- Something died: if it's one of this dungeon's bosses, it's done.
+function GT.MarkKill(name)
+    local inside = InstanceName()
+    if not (inside and name) then return false end
+    RunZoned(inside)
+    local hit
+    local data = GT.DungeonMap and GT.DungeonMap(inside)
+    for _, fl in ipairs(data and data.floors or {}) do
+        for _, b in ipairs(fl.bosses) do if GT.MapSame(b.name, name) then hit = b.name end end
+    end
+    if not hit then
+        for _, D in ipairs(GT.PlanDungeons(People())) do
+            if Matches(D.name, inside) then
+                for _, bn in ipairs(D.bossOrder) do if GT.MapSame(bn, name) then hit = bn end end
+            end
+        end
+    end
+    if not hit then return false end
+    local k = RunKills()
+    k.bosses = k.bosses or {}
+    k.bosses[hit] = true
+    if win and win:IsShown() then Refresh() end
+    if UpdateMini then UpdateMini() end
+    return true
+end
+
+local ZOOM_MAX = 4
 local function MapPanel(parent, w, h)
     local p = Fancy(Box(CreateFrame("Frame", nil, parent)))
     p:SetSize(w, h)
     p.Paint(C.panel, C.line)
-    p.title = Txt(p, "head", w - 24); p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -10)
+    p.title = Txt(p, "head", w - 200); p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -10)
     p.note = Txt(p, "tiny", w - 24); p.note:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", 12, 9); p.note:SetTextColor(unpack(C.label))
     p.floors = Pool(function()
         local b = Pill(p, 90, 24)
         b:SetScript("OnClick", function(self) mapFloor[p.dname] = self.index; Refresh() end)
         return b
     end)
-    -- The art, clipped to the map's own shape.
-    p.art = CreateFrame("Frame", nil, p)
-    if p.art.SetClipsChildren then p.art:SetClipsChildren(true) end
+    -- The view: a window onto the map, which can be zoomed and dragged around in it.
+    local aw, ah = w - 24, h - 40 - 26
+    p.view = CreateFrame("Frame", nil, p)
+    p.view:SetSize(aw, ah)
+    p.view:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -38)
+    if p.view.SetClipsChildren then p.view:SetClipsChildren(true) end
+    local back = p.view:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(); back:SetColorTexture(0.06, 0.05, 0.04, 1)
     local edge = p:CreateTexture(nil, "BORDER"); edge:SetColorTexture(unpack(C.line))
-    edge:SetPoint("TOPLEFT", p.art, "TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", p.art, "BOTTOMRIGHT", 1, -1)
-    local back = p.art:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(); back:SetColorTexture(0.06, 0.05, 0.04, 1)
-    p.tiles = {}
+    edge:SetPoint("TOPLEFT", p.view, "TOPLEFT", -1, 1); edge:SetPoint("BOTTOMRIGHT", p.view, "BOTTOMRIGHT", 1, -1)
+    p.art = CreateFrame("Frame", nil, p.view)
+    p.tiles, p.dots = {}, {}
+    p.z, p.ox, p.oy = 1, 0, 0
+    -- Where the map sits in the view: zoomed out it's centred; zoomed in it can't be
+    -- dragged past its edges.
+    local function Place()
+        local W, H = (p.dw or aw) * p.z, (p.dh or ah) * p.z
+        if W <= aw then p.ox = (aw - W) / 2 else p.ox = math.min(0, math.max(aw - W, p.ox)) end
+        if H <= ah then p.oy = (ah - H) / 2 else p.oy = math.min(0, math.max(ah - H, p.oy)) end
+        p.art:ClearAllPoints()
+        p.art:SetSize(W, H)
+        p.art:SetPoint("TOPLEFT", p.view, "TOPLEFT", p.ox, -p.oy)
+    end
+    p.Place = Place
+    -- Zoom by a step, keeping the spot at (cx, cy) in the view where it is.
+    local function Zoom(factor, cx, cy)
+        if not p.data then return end
+        local W, H = p.dw * p.z, p.dh * p.z
+        cx, cy = cx or aw / 2, cy or ah / 2
+        local rx, ry = (cx - p.ox) / W, (cy - p.oy) / H
+        p.z = math.max(1, math.min(ZOOM_MAX, p.z * factor))
+        p.ox, p.oy = cx - rx * p.dw * p.z, cy - ry * p.dh * p.z
+        p.Draw(p.data, p.D, p.dname)
+    end
+    p.Zoom = Zoom
+    local function CursorInView()
+        if not (GetCursorPosition and p.view.GetLeft) then return nil end
+        local x, y = GetCursorPosition()
+        local sc = p.view:GetEffectiveScale() or 1
+        local l, t = p.view:GetLeft(), p.view:GetTop()
+        if not (x and l and t) then return nil end
+        return x / sc - l, t - y / sc
+    end
+    -- Mouse: the wheel zooms where you point, dragging moves the map.
+    p.view:EnableMouse(true)
+    if p.view.EnableMouseWheel then p.view:EnableMouseWheel(true) end
+    p.view:SetScript("OnMouseWheel", function(_, delta)
+        local cx, cy = CursorInView()
+        Zoom(delta > 0 and 1.25 or 0.8, cx, cy)
+    end)
+    p.view:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" or p.z <= 1 then return end
+        local cx, cy = CursorInView()
+        if not cx then return end
+        p.drag = { cx, cy, p.ox, p.oy }
+    end)
+    p.view:SetScript("OnMouseUp", function() p.drag = nil end)
+    p.view:SetScript("OnUpdate", function()
+        if not p.drag then return end
+        if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then p.drag = nil; return end
+        local cx, cy = CursorInView()
+        if not cx then return end
+        p.ox, p.oy = p.drag[3] + (cx - p.drag[1]), p.drag[4] + (cy - p.drag[2])
+        Place()
+    end)
+    -- Buttons (for the controller too): zoom in, out, fit; the route on or off.
+    local function Small(label, tipTitle, tipText, fn)
+        local b = Pill(p, 30, 24); b.SetLabel(label); b:SetSize(label:len() > 1 and 46 or 28, 24)
+        b:SetScript("OnClick", fn)
+        if GT.ButtonTip then GT.ButtonTip(b, tipTitle, { tipText }) end
+        return b
+    end
+    p.zin = Small("+", "Zoom in", "Click (or A): closer. The mouse wheel zooms too.", function() Zoom(1.5) end)
+    p.zout = Small("-", "Zoom out", "Click (or A): further out.", function() Zoom(1 / 1.5) end)
+    p.zfit = Small("Fit", "Fit", "Click (or A): the whole floor again.", function() p.z = 1; if p.data then p.Draw(p.data, p.D, p.dname) end end)
+    p.route = Small("Route", "Route", "Click (or A): show or hide the bosses in the order you meet them.", function()
+        GT.SetOpt("runRoute", not GT.Opt("runRoute")); if p.data then p.Draw(p.data, p.D, p.dname) end
+    end)
     p.pins = Pool(function()
         local b = CreateFrame("Button", nil, p.art)
         b:SetSize(36, 36)
@@ -1862,10 +2060,30 @@ local function MapPanel(parent, w, h)
         if b.face.SetTexCoord then b.face:SetTexCoord(0.25, 0.75, 0, 1) end   -- the head, from the journal's wide portrait
         Round(b.face, b)
         b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 1, 1, 0.18); Round(b.hl, b)
+        -- Its number in the route: a small badge at the lower right.
+        b.badge = CreateFrame("Frame", nil, b)
+        b.badge:SetSize(16, 16); b.badge:SetPoint("CENTER", b, "BOTTOMRIGHT", -3, 3)
+        b.badge:SetFrameLevel(b:GetFrameLevel() + 2)
+        b.badge.bg = b.badge:CreateTexture(nil, "ARTWORK"); b.badge.bg:SetAllPoints(); b.badge.bg:SetColorTexture(0.12, 0.09, 0.06, 1); Round(b.badge.bg, b.badge)
+        b.badge.num = Txt(b.badge, "tiny"); b.badge.num:SetPoint("CENTER", b.badge, "CENTER", 0, 0); b.badge.num:SetJustifyH("CENTER")
+        -- Killed this run: a check over the head shot.
+        b.check = b:CreateTexture(nil, "OVERLAY", nil, 3)
+        b.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+        b.check:SetPoint("CENTER", b, "CENTER", 0, 0); b.check:SetSize(22, 22)
         b:SetScript("OnEnter", function(self)
+            -- Zoomed in and this boss is out of sight (the controller moved here): bring it in.
+            if p.z > 1 and self.mx then
+                local W, H = p.dw * p.z, p.dh * p.z
+                local px, py = p.ox + self.mx * W, p.oy + self.my * H
+                if px < 20 or px > aw - 20 or py < 20 or py > ah - 20 then
+                    p.ox, p.oy = aw / 2 - self.mx * W, ah / 2 - self.my * H
+                    Place()
+                end
+            end
             if not GameTooltip then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(self.boss or "", 1, 1, 1)
+            GameTooltip:SetText((self.order and (self.order .. ". ") or "") .. (self.boss or ""), 1, 1, 1)
+            if self.done then GameTooltip:AddLine("Done this run.", C.good[1], C.good[2], C.good[3]) end
             if self.needs and #self.needs.order > 0 then
                 for _, ik in ipairs(self.needs.order) do
                     local I = self.needs.items[ik]
@@ -1887,32 +2105,20 @@ local function MapPanel(parent, w, h)
     end)
     -- Draw a dungeon's map: data from GT.DungeonMap, D = the loot plan for it (or nil).
     function p.Draw(data, D, dname)
-        p.dname = dname
+        -- A new dungeon or floor starts zoomed out.
+        local n = #data.floors
+        local pick = PickFloor(data, D, dname)
+        local key = tostring(dname) .. "#" .. pick
+        if key ~= p.key then p.key, p.z, p.ox, p.oy = key, 1, 0, 0 end
+        p.data, p.D, p.dname = data, D, dname
         p.floors.Reset(); p.pins.Reset()
         for _, t in ipairs(p.tiles) do t:Hide() end
-        local n = #data.floors
-        local pick = mapFloor[dname]
-        if not pick or not data.floors[pick] then
-            pick = GT.DungeonMapFloor and GT.DungeonMapFloor(data)
-            if not pick then
-                -- The floor with the most bosses someone needs, else the first.
-                local best, bestN = 1, -1
-                for i, fl in ipairs(data.floors) do
-                    local c = 0
-                    for _, bo in ipairs(fl.bosses) do
-                        for _, bn in ipairs(D and D.bossOrder or {}) do if GT.MapSame(bn, bo.name) then c = c + 1 end end
-                    end
-                    if c > bestN then best, bestN = i, c end
-                end
-                pick = best
-            end
-        end
+        for _, t in ipairs(p.dots) do t:Hide() end
         local fl = data.floors[pick]
         p.title:SetText(n > 1 and (fl.name or ("Floor " .. pick)) or "Map")
-        -- Floor buttons, right of the title.
-        local top = -10
+        -- Along the top, right to left: floor buttons, then Fit, -, +, Route.
+        local fx = w - 12
         if n > 1 then
-            local fx = w - 12
             for i = n, 1, -1 do
                 local b = p.floors.Get()
                 b.index = i
@@ -1924,20 +2130,31 @@ local function MapPanel(parent, w, h)
                 b.Pick(i == pick)
                 Nav(b)
             end
+            fx = fx - 8
         end
-        -- Fit the art in the panel.
-        local aw, ah = w - 24, h - 40 - 26
+        for _, b in ipairs({ p.zfit, p.zout, p.zin, p.route }) do
+            local bw = b:GetWidth() or 30
+            fx = fx - bw
+            b:ClearAllPoints(); b:SetPoint("TOPLEFT", p, "TOPLEFT", fx, -8)
+            fx = fx - 4
+            Nav(b)
+        end
+        p.zfit.Pick(false); p.zin.Pick(false); p.zout.Pick(false)
+        p.title:SetWidth(math.max(60, fx - 12))
+        p.route.Pick(GT.Opt("runRoute") and true or false)
+        -- Fit the floor in the view, then zoom.
         local sc = math.min(aw / fl.w, ah / fl.h)
-        local dw, dh = fl.w * sc, fl.h * sc
-        p.art:ClearAllPoints()
-        p.art:SetSize(dw, dh)
-        p.art:SetPoint("TOP", p, "TOP", 0, -38 - (ah - dh) / 2)
+        p.dw, p.dh = fl.w * sc, fl.h * sc
+        Place()
+        local W, H = p.dw * p.z, p.dh * p.z
+        local ts = sc * p.z
         local function Tile(i)
             local t = p.tiles[i]
             if not t then t = p.art:CreateTexture(nil, "ARTWORK"); p.tiles[i] = t end
             t:ClearAllPoints()
             if t.SetTexCoord then t:SetTexCoord(0, 1, 0, 1) end
             if t.SetDrawLayer then t:SetDrawLayer("ARTWORK", 0) end
+            t:SetAlpha(1)
             t:Show()
             return t
         end
@@ -1953,8 +2170,8 @@ local function MapPanel(parent, w, h)
                 local t = Tile(i); used = i
                 local col, row = (i - 1) % fl.cols, math.floor((i - 1) / fl.cols)
                 t:SetTexture(fid)
-                t:SetSize(fl.tileW * sc, fl.tileH * sc)
-                t:SetPoint("TOPLEFT", p.art, "TOPLEFT", col * fl.tileW * sc, -row * fl.tileH * sc)
+                t:SetSize(fl.tileW * ts, fl.tileH * ts)
+                t:SetPoint("TOPLEFT", p.art, "TOPLEFT", col * fl.tileW * ts, -row * fl.tileH * ts)
             end
         end
         -- Small fixes Dungeon Journal lays over the game's pictures.
@@ -1963,17 +2180,47 @@ local function MapPanel(parent, w, h)
             local t = Tile(used)
             t:SetTexture(pt.tex)
             if t.SetDrawLayer then t:SetDrawLayer("ARTWORK", 1) end
-            t:SetPoint("TOPLEFT", p.art, "TOPLEFT", pt.x0 * dw, -pt.y0 * dh)
-            t:SetPoint("BOTTOMRIGHT", p.art, "TOPLEFT", pt.x1 * dw, -pt.y1 * dh)
+            t:SetPoint("TOPLEFT", p.art, "TOPLEFT", pt.x0 * W, -pt.y0 * H)
+            t:SetPoint("BOTTOMRIGHT", p.art, "TOPLEFT", pt.x1 * W, -pt.y1 * H)
             t:SetAlpha(pt.alpha or 1)
+        end
+        -- Route numbers run on across floors, in the order Dungeon Journal (or the game) lists them.
+        local first = 1
+        for i = 1, pick - 1 do first = first + #data.floors[i].bosses end
+        local showRoute = GT.Opt("runRoute")
+        -- The route: dots from each boss to the next one on this floor.
+        if showRoute then
+            local nd = 0
+            for i = 1, #fl.bosses - 1 do
+                local a, b = fl.bosses[i], fl.bosses[i + 1]
+                local x1, y1, x2, y2 = a.x * W, a.y * H, b.x * W, b.y * H
+                local dist = math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2)
+                local steps = math.floor(dist / 9)
+                for k = 1, steps - 1 do
+                    local f = k / steps
+                    local px, py = x1 + (x2 - x1) * f, y1 + (y2 - y1) * f
+                    -- Not under the head shots themselves.
+                    if math.sqrt((px - x1) ^ 2 + (py - y1) ^ 2) > 20 and math.sqrt((px - x2) ^ 2 + (py - y2) ^ 2) > 20 then
+                        nd = nd + 1
+                        local d = p.dots[nd]
+                        if not d then d = p.art:CreateTexture(nil, "OVERLAY"); p.dots[nd] = d; Round(d, p.art) end
+                        d:SetSize(5, 5)
+                        d:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.9)
+                        d:ClearAllPoints(); d:SetPoint("CENTER", p.art, "TOPLEFT", px, -py)
+                        d:Show()
+                    end
+                end
+            end
         end
         -- The bosses.
         local needed = 0
-        for _, bo in ipairs(fl.bosses) do
+        for idx, bo in ipairs(fl.bosses) do
             local b = p.pins.Get()
             local planName
             for _, bn in ipairs(D and D.bossOrder or {}) do if GT.MapSame(bn, bo.name) then planName = bn end end
             b.boss, b.planName = bo.name, planName
+            b.mx, b.my = bo.x, bo.y
+            b.order = first + idx - 1
             b.needs = planName and D.bosses[planName] or nil
             local on = b.needs ~= nil
             if on then needed = needed + 1 end
@@ -1986,17 +2233,25 @@ local function MapPanel(parent, w, h)
                 if data.source == "journal" or not bo.icon then b.face:SetTexCoord(0.06, 0.94, 0.06, 0.94)
                 else b.face:SetTexCoord(0.25, 0.75, 0, 1) end   -- the game's journal portraits are wide
             end
-            if b.face.SetDesaturated then b.face:SetDesaturated(not on) end
-            b.face:SetAlpha(on and 1 or 0.8)
-            b:SetPoint("CENTER", p.art, "TOPLEFT", bo.x * dw, -bo.y * dh)
+            b.done = GT.BossDone(dname, bo.name)
+            if b.face.SetDesaturated then b.face:SetDesaturated(b.done or not on) end
+            b.face:SetAlpha(b.done and 0.45 or (on and 1 or 0.8))
+            if b.done then b.ring:SetColorTexture(0.30, 0.42, 0.30, 1) end
+            b.check:SetShown(b.done)
+            b.badge:SetShown(showRoute and true or false)
+            b.badge.num:SetText(tostring(b.order))
+            b.badge.num:SetTextColor(on and C.gold[1] or 0.85, on and C.gold[2] or 0.8, on and C.gold[3] or 0.7)
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", p.art, "TOPLEFT", bo.x * W, -bo.y * H)
             Nav(b)
         end
+        local zoomNote = p.z > 1 and "  Drag to look around." or "  Scroll or + to zoom."
         if data.source == "journal" then
-            p.note:SetText("Map and boss spots from Dungeon Journal. Gold ring: drops someone needs (" .. needed .. " here).")
+            p.note:SetText("Map and boss spots from Dungeon Journal. Gold ring: drops someone needs (" .. needed .. " here)." .. zoomNote)
         elseif #fl.bosses == 0 then
             p.note:SetText("No bosses on this floor.")
         else
-            p.note:SetText("Gold ring: drops someone needs (" .. needed .. " here). Hover a boss for who needs what.")
+            p.note:SetText("Gold ring: drops someone needs (" .. needed .. " here)." .. zoomNote)
         end
     end
     return p
@@ -2004,7 +2259,8 @@ end
 
 panes.dungeons = {
     build = function(f)
-        f.party = PartyChips(f, 0)
+        f.party = PartyChips(f, 0, CW - 110 - 6 - 150 - 12)   -- clear of the two buttons on the right
+        GT.DungeonsPartyChips = function() return f.party, CW - 110 - 6 - 150 - 12 end
         f.segRun = Pill(f, 110, 28); f.segRun.SetLabel("Current run"); f.segRun:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
         f.segOver = Pill(f, 150, 28); f.segOver.SetLabel("Dungeons overview"); f.segOver:SetPoint("RIGHT", f.segRun, "LEFT", -6, 0)
         f.segRun:SetScript("OnClick", function() runView = true; Refresh() end)
@@ -2078,6 +2334,9 @@ panes.dungeons = {
                     local h = top - ny + 4
                     local picked = withMap and bn == selBoss
                     cv.Box(0, top, W2, h, picked and C.pickBg or C.panel, picked and C.gold or C.line)
+                    if GT.BossDone(runD.name, bn) or GT.BossDone(inside, bn) then
+                        cv.Text("small", W2 - 76, top - 9, 64, "Done", C.good, false, "RIGHT")
+                    end
                     y = top - h - 6
                 end
             else
@@ -2263,6 +2522,7 @@ local CONFIG = {
         { "alertSpot", "Loot alert position", "Where the loot warning box shows up. Custom lets you drag it where you want it.", "choice" },
         { "padHints", "Controller button hints", "The button prompts along the bottom of this window in gamepad mode." },
         { "runMap", "Dungeon map in Current run", "The dungeon's map with boss head shots beside the boss list. Needs the Dungeon Journal add-on on WoW Forever." },
+        { "miniMapAsk", "Ask to open a dungeon mini map", "Going into a dungeon, Gear Trail asks whether to open a small square map of it that you can move anywhere." },
     } },
     behavior = { blurb = "What Gear Trail does on its own.", rows = {
         { "alert", "Loot roll warning", "The warning box when a tracked item drops." },
@@ -2278,6 +2538,7 @@ local CONFIG = {
         { "shareFriends", "Share with friends", "Let friends with Gear Trail see your gear and recent drops." },
         { "clashWarn", "Need clash warnings", "Warn when two people in your group want the same item." },
         { "whoNeeds", "Who needs this on rolls", "Say which groupmates need an item when it drops." },
+        { "partyLoot", "Post who needs drops in party chat", "When a drop is on someone's guide, one line in party chat says who it's for, so everyone knows who should roll Need. Only one Gear Trail user in the group posts it." },
         { "friendsFeed", "Friends feed", "Show friends' recent gear on the Friends page." },
     } },
 }
@@ -2817,13 +3078,318 @@ function GearTrailBeta_OnAddonCompartmentLeave() if GameTooltip then GameTooltip
 
 -- Events ------------------------------------------------------------------------------------
 
+-- The dungeon mini map: a small square map of the dungeon you're in, with the
+-- bosses, who needs what, the route and what's done. Gear Trail asks whether you
+-- want it when you go into a dungeon it has a map for. Drag it anywhere; the X
+-- closes it until the next dungeon. Click the map to open Current run.
+local MINI = 220
+local miniFrame, miniFor, miniAsked
+local function MiniPlan(inside)
+    for _, D in ipairs(GT.PlanDungeons(People())) do if Matches(D.name, inside) then return D end end
+    return nil
+end
+local function BuildMini()
+    if miniFrame then return miniFrame end
+    local f = Fancy(Box(CreateFrame("Frame", "GearTrailBetaMiniMap", UIParent)))
+    f:SetSize(MINI, MINI + 24)
+    f:SetFrameStrata("MEDIUM")
+    if f.SetClampedToScreen then f:SetClampedToScreen(true) end
+    f.Paint(C.panel, C.line)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    local pos = GearTrailBetaDB and GearTrailBetaDB.miniPos
+    if type(pos) == "table" and pos[1] then
+        f:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
+    else
+        f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -240, -230)
+    end
+    local function SavePos()
+        local a, _, b, x, y = f:GetPoint(1)
+        GearTrailBetaDB = GearTrailBetaDB or {}
+        GearTrailBetaDB.miniPos = { a, b, x, y }
+    end
+    -- Moving it: drag the title bar or the map.
+    local function DragOn(frame)
+        frame:RegisterForDrag("LeftButton")
+        frame:SetScript("OnDragStart", function() f.moved = true; f:StartMoving() end)
+        frame:SetScript("OnDragStop", function() f:StopMovingOrSizing(); SavePos() end)
+    end
+    DragOn(f)
+    f.icon = f:CreateTexture(nil, "OVERLAY"); f.icon:SetSize(16, 16); f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -5)
+    f.icon:SetTexture("Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall")
+    f.title = Txt(f, "small", MINI - 80); f.title:SetPoint("LEFT", f.icon, "RIGHT", 5, 0); f.title:SetTextColor(unpack(C.ink))
+    f.close = CreateFrame("Button", nil, f)
+    f.close:SetSize(18, 18); f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -4)
+    f.close.t = Txt(f.close, "small"); f.close.t:SetPoint("CENTER"); f.close.t:SetText("X"); f.close.t:SetTextColor(unpack(C.label))
+    f.close:SetScript("OnClick", function() f.closedFor = miniFor; f:Hide() end)
+    if GT.ButtonTip then GT.ButtonTip(f.close, "Close", { "Click: hide the mini map until your next dungeon." }) end
+    f.floor = CreateFrame("Button", nil, f)
+    f.floor:SetSize(34, 18); f.floor:SetPoint("RIGHT", f.close, "LEFT", -4, 0)
+    f.floor.t = Txt(f.floor, "small"); f.floor.t:SetPoint("CENTER"); f.floor.t:SetTextColor(unpack(C.gold))
+    f.floor:SetScript("OnClick", function()
+        if not f.data then return end
+        local n = #f.data.floors
+        mapFloor[f.dname] = (PickFloor(f.data, f.D, f.dname) % n) + 1
+        UpdateMini()
+        if win and win:IsShown() then Refresh() end
+    end)
+    if GT.ButtonTip then GT.ButtonTip(f.floor, "Floor", { "Click: the next floor." }) end
+    -- The map, square.
+    f.view = CreateFrame("Button", nil, f)
+    f.view:SetSize(MINI - 12, MINI - 12)
+    f.view:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -24)
+    if f.view.SetClipsChildren then f.view:SetClipsChildren(true) end
+    local back = f.view:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(); back:SetColorTexture(0.06, 0.05, 0.04, 1)
+    DragOn(f.view)
+    f.view:SetScript("OnMouseDown", function() f.moved = false end)
+    f.view:SetScript("OnClick", function()
+        if f.moved then return end
+        GT.WindowOpen("dungeon", nil, true)
+    end)
+    if GT.ButtonTip then GT.ButtonTip(f.view, "Dungeon mini map", { "Click: open Current run in the Gear Trail window.", "Drag: move the mini map." }) end
+    f.art = CreateFrame("Frame", nil, f.view)
+    f.tiles, f.dots = {}, {}
+    f.pins = Pool(function()
+        local b = CreateFrame("Frame", nil, f.art)
+        b:SetSize(20, 20)
+        b:SetFrameLevel(f.art:GetFrameLevel() + 5)
+        b.ring = b:CreateTexture(nil, "ARTWORK", nil, 1); b.ring:SetAllPoints(); Round(b.ring, b)
+        b.face = b:CreateTexture(nil, "ARTWORK", nil, 2)
+        b.face:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2); b.face:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+        Round(b.face, b)
+        b.check = b:CreateTexture(nil, "OVERLAY", nil, 3)
+        b.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+        b.check:SetPoint("CENTER"); b.check:SetSize(16, 16)
+        b:EnableMouse(true)
+        b:SetScript("OnEnter", function(self)
+            if not GameTooltip then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText((self.order and (self.order .. ". ") or "") .. (self.boss or ""), 1, 1, 1)
+            if self.done then GameTooltip:AddLine("Done this run.", C.good[1], C.good[2], C.good[3]) end
+            if self.needs and #self.needs.order > 0 then
+                for _, ik in ipairs(self.needs.order) do
+                    local I = self.needs.items[ik]
+                    GameTooltip:AddDoubleLine(I.name or "", Join(I.who), C.gold[1], C.gold[2], C.gold[3], 1, 1, 1)
+                end
+            else
+                GameTooltip:AddLine("Nothing here on anyone's guide.", C.label[1], C.label[2], C.label[3])
+            end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", Untip)
+        return b
+    end)
+    f:Hide()
+    miniFrame = f
+    return f
+end
+
+-- Draw (or hide) the mini map for the dungeon you're in.
+UpdateMini = function()
+    local inside = InstanceName()
+    if not (inside and miniFor and GT.MapSame(miniFor, inside)) then
+        if miniFrame then miniFrame:Hide() end
+        return
+    end
+    local f = BuildMini()
+    if f.closedFor and GT.MapSame(f.closedFor, inside) then f:Hide(); return end
+    local D = MiniPlan(inside)
+    local data = GT.DungeonMap and GT.DungeonMap(D and D.name or inside, D and D.bossOrder)
+    if not data then f:Hide(); return end
+    local dname = D and D.name or inside
+    f.data, f.D, f.dname = data, D, dname
+    local pick = PickFloor(data, D, dname)
+    local fl = data.floors[pick]
+    f.title:SetText(inside)
+    f.floor:SetShown(#data.floors > 1)
+    f.floor.t:SetText(pick .. "/" .. #data.floors)
+    -- Fit the floor in the square.
+    local vw, vh = MINI - 12, MINI - 12
+    local sc = math.min(vw / fl.w, vh / fl.h)
+    local W, H = fl.w * sc, fl.h * sc
+    f.art:ClearAllPoints(); f.art:SetSize(W, H)
+    f.art:SetPoint("TOPLEFT", f.view, "TOPLEFT", (vw - W) / 2, -(vh - H) / 2)
+    for _, t in ipairs(f.tiles) do t:Hide() end
+    for _, t in ipairs(f.dots) do t:Hide() end
+    local used = 0
+    local function Tile()
+        used = used + 1
+        local t = f.tiles[used]
+        if not t then t = f.art:CreateTexture(nil, "ARTWORK"); f.tiles[used] = t end
+        t:ClearAllPoints(); if t.SetTexCoord then t:SetTexCoord(0, 1, 0, 1) end
+        if t.SetDrawLayer then t:SetDrawLayer("ARTWORK", 0) end
+        t:SetAlpha(1); t:Show()
+        return t
+    end
+    if fl.image then
+        local t = Tile(); t:SetTexture(fl.image); t:SetAllPoints(f.art)
+        if t.SetTexCoord then t:SetTexCoord(0, fl.texRight or 1, 0, fl.texBottom or 1) end
+    else
+        for i, fid in ipairs(fl.tex) do
+            local t = Tile()
+            local col, row = (i - 1) % fl.cols, math.floor((i - 1) / fl.cols)
+            t:SetTexture(fid); t:SetSize(fl.tileW * sc, fl.tileH * sc)
+            t:SetPoint("TOPLEFT", f.art, "TOPLEFT", col * fl.tileW * sc, -row * fl.tileH * sc)
+        end
+    end
+    for _, pt in ipairs(fl.patches or {}) do
+        local t = Tile(); t:SetTexture(pt.tex)
+        if t.SetDrawLayer then t:SetDrawLayer("ARTWORK", 1) end
+        t:SetPoint("TOPLEFT", f.art, "TOPLEFT", pt.x0 * W, -pt.y0 * H)
+        t:SetPoint("BOTTOMRIGHT", f.art, "TOPLEFT", pt.x1 * W, -pt.y1 * H)
+        t:SetAlpha(pt.alpha or 1)
+    end
+    -- The route, small.
+    if GT.Opt("runRoute") then
+        local nd = 0
+        for i = 1, #fl.bosses - 1 do
+            local a, b = fl.bosses[i], fl.bosses[i + 1]
+            local x1, y1, x2, y2 = a.x * W, a.y * H, b.x * W, b.y * H
+            local steps = math.floor(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / 6)
+            for k = 1, steps - 1 do
+                local q = k / steps
+                local px, py = x1 + (x2 - x1) * q, y1 + (y2 - y1) * q
+                if math.sqrt((px - x1) ^ 2 + (py - y1) ^ 2) > 11 and math.sqrt((px - x2) ^ 2 + (py - y2) ^ 2) > 11 then
+                    nd = nd + 1
+                    local d = f.dots[nd]
+                    if not d then d = f.art:CreateTexture(nil, "OVERLAY"); f.dots[nd] = d end
+                    d:SetSize(3, 3); d:SetColorTexture(C.gold[1], C.gold[2], C.gold[3], 0.85)
+                    d:ClearAllPoints(); d:SetPoint("CENTER", f.art, "TOPLEFT", px, -py); d:Show()
+                end
+            end
+        end
+    end
+    -- The bosses.
+    f.pins.Reset()
+    local first = 1
+    for i = 1, pick - 1 do first = first + #data.floors[i].bosses end
+    for idx, bo in ipairs(fl.bosses) do
+        local b = f.pins.Get()
+        local planName
+        for _, bn in ipairs(D and D.bossOrder or {}) do if GT.MapSame(bn, bo.name) then planName = bn end end
+        b.boss, b.order = bo.name, first + idx - 1
+        b.needs = planName and D.bosses[planName] or nil
+        b.done = GT.BossDone(dname, bo.name) or GT.BossDone(inside, bo.name)
+        local on = b.needs ~= nil
+        local ring = b.done and { 0.30, 0.42, 0.30 } or (on and C.gold or { 0.35, 0.30, 0.24 })
+        b.ring:SetColorTexture(ring[1], ring[2], ring[3], 1)
+        b:SetSize(on and 22 or 18, on and 22 or 18)
+        b.face:SetTexture(bo.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+        if b.face.SetTexCoord then
+            if data.source == "journal" or not bo.icon then b.face:SetTexCoord(0.06, 0.94, 0.06, 0.94)
+            else b.face:SetTexCoord(0.25, 0.75, 0, 1) end
+        end
+        if b.face.SetDesaturated then b.face:SetDesaturated(b.done or not on) end
+        b.face:SetAlpha(b.done and 0.45 or (on and 1 or 0.8))
+        b.check:SetShown(b.done)
+        b:ClearAllPoints(); b:SetPoint("CENTER", f.art, "TOPLEFT", bo.x * W, -bo.y * H)
+    end
+    f:Show()
+end
+GT.UpdateMiniMap = function() if UpdateMini then UpdateMini() end end
+GT.MiniMapFrame = function() return miniFrame end
+
+-- Going into a dungeon Gear Trail has a map for: ask once per visit whether to open
+-- the mini map (Config: Display). Yes opens it; No leaves it closed for this visit.
+local function OpenMini(inside)
+    miniFor = inside
+    local f = BuildMini()
+    f.closedFor = nil
+    UpdateMini()
+end
+GT.OpenMiniMap = function() local i = InstanceName(); if i then OpenMini(i) end end
+-- Has Current run picked up this dungeon yet: you're in it, and its map is there
+-- (the same check the Current run page makes)?
+local function RunRecognized()
+    local inside = InstanceName()
+    if not inside then return nil end
+    local D = MiniPlan(inside)
+    local data = GT.DungeonMap and GT.DungeonMap(D and D.name or inside, D and D.bossOrder)
+    return data and inside or nil
+end
+GT.RunRecognized = RunRecognized
+-- Returns true once it's done with this visit (asked, or nothing to ask about).
+local function AskMini()
+    local inside = InstanceName()
+    if not inside then
+        miniAsked, miniFor = nil, nil
+        if miniFrame then miniFrame:Hide() end
+        return true
+    end
+    if miniAsked and GT.MapSame(miniAsked, inside) then UpdateMini(); return true end
+    if not (GT.Opt("miniMapAsk") and GT.Opt("runMap")) then return true end
+    -- Not until Current run knows the dungeon: the game can take a moment after a
+    -- loading screen, so this is asked again a few times (see EnteredWorld).
+    if not RunRecognized() then return false end
+    miniAsked = inside
+    if StaticPopupDialogs and StaticPopup_Show then
+        StaticPopupDialogs.GEARTRAILBETA_MINIMAP = StaticPopupDialogs.GEARTRAILBETA_MINIMAP or {
+            text = "Gear Trail: open a mini map for %s?",
+            button1 = YES or "Yes", button2 = NO or "No",
+            OnAccept = function(_, data) OpenMini(data) end,
+            timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+        }
+        local dlg = StaticPopup_Show("GEARTRAILBETA_MINIMAP", inside)
+        if dlg then dlg.data = inside end
+    else
+        OpenMini(inside)
+    end
+end
+GT.AskMiniMap = AskMini
+
+-- Bosses dying: the combat log (and the game's encounter end, where it has one),
+-- listened to only while you're in a dungeon.
+local killWatch = CreateFrame("Frame")
+killWatch:SetScript("OnEvent", function(_, event, ...)
+    if event == "ENCOUNTER_END" then
+        local _, name, _, _, success = ...
+        if success == 1 then GT.MarkKill(name) end
+        return
+    end
+    if not CombatLogGetCurrentEventInfo then return end
+    local _, sub, _, _, _, _, _, destGUID, destName = CombatLogGetCurrentEventInfo()
+    if sub == "UNIT_DIED" and type(destGUID) == "string" and (destGUID:find("^Creature") or destGUID:find("^Vehicle")) then
+        GT.MarkKill(destName)
+    end
+end)
+local function WatchKills(on)
+    if on then
+        pcall(killWatch.RegisterEvent, killWatch, "COMBAT_LOG_EVENT_UNFILTERED")
+        pcall(killWatch.RegisterEvent, killWatch, "ENCOUNTER_END")
+    else
+        pcall(killWatch.UnregisterAllEvents, killWatch)
+    end
+end
+
+
 -- Where are we? Only senses it: the open window updates to the dungeon you're in.
 -- It never opens the window on its own; opening it later reads the dungeon then.
 local function CheckRun()
+    local inside = InstanceName()
+    RunZoned(inside)
+    WatchKills(inside ~= nil)
     if win and win:IsShown() then Refresh() end
+    UpdateMini()
+end
+-- Ask about the mini map once Current run has the dungeon: tried when a loading
+-- screen ends, then a few more times over the next half a minute while the game
+-- catches up. A newer loading screen starts the tries over.
+local askTry, askN = 0, 0
+local ASK_WAITS = { 2, 3, 5, 8, 12 }
+local function AskWhenReady(try)
+    if try ~= askTry then return end
+    if AskMini() then return end
+    askN = askN + 1
+    local wait = ASK_WAITS[askN]
+    if wait and C_Timer and C_Timer.After then C_Timer.After(wait, function() AskWhenReady(try) end) end
+end
+function GT.StartMiniAsk()
+    askTry, askN = askTry + 1, 0
+    AskWhenReady(askTry)
 end
 local function EnteredWorld()
     CheckRun()
+    GT.StartMiniAsk()
     -- In a dungeon: ask groupmates whose plans we're missing, so Current run shows them too.
     if InstanceName() and GT.GroupHello then pcall(GT.GroupHello) end
 end
