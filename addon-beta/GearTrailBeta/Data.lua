@@ -36,6 +36,25 @@ end
 
 local GT = {}
 ns.GT = GT
+
+-- "Secret" values: WoW Forever's newer game client hides some values from add-ons
+-- (chat text, unit names and more, mostly in dungeons and fights). They can't be
+-- read, compared or used as keys, and trying is a Lua error. These tell them apart.
+function GT.IsSecret(v)
+    if v == nil then return false end
+    if type(issecretvalue) == "function" then
+        local ok, sec = pcall(issecretvalue, v)
+        return not ok or sec == true
+    end
+    return false
+end
+-- A plain string Gear Trail may use, or nil for a hidden one.
+function GT.Plain(v)
+    if GT.IsSecret(v) or type(v) ~= "string" then return nil end
+    local ok, copy = pcall(string.format, "%s", v)   -- fails on anything still protected
+    if not ok or type(copy) ~= "string" then return nil end
+    return copy
+end
 _G.GearTrailBeta = GT
 
 -- Settings (the window's Config tab). Stored in GearTrailBetaDB.opts; anything

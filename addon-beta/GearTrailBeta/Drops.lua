@@ -396,66 +396,34 @@ local function Alert(rollID, r)
     end
 end
 
--- Party chat: when a drop is on someone's guide, one line in party (or instance)
--- chat says who it's for, so the whole group knows who should roll Need, even people
--- without Gear Trail (Config: Co-op). Only one Gear Trail user in the group posts it:
--- the first by name posts at once; anyone else waits a moment and posts only if
--- nobody has. Lines already seen in chat aren't posted again.
+-- Party chat: when a drop is on your gear guide (and you don't have it yet), one
+-- line in party (or instance / raid) chat says you need it, like
+-- "Gear Trail: Jemxas needs [Sporid Cape]." so the whole group knows who should roll
+-- Need, even people without Gear Trail (Config: Co-op). Everyone's Gear Trail only
+-- ever speaks for its own player, so there's nothing to coordinate and no doubles:
+-- if it's on two guides, two people each post their own line.
 local CHAT_TAG = "Gear Trail:"
-local posted = {}   -- item name -> when a Gear Trail line about it was last seen or sent
+local posted = {}   -- roll id -> posted
 local function Short(n) return (tostring(n or ""):gsub("%-.*$", "")) end
 local function GroupChannel()
     if IsInRaid and IsInRaid() then return "RAID" end
     return GT.GroupChannel and GT.GroupChannel() or "PARTY"
 end
--- Am I the one who posts? The first name, alphabetically, of the group's Gear Trail users.
-function GT.LootPoster()
-    local me = Short(UnitName and UnitName("player"))
-    local first = me
-    for _, m in ipairs(GT.PartyMembers and GT.PartyMembers() or {}) do
-        local n = Short(m.name)
-        if GT.PartyState and GT.PartyState(m.name) and n < first then first = n end
-    end
-    return first == me
+function GT.LootChatLine(link, name, who)
+    if not who or who == "" then return nil end
+    return CHAT_TAG .. " " .. who .. " needs " .. (link or ("[" .. (name or "?") .. "]")) .. "."
 end
-function GT.LootChatLine(link, name, needers)
-    if #needers == 0 then return nil end
-    local who = needers[1]
-    if #needers == 2 then who = needers[1] .. " and " .. needers[2]
-    elseif #needers > 2 then who = table.concat(needers, ", ", 1, #needers - 1) .. " and " .. needers[#needers] end
-    return CHAT_TAG .. " " .. (link or ("[" .. (name or "?") .. "]")) .. " is on " .. who .. "'s gear guide."
-end
-local function Recent(name)
-    local t = posted[string.lower(name or "")]
-    return t and (GetTime() - t) < 20
-end
-local function PostLoot(link, name, needers)
-    if not (GT.Opt("partyLoot") and IsInGroup and IsInGroup()) then return end
-    local line = GT.LootChatLine(link, name, needers)
-    if not line then return end
-    local function Send()
-        if Recent(name) then return end
-        posted[string.lower(name or "")] = GetTime()
-        if SendChatMessage then pcall(SendChatMessage, line, GroupChannel()) end
-    end
-    if GT.LootPoster() then
-        Send()
-    elseif C_Timer and C_Timer.After then
-        C_Timer.After(2 + math.random() * 1.5, Send)   -- the poster may not have Gear Trail running
-    end
+local function PostLoot(rollID, link, name)
+    if not (GT.Opt("partyLoot") and IsInGroup and IsInGroup()) then return false end
+    local key = rollID or (link or name)
+    if posted[key] then return false end
+    local line = GT.LootChatLine(link, name, Short(UnitName and UnitName("player")))
+    if not line then return false end
+    posted[key] = true
+    if SendChatMessage then pcall(SendChatMessage, line, GroupChannel()) end
+    return true
 end
 GT.PostLoot = PostLoot
--- Seeing another Gear Trail user's line: don't post the same item again.
-local chatWatch = CreateFrame("Frame")
-for _, e in ipairs({ "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_INSTANCE_CHAT", "CHAT_MSG_INSTANCE_CHAT_LEADER", "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER" }) do
-    pcall(chatWatch.RegisterEvent, chatWatch, e)
-end
-chatWatch:SetScript("OnEvent", function(_, _, msg)
-    if type(msg) ~= "string" or msg:sub(1, #CHAT_TAG) ~= CHAT_TAG then return end
-    local name = msg:match("%[(.-)%]")
-    if name then posted[string.lower(name)] = GetTime() end
-end)
-GT.LootChatSeen = function(msg) chatWatch:GetScript("OnEvent")(chatWatch, "CHAT_MSG_PARTY", msg) end
 
 function GT.OnLootRoll(rollID)
     rollID = tonumber(rollID)
@@ -469,12 +437,8 @@ function GT.OnLootRoll(rollID)
     local itemID = type(link) == "string" and tonumber(string.match(link, "item:(%d+)")) or nil
     if type(name) ~= "string" and type(link) == "string" then name = string.match(link, "%[(.-)%]") end
     local want, owned = GT.IsGuideItem(itemID, name)
-    -- Who it's for, for party chat: you (when it's on your guide and you don't have it),
-    -- then groupmates whose guides want it.
-    local needers = {}
-    if want and not owned then needers[1] = Short(UnitName and UnitName("player")) end
-    for _, n in ipairs(GT.GroupNeeders and GT.GroupNeeders(itemID, name) or {}) do needers[#needers + 1] = Short(n) end
-    pcall(PostLoot, link, name, needers)
+    -- On your guide and not yours yet: say so in party chat.
+    if want and not owned then pcall(PostLoot, rollID, link, name) end
     if owned then
         -- No tag, box or sound for owned items: just one chat line.
         if GT.Opt("chatLines") then GT.Say((link or ("[" .. (name or "?") .. "]")) .. " dropped. You already own it.") end

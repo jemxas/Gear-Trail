@@ -680,7 +680,7 @@ end
 GT.OpenSettings = OpenSettings
 
 -- Slash commands -------------------------------------------------------------------
-local KNOWN = { [""] = true, alerts = true, partycheck = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
+local KNOWN = { [""] = true, alerts = true, partycheck = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
     guide = true, list = true }
 local HELP = {
@@ -692,6 +692,7 @@ local HELP = {
     { " minimap", "show or hide the minimap button" },
     { " dungeonmap", "open the dungeon mini map (inside a dungeon)" },
     { " resetrun", "clear the bosses marked done this run" },
+    { " blocked", "show what the game blocked Gear Trail from, if anything" },
     { " status", "version and add-on check" },
     { " alerts", "turn the loot roll warning on or off" },
     { " clear", "stop tracking" },
@@ -726,3 +727,42 @@ ev:SetScript("OnEvent", function()
     pcall(ShowMini)
     pcall(BuildPanel)
 end)
+
+-- When the game blocks Gear Trail ------------------------------------------------------
+-- "GearTrailBeta has been blocked from an action only available to the Blizzard UI":
+-- the game doesn't say which action in that box, but it tells add-ons. Gear Trail
+-- says it in chat and keeps the last ten (with what you were doing) for /gtbeta blocked.
+local blockWatch = CreateFrame("Frame")
+blockWatch:RegisterEvent("ADDON_ACTION_BLOCKED")
+blockWatch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+blockWatch:SetScript("OnEvent", function(_, event, who, func)
+    if who ~= ADDON then return end
+    GearTrailBetaDB = GearTrailBetaDB or {}
+    GearTrailBetaDB.blocked = GearTrailBetaDB.blocked or {}
+    local list = GearTrailBetaDB.blocked
+    local inside = GT.InstanceName and GT.InstanceName() or nil
+    local logOpen = (QuestMapFrame and QuestMapFrame.IsVisible and QuestMapFrame:IsVisible()) and true or false
+    local winOpen = GT.WindowFrame and GT.WindowFrame() and GT.WindowFrame():IsShown() or false
+    local mini = GT.MiniMapFrame and GT.MiniMapFrame() and GT.MiniMapFrame():IsShown() or false
+    local ask = GT.MiniAskFrame and GT.MiniAskFrame() and GT.MiniAskFrame():IsShown() or false
+    table.insert(list, 1, {
+        when = date and date("%Y-%m-%d %H:%M:%S") or "",
+        kind = event == "ADDON_ACTION_FORBIDDEN" and "forbidden" or "blocked in combat",
+        func = tostring(func),
+        combat = InCombatLockdown and InCombatLockdown() or false,
+        inside = inside, questLog = logOpen, window = winOpen, miniMap = mini, miniAsk = ask,
+    })
+    while #list > 10 do table.remove(list) end
+    GT.Say("The game blocked Gear Trail from: " .. tostring(func) .. " (" .. list[1].kind .. "). Type /gtbeta blocked to see it again.")
+end)
+function GT.BlockedReport()
+    local list = GearTrailBetaDB and GearTrailBetaDB.blocked or {}
+    if #list == 0 then GT.Say("Nothing blocked yet.") return end
+    for i, b in ipairs(list) do
+        if i > 5 then break end
+        GT.Say(string.format("%s: %s (%s)%s%s%s%s%s", b.when or "?", b.func or "?", b.kind or "?",
+            b.combat and ", in combat" or "", b.inside and (", in " .. b.inside) or "",
+            b.questLog and ", quest log open" or "", b.window and ", window open" or "",
+            (b.miniMap or b.miniAsk) and ", mini map up" or ""))
+    end
+end

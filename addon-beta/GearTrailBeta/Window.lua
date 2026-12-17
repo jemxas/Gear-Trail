@@ -1901,9 +1901,8 @@ local function PickFloor(data, D, dname)
     return best
 end
 
--- Bosses killed this run. Saved, so a /reload or a corpse run keeps them; a new run
--- starts clean: another dungeon, or coming back after 15 minutes away.
-local LEFT_FOR = 15 * 60
+-- Bosses killed this run. Saved, so a /reload or a corpse run keeps them; leaving
+-- the instance (alive) or going into another dungeon starts clean.
 local function RunKills()
     GearTrailBetaDB = GearTrailBetaDB or {}
     GearTrailBetaDB.runKills = GearTrailBetaDB.runKills or { bosses = {} }
@@ -1917,20 +1916,27 @@ function GT.BossDone(dname, boss)
 end
 function GT.ResetRun()
     local k = RunKills()
-    k.dungeon, k.bosses, k.leftAt = nil, {}, nil
+    k.dungeon, k.bosses, k.out = nil, {}, nil
 end
--- Called on every loading screen: a new dungeon, or a long time away, starts over.
+-- Called on every loading screen. Leaving the instance ends the run: the checks
+-- clear. The one exception is a corpse run: dying inside and releasing puts you
+-- outside as a ghost, and that's still the same run, so the checks stay for the
+-- way back in. Going into another dungeon always starts over.
+local function Ghost()
+    local ok, g = pcall(UnitIsDeadOrGhost, "player")
+    return ok and g == true
+end
 local function RunZoned(inside)
     local k = RunKills()
-    local now = time and time() or 0
     if inside then
-        if k.dungeon and (not GT.MapSame(k.dungeon, inside) or (k.leftAt and now - k.leftAt > LEFT_FOR)) then
-            k.bosses = {}
-        end
+        if k.dungeon and not GT.MapSame(k.dungeon, inside) then k.bosses = {} end
         if not k.dungeon or not GT.MapSame(k.dungeon, inside) then k.dungeon = inside end
-        k.leftAt = nil
-    elseif k.dungeon and not k.leftAt then
-        k.leftAt = now
+        k.out = nil
+    elseif k.dungeon and not k.out then
+        k.out = true
+        if not Ghost() then
+            k.bosses = {}   -- left alive: this run is over
+        end
     end
 end
 GT.RunZoned = RunZoned
@@ -2538,7 +2544,7 @@ local CONFIG = {
         { "shareFriends", "Share with friends", "Let friends with Gear Trail see your gear and recent drops." },
         { "clashWarn", "Need clash warnings", "Warn when two people in your group want the same item." },
         { "whoNeeds", "Who needs this on rolls", "Say which groupmates need an item when it drops." },
-        { "partyLoot", "Post who needs drops in party chat", "When a drop is on someone's guide, one line in party chat says who it's for, so everyone knows who should roll Need. Only one Gear Trail user in the group posts it." },
+        { "partyLoot", "Say in party chat when you need a drop", "When a drop is on your guide, a line in party chat says you need it (\"Gear Trail: Jemxas needs [item].\"), so everyone knows who should roll Need. Each person's Gear Trail only speaks for them." },
         { "friendsFeed", "Friends feed", "Show friends' recent gear on the Friends page." },
     } },
 }
@@ -3082,7 +3088,12 @@ function GearTrailBeta_OnAddonCompartmentLeave() if GameTooltip then GameTooltip
 -- bosses, who needs what, the route and what's done. Gear Trail asks whether you
 -- want it when you go into a dungeon it has a map for. Drag it anywhere; the X
 -- closes it until the next dungeon. Click the map to open Current run.
-local MINI = 220
+local MINI_MIN, MINI_MAX, MINI_DEFAULT = 140, 520, 220
+-- Its size (the square map's side), saved; drag the corner to change it.
+local function MiniSize()
+    local n = GearTrailBetaDB and tonumber(GearTrailBetaDB.miniSize) or MINI_DEFAULT
+    return math.max(MINI_MIN, math.min(MINI_MAX, n))
+end
 local miniFrame, miniFor, miniAsked
 local function MiniPlan(inside)
     for _, D in ipairs(GT.PlanDungeons(People())) do if Matches(D.name, inside) then return D end end
@@ -3091,6 +3102,7 @@ end
 local function BuildMini()
     if miniFrame then return miniFrame end
     local f = Fancy(Box(CreateFrame("Frame", "GearTrailBetaMiniMap", UIParent)))
+    local MINI = MiniSize()
     f:SetSize(MINI, MINI + 24)
     f:SetFrameStrata("MEDIUM")
     if f.SetClampedToScreen then f:SetClampedToScreen(true) end
@@ -3137,6 +3149,48 @@ local function BuildMini()
     -- The map, square.
     f.view = CreateFrame("Button", nil, f)
     f.view:SetSize(MINI - 12, MINI - 12)
+    -- Resizing: drag the grip in the lower right corner; it stays square.
+    if f.SetResizable then f:SetResizable(true) end
+    if f.SetResizeBounds then f:SetResizeBounds(MINI_MIN, MINI_MIN + 24, MINI_MAX, MINI_MAX + 24)
+    elseif f.SetMinResize then f:SetMinResize(MINI_MIN, MINI_MIN + 24); f:SetMaxResize(MINI_MAX, MINI_MAX + 24) end
+    f.grip = CreateFrame("Button", nil, f)
+    f.grip:SetSize(16, 16); f.grip:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+    f.grip:SetFrameLevel(f.view:GetFrameLevel() + 20)
+    f.grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    f.grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    f.grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    if GT.ButtonTip then GT.ButtonTip(f.grip, "Resize", { "Drag: make the mini map bigger or smaller." }) end
+    -- Make it square at side s, and redraw the map at that size.
+    function f.SetSide(side, redraw)
+        side = math.floor(math.max(MINI_MIN, math.min(MINI_MAX, side)) + 0.5)
+        f.side = side
+        f:SetSize(side, side + 24)
+        f.view:SetSize(side - 12, side - 12)
+        f.title:SetWidth(math.max(40, side - 80))
+        if redraw and UpdateMini then UpdateMini() end
+    end
+    f.side = MINI
+    f.grip:SetScript("OnMouseDown", function()
+        f.sizing = true
+        f:StartSizing("BOTTOMRIGHT")
+    end)
+    f.grip:SetScript("OnMouseUp", function()
+        if not f.sizing then return end
+        f.sizing = false
+        f:StopMovingOrSizing()
+        local w, h = f:GetWidth() or f.side, (f:GetHeight() or (f.side + 24)) - 24
+        f.SetSide(math.max(w, h), true)
+        GearTrailBetaDB = GearTrailBetaDB or {}
+        GearTrailBetaDB.miniSize = f.side
+        SavePos()
+    end)
+    -- While dragging: keep it square and the map filling it.
+    f:HookScript("OnUpdate", function(self)
+        if not self.sizing then return end
+        local w, h = self:GetWidth() or self.side, (self:GetHeight() or (self.side + 24)) - 24
+        local want = math.floor(math.max(w, h) + 0.5)
+        if want ~= self.side then self.SetSide(want, true) end
+    end)
     f.view:SetPoint("TOPLEFT", f, "TOPLEFT", 6, -24)
     if f.view.SetClipsChildren then f.view:SetClipsChildren(true) end
     local back = f.view:CreateTexture(nil, "BACKGROUND"); back:SetAllPoints(); back:SetColorTexture(0.06, 0.05, 0.04, 1)
@@ -3204,7 +3258,8 @@ UpdateMini = function()
     f.floor:SetShown(#data.floors > 1)
     f.floor.t:SetText(pick .. "/" .. #data.floors)
     -- Fit the floor in the square.
-    local vw, vh = MINI - 12, MINI - 12
+    local side = f.side or MiniSize()
+    local vw, vh = side - 12, side - 12
     local sc = math.min(vw / fl.w, vh / fl.h)
     local W, H = fl.w * sc, fl.h * sc
     f.art:ClearAllPoints(); f.art:SetSize(W, H)
@@ -3289,9 +3344,74 @@ end
 GT.UpdateMiniMap = function() if UpdateMini then UpdateMini() end end
 GT.MiniMapFrame = function() return miniFrame end
 
+-- The question itself: Gear Trail's own small box (not the game's pop-up, which the
+-- game blocks add-ons from answering with the controller). A opens the map, B says
+-- not now; those two buttons are only taken over while the box shows, and given back
+-- the moment it closes (or a fight starts). It closes by itself after 30 seconds.
+local askFrame, OpenMini
+local askOwner = CreateFrame("Frame")
+local function AskDone()
+    if askFrame then askFrame:Hide() end
+    if ClearOverrideBindings and not (InCombatLockdown and InCombatLockdown()) then ClearOverrideBindings(askOwner) end
+end
+local function BuildAsk()
+    if askFrame then return askFrame end
+    local f = Fancy(Box(CreateFrame("Frame", "GearTrailBetaMiniAsk", UIParent)))
+    f:SetSize(380, 92)
+    f:SetFrameStrata("DIALOG")
+    f:SetPoint("TOP", UIParent, "TOP", 0, -170)
+    if f.SetClampedToScreen then f:SetClampedToScreen(true) end
+    f.Paint(C.panel, C.line)
+    f:EnableMouse(true)
+    f.icon = f:CreateTexture(nil, "OVERLAY"); f.icon:SetSize(34, 34); f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
+    f.icon:SetTexture("Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall")
+    f.text = Txt(f, "head", 310); f.text:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -2)
+    if f.text.SetWordWrap then f.text:SetWordWrap(true) end
+    f.yes = Btn(f, "Open map", 130, 28)
+    f.yes.Paint(C.pickBg, C.gold); f.yes.label:SetTextColor(unpack(C.gold))
+    f.yes:SetPoint("BOTTOMRIGHT", f, "BOTTOM", -6, 12)
+    f.no = Btn(f, "Not now", 130, 28)
+    f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 12)
+    -- Named buttons the controller's A and B are pointed at while the box shows.
+    f.padYes = CreateFrame("Button", "GearTrailBetaMiniAskYes", f)
+    f.padNo = CreateFrame("Button", "GearTrailBetaMiniAskNo", f)
+    local function Yes() local d = f.dungeon; AskDone(); if d then OpenMini(d) end end
+    local function No() AskDone() end
+    f.yes:SetScript("OnClick", Yes); f.padYes:SetScript("OnClick", Yes)
+    f.no:SetScript("OnClick", No); f.padNo:SetScript("OnClick", No)
+    f:SetScript("OnUpdate", function(self)
+        if self.closeAt and GetTime() > self.closeAt then No() end
+    end)
+    f:Hide()
+    askFrame = f
+    return f
+end
+function GT.ShowMiniAsk(inside)
+    local f = BuildAsk()
+    f.dungeon = inside
+    f.text:SetText("Open a Gear Trail mini map for " .. inside .. "?")
+    local pad = padActive or (GuessPad and GuessPad())
+    f.yes:SetText(pad and "(A)  Open map" or "Open map")
+    f.no:SetText(pad and "(B)  Not now" or "Not now")
+    f.closeAt = GetTime() + 30
+    f:Show()
+    if not (InCombatLockdown and InCombatLockdown()) and SetOverrideBindingClick then
+        if ClearOverrideBindings then ClearOverrideBindings(askOwner) end
+        SetOverrideBindingClick(askOwner, true, "PAD1", "GearTrailBetaMiniAskYes")
+        SetOverrideBindingClick(askOwner, true, "PAD2", "GearTrailBetaMiniAskNo")
+    end
+end
+GT.MiniAskFrame = function() return askFrame end
+-- A fight starting while it shows: give A and B back straight away (allowed during this event).
+askOwner:RegisterEvent("PLAYER_REGEN_DISABLED")
+askOwner:SetScript("OnEvent", function()
+    if ClearOverrideBindings then ClearOverrideBindings(askOwner) end
+    if askFrame then askFrame:Hide() end
+end)
+
 -- Going into a dungeon Gear Trail has a map for: ask once per visit whether to open
 -- the mini map (Config: Display). Yes opens it; No leaves it closed for this visit.
-local function OpenMini(inside)
+OpenMini = function(inside)
     miniFor = inside
     local f = BuildMini()
     f.closedFor = nil
@@ -3321,43 +3441,62 @@ local function AskMini()
     -- Not until Current run knows the dungeon: the game can take a moment after a
     -- loading screen, so this is asked again a few times (see EnteredWorld).
     if not RunRecognized() then return false end
+    -- Not in a fight: the controller's A / B can only be taken over outside combat.
+    if InCombatLockdown and InCombatLockdown() then return false end
     miniAsked = inside
-    if StaticPopupDialogs and StaticPopup_Show then
-        StaticPopupDialogs.GEARTRAILBETA_MINIMAP = StaticPopupDialogs.GEARTRAILBETA_MINIMAP or {
-            text = "Gear Trail: open a mini map for %s?",
-            button1 = YES or "Yes", button2 = NO or "No",
-            OnAccept = function(_, data) OpenMini(data) end,
-            timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
-        }
-        local dlg = StaticPopup_Show("GEARTRAILBETA_MINIMAP", inside)
-        if dlg then dlg.data = inside end
-    else
-        OpenMini(inside)
-    end
+    GT.ShowMiniAsk(inside)
+    return true
 end
 GT.AskMiniMap = AskMini
 
--- Bosses dying: the combat log (and the game's encounter end, where it has one),
--- listened to only while you're in a dungeon.
+-- Bosses dying. Not from the combat log: WoW Forever's game client forbids add-ons
+-- from reading it (that's what "GearTrailBeta has been blocked from an action only
+-- available to the Blizzard UI" was on the way into dungeons). Instead:
+--   * the game's own boss kill and encounter end events, where a boss has them;
+--   * a boss you can see (your target, focus, mouse-over or a nameplate) dying.
+-- Listened to only while you're in a dungeon.
 local killWatch = CreateFrame("Frame")
-killWatch:SetScript("OnEvent", function(_, event, ...)
+local checkedDead = {}
+-- The newer game client hides some values from add-ons inside dungeons ("secret"
+-- values): they can't be tested, compared or used as keys. Anything secret is skipped.
+local Secret = GT.IsSecret
+local function PlainName(v)
+    local s = GT.Plain(v)
+    return (s and s ~= "") and s or nil
+end
+local function SeenDeadUnsafe(unit)
+    if type(unit) ~= "string" then return end
+    if not (unit == "target" or unit == "focus" or unit == "mouseover" or unit:find("^nameplate") or unit:find("^boss")) then return end
+    local ok, dead = pcall(UnitIsDead, unit)
+    if not ok or Secret(dead) or dead ~= true then return end
+    local okP, isPlayer = pcall(UnitIsPlayer, unit)
+    if not okP or Secret(isPlayer) or isPlayer == true then return end
+    local okN, raw = pcall(UnitName, unit)
+    local name = okN and PlainName(raw) or nil
+    if not name or checkedDead[name] then return end
+    checkedDead[name] = true   -- each name looked at once per visit (trash dies a lot)
+    GT.MarkKill(name)
+end
+local function SeenDead(unit) pcall(SeenDeadUnsafe, unit) end
+local function KillFromEvent(name)
+    name = PlainName(name)
+    if name then pcall(GT.MarkKill, name) end
+end
+killWatch:SetScript("OnEvent", function(_, event, a, b, _, _, e)
+    if event == "BOSS_KILL" then KillFromEvent(b); return end           -- encounterID, name
     if event == "ENCOUNTER_END" then
-        local _, name, _, _, success = ...
-        if success == 1 then GT.MarkKill(name) end
+        if not Secret(e) and e == 1 then KillFromEvent(b) end            -- id, name, difficulty, size, success
         return
     end
-    if not CombatLogGetCurrentEventInfo then return end
-    local _, sub, _, _, _, _, _, destGUID, destName = CombatLogGetCurrentEventInfo()
-    if sub == "UNIT_DIED" and type(destGUID) == "string" and (destGUID:find("^Creature") or destGUID:find("^Vehicle")) then
-        GT.MarkKill(destName)
-    end
+    if event == "PLAYER_TARGET_CHANGED" then SeenDead("target"); return end
+    SeenDead(a)   -- UNIT_HEALTH / UNIT_FLAGS / NAME_PLATE_UNIT_REMOVED: the unit
 end)
 local function WatchKills(on)
-    if on then
-        pcall(killWatch.RegisterEvent, killWatch, "COMBAT_LOG_EVENT_UNFILTERED")
-        pcall(killWatch.RegisterEvent, killWatch, "ENCOUNTER_END")
-    else
-        pcall(killWatch.UnregisterAllEvents, killWatch)
+    pcall(killWatch.UnregisterAllEvents, killWatch)
+    checkedDead = {}
+    if not on then return end
+    for _, e in ipairs({ "BOSS_KILL", "ENCOUNTER_END", "UNIT_HEALTH", "UNIT_FLAGS", "PLAYER_TARGET_CHANGED", "NAME_PLATE_UNIT_REMOVED" }) do
+        pcall(killWatch.RegisterEvent, killWatch, e)
     end
 end
 

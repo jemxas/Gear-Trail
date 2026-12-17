@@ -123,8 +123,8 @@ local function PartyMembers()
     for i = 1, 4 do
         local unit = "party" .. i
         if UnitExists and UnitExists(unit) then
-            local n = UnitName(unit)
-            if n then out[#out + 1] = { name = Short(n), unit = unit } end
+            local n = GT.Plain(UnitName(unit))   -- nil if the game hides it
+            if n and n ~= "" then out[#out + 1] = { name = Short(n), unit = unit } end
         end
     end
     return out
@@ -622,7 +622,10 @@ ev:SetScript("OnEvent", function(_, event, ...)
         for name, f in pairs(FriendsList()) do wasOnline[name] = f.online end
         for _, m in ipairs(PartyMembers()) do wasParty[m.name] = true end
     elseif event == "CHAT_MSG_ADDON" then
-        OnMessage(...)
+        -- prefix, text, channel, sender: skipped if the game hides any of them.
+        local prefix, text, channel, sender = ...
+        prefix, text, channel, sender = GT.Plain(prefix), GT.Plain(text), GT.Plain(channel), GT.Plain(sender)
+        if prefix and text and channel and sender then OnMessage(prefix, text, channel, sender, select(5, ...)) end
     elseif event == "FRIENDLIST_UPDATE" or event == "BN_FRIEND_INFO_CHANGED" or event == "BN_FRIEND_ACCOUNT_ONLINE" or event == "BN_FRIEND_ACCOUNT_OFFLINE" then
         -- Say hello to friends who just came online.
         local list = FriendsList()

@@ -2244,6 +2244,10 @@ SlashCmdList.GEARTRAILBETA = function(text)
         if GT.OpenMiniMap and GT.InstanceName and GT.InstanceName() then GT.OpenMiniMap() else GT.Say("The dungeon mini map opens inside a dungeon.") end
         return
     end
+    if text == "blocked" then
+        if GT.BlockedReport then GT.BlockedReport() end
+        return
+    end
     if text == "resetrun" then
         if GT.ResetRun then GT.ResetRun() end
         if GT.UpdateMiniMap then GT.UpdateMiniMap() end
