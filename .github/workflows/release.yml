@@ -18,11 +18,52 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      # CurseForge (full add-on releases only, never betas). Off until the
+      # CF_API_KEY secret is set and the add-on's .toc has X-Curse-Project-ID.
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      CF_GAME_VERSIONS: ${{ vars.CF_GAME_VERSIONS }}
     steps:
       - uses: actions/checkout@v4
       - name: Publish new releases
         run: |
           shopt -s nullglob
+          # Uploads a full add-on release's zip to CurseForge, with its notes as the
+          # changelog. A problem here only warns: the GitHub release still stands.
+          cf_upload() {
+            local version="$1" zip="$2" notes="$3"
+            if [ -z "$CF_API_KEY" ]; then echo "::notice::CurseForge upload skipped: no CF_API_KEY secret."; return 0; fi
+            local project
+            project="$(grep -h '^## X-Curse-Project-ID:' addon/*/*.toc 2>/dev/null | head -1 | sed 's/## X-Curse-Project-ID:[[:space:]]*//' | tr -d '\r ')"
+            if [ -z "$project" ]; then echo "::notice::CurseForge upload skipped: no X-Curse-Project-ID in the add-on's .toc."; return 0; fi
+            local ids="$CF_GAME_VERSIONS"
+            if [ -z "$ids" ]; then
+              # The game version whose name matches the .toc's Interface (16001 is 1.60.1).
+              local iface
+              iface="$(grep -h '^## Interface:' addon/*/*.toc | head -1 | sed 's/## Interface:[[:space:]]*//' | cut -d, -f1 | tr -d '\r ')"
+              ids="$(curl -sS -H "X-Api-Token: $CF_API_KEY" https://wow.curseforge.com/api/game/versions | IFACE="$iface" python3 -c '
+          import json, os, sys
+          n = int(os.environ["IFACE"]); name = f"{n // 10000}.{n % 10000 // 100}.{n % 100}"
+          print(",".join(str(v["id"]) for v in json.load(sys.stdin) if v.get("name") == name))
+          ' || true)"
+            fi
+            if [ -z "$ids" ]; then
+              echo "::warning::CurseForge upload skipped: no CurseForge game version matches the .toc Interface. Set the repo variable CF_GAME_VERSIONS (game version IDs, comma-separated)."
+              return 0
+            fi
+            local meta
+            meta="$(VERSION="$version" IDS="$ids" NOTES="$notes" python3 -c '
+          import json, os
+          print(json.dumps({"changelog": open(os.environ["NOTES"], encoding="utf-8").read(), "changelogType": "markdown",
+                            "displayName": "Gear Trail " + os.environ["VERSION"], "releaseType": "release",
+                            "gameVersions": [int(x) for x in os.environ["IDS"].split(",") if x.strip()]}))
+          ')"
+            if curl -sS -f -H "X-Api-Token: $CF_API_KEY" --form-string "metadata=$meta" -F "file=@$zip" \
+                "https://wow.curseforge.com/api/projects/$project/upload-file"; then
+              echo; echo "Uploaded $zip to CurseForge"
+            else
+              echo "::warning::CurseForge upload of $zip failed; the GitHub release is fine. Upload it by hand or rerun this workflow."
+            fi
+          }
           for f in releases/*.md; do
             tag="$(basename "$f" .md)"
             pre=""
@@ -67,4 +108,5 @@ jobs:
             (cd addon && zip -qr "../$zip_name" . -x '.*')
             gh release upload "$tag" "$zip_name" --clobber
             echo "Attached $zip_name to $tag"
+            cf_upload "$version" "$zip_name" "$f"
           done

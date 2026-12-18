@@ -32,6 +32,12 @@ don't make a release on your own. When he says a version is final:
    attaches `GearTrail-X.Y.Z.zip`. Check the release has it.
 5. Check the release with `gh api repos/jemxas/Gear-Trail/releases/tags/<tag>`
    and tell Jemxas it's up, with its link.
+6. **CurseForge (full add-on releases only, never betas).** The same workflow
+   uploads the zip to CurseForge with the notes as the changelog, once the
+   `CF_API_KEY` secret is set and `addon/GearTrail/GearTrail.toc` has
+   `## X-Curse-Project-ID: <id>`. If the run warns that no game version
+   matched, set the repo variable `CF_GAME_VERSIONS` to WoW Forever's
+   CurseForge game version ID. Check the workflow log says it uploaded.
 
 ## Beta
 
