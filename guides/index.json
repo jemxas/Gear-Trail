@@ -24,6 +24,14 @@
   "updated": "2026-12-13"
  },
  {
+  "slug": "priest-holy-alliance-uncle-salty",
+  "class": "Priest",
+  "spec": "Holy",
+  "faction": "A",
+  "madeBy": "Uncle Salty",
+  "updated": "2026-12-18"
+ },
+ {
   "slug": "rogue-assassination-horde-jemxas",
   "class": "Rogue",
   "spec": "Assassination",
