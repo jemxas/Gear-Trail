@@ -73,6 +73,10 @@ jobs:
               echo "::warning::CurseForge upload of $zip failed; the GitHub release is fine. Upload it by hand or rerun this workflow."
             fi
           }
+          # Notes files this push changed (so hand edits on GitHub aren't overwritten otherwise).
+          if [ "${{ github.event_name }}" = "push" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/compare/${{ github.event.before }}...$GITHUB_SHA" --jq '.files[].filename' > changed.txt || true
+          fi
           # Manual run: send an add-on release that's already on GitHub to CurseForge.
           cf_only="${{ github.event.inputs.curseforge_version }}"
           if [ -n "$cf_only" ]; then
@@ -91,6 +95,14 @@ jobs:
             esac
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "$tag already released"
+              # Keep the post matching its notes file when this push edited that file.
+              if [ "${{ github.event_name }}" = "push" ] && grep -qx "$f" changed.txt 2>/dev/null; then
+              gh release view "$tag" --json body --jq '.body' > /tmp/body.md
+              if ! diff -q <(sed -e 's/\r$//' -e '$a\' /tmp/body.md) <(sed -e 's/\r$//' -e '$a\' "$f") >/dev/null; then
+                gh release edit "$tag" --notes-file "$f"
+                echo "Updated the notes of $tag"
+              fi
+              fi
             else
               gh release create "$tag" --target "$GITHUB_SHA" --title "$title" --notes-file "$f" $pre
               echo "Published $tag"
