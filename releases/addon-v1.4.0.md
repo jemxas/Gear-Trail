@@ -56,6 +56,10 @@ Inside a dungeon, Current run shows the boss list on the left and the dungeon's 
 - A key, a controller button or a combo (like LB + Y) for every page, set in Config > Keybinds.
 - A minimap button and a settings page under Options > AddOns, plus `/gtrail status`, `/gtrail sync` and `/gtrail help`.
 
+## How it was made
+
+I built Gear Trail with Claude AI, but I've had a heavy hand in it myself: playtesting it, making sure everything runs properly, and coming up with ideas for fixing problems along the way.
+
 ## Get started
 
 1. Download **GearTrail-1.4.0.zip** below and unzip it.
