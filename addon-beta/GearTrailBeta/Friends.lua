@@ -21,7 +21,7 @@ local GT = ns.GT
 local PREFIX = "GTrailBeta"          -- add-on message channel (16 characters at most)
 local VERSION = "2"
 local FEED_MAX = 20                  -- recent pickups kept
-local CHUNK = 200                    -- payload characters per message (the limit is 255, with room for the name tag)
+local CHUNK = 180                    -- payload characters per message (the limit is 255, with room for the name and ID tag)
 local SEND_GAP = 0.2                 -- seconds between the messages of one send
 local RESEND_GAP = 30                -- at most one unasked state send per friend this often
 local PARTY_GAP = 4                  -- ...and to the group
@@ -133,6 +133,34 @@ GT.PartyMembers = PartyMembers
 local function InParty(name)
     for _, m in ipairs(PartyMembers()) do if m.name == name then return true end end
     return false
+end
+
+-- Character IDs (GUIDs): unique per character, whatever its name looks like.
+local function SafeGUID(unit)
+    if not UnitGUID then return nil end
+    local ok, g = pcall(UnitGUID, unit)
+    if not ok then return nil end
+    g = GT.Plain(g)
+    if g and g ~= "" and not string.find(g, "[@#]") then return g end
+    return nil
+end
+local function MyGUID() return SafeGUID("player") or "" end
+-- The groupmate with this character ID, by name.
+local function ByGUID(guid)
+    if not guid then return nil end
+    for _, m in ipairs(PartyMembers()) do
+        if SafeGUID(m.unit) == guid then return m.name end
+    end
+    return nil
+end
+-- The groupmate whose name starts the game's sender label ("Clem Kaelius" is Clem).
+local function ByLabel(label)
+    if type(label) ~= "string" then return nil end
+    for _, m in ipairs(PartyMembers()) do
+        local n = m.name
+        if label == n or string.sub(label, 1, #n + 1) == n .. " " or string.sub(label, 1, #n + 1) == n .. "-" then return n end
+    end
+    return nil
 end
 
 -- Your own guide, as others see it ---------------------------------------------------------
@@ -344,7 +372,7 @@ local function Send(to, msg, text)
     -- Every message starts with your character name ("@Name@"): WoW Forever
     -- doesn't always label add-on messages with the plain character name, so
     -- the group couldn't match them to you.
-    queue[#queue + 1] = { to, "@" .. Me() .. "@" .. msg, text = text, kind = string.sub(msg, 1, 2) }
+    queue[#queue + 1] = { to, "@" .. Me() .. "#" .. MyGUID() .. "@" .. msg, text = text, kind = string.sub(msg, 1, 2) }
     if not sending then sending = true; Pump() end
 end
 GT.FriendsSend = Send
@@ -489,14 +517,22 @@ local function OnMessage(prefix, text, channel, sender)
     if prefix ~= PREFIX or type(text) ~= "string" then return end
     -- The name the sender put in the message is their real character name;
     -- the game's sender label can be something else entirely.
-    local tagged, rest = string.match(text, "^@([^@]+)@(.*)$")
-    if tagged then text = rest end
-    local who = Short(sender)
-    if tagged and tagged ~= "" then
-        tagged = Short(tagged)
-        if not fullName[tagged] then fullName[tagged] = sender end
-        who = tagged
+    -- Matched in this order, so a message gets through whatever the game calls
+    -- its sender: the sender's character ID (GUID) against the group's, then
+    -- the name they put in, then the game's label (which can carry a surname,
+    -- like "Clem Kaelius" for Clem).
+    local tag, rest = string.match(text, "^@([^@]+)@(.*)$")
+    if tag then text = rest end
+    local tagged, guid = nil, nil
+    if tag then
+        tagged, guid = string.match(tag, "^([^#]*)#(.*)$")
+        if not tagged then tagged = tag end
+        if guid == "" then guid = nil end
     end
+    local who = ByGUID(guid)
+    if not who and tagged and tagged ~= "" then who = Short(tagged) end
+    if not who then who = ByLabel(sender) or Short(sender) end
+    if not fullName[who] then fullName[who] = sender end
     heard[who] = { at = Now(), channel = channel, kind = string.sub(text, 1, 1), sender = sender }
     if who == Me() then return end
     local fromParty = channel == "PARTY" or channel == "INSTANCE_CHAT"
