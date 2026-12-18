@@ -21,7 +21,7 @@ local GT = ns.GT
 local PREFIX = "GTrailBeta"          -- add-on message channel (16 characters at most)
 local VERSION = "2"
 local FEED_MAX = 20                  -- recent pickups kept
-local CHUNK = 230                    -- payload characters per message (the limit is 255)
+local CHUNK = 200                    -- payload characters per message (the limit is 255, with room for the name tag)
 local SEND_GAP = 0.2                 -- seconds between the messages of one send
 local RESEND_GAP = 30                -- at most one unasked state send per friend this often
 local PARTY_GAP = 4                  -- ...and to the group
@@ -338,10 +338,13 @@ local function Send(to, msg, text)
     -- A newer state to the same place replaces one still waiting.
     if string.sub(msg, 1, 2) == "S^" then
         for i = #queue, 1, -1 do
-            if queue[i][1] == to and string.sub(queue[i][2], 1, 2) == "S^" and queue[i].old then table.remove(queue, i) end
+            if queue[i][1] == to and queue[i].kind == "S^" and queue[i].old then table.remove(queue, i) end
         end
     end
-    queue[#queue + 1] = { to, msg, text = text }
+    -- Every message starts with your character name ("@Name@"): WoW Forever
+    -- doesn't always label add-on messages with the plain character name, so
+    -- the group couldn't match them to you.
+    queue[#queue + 1] = { to, "@" .. Me() .. "@" .. msg, text = text, kind = string.sub(msg, 1, 2) }
     if not sending then sending = true; Pump() end
 end
 GT.FriendsSend = Send
@@ -484,7 +487,16 @@ local pieces = {}   -- sender .. channel -> { seq, got = { [i] = text }, total }
 local heard = {}     -- name -> { at, channel, kind } of the last Gear Trail message (for /gtbeta partycheck)
 local function OnMessage(prefix, text, channel, sender)
     if prefix ~= PREFIX or type(text) ~= "string" then return end
+    -- The name the sender put in the message is their real character name;
+    -- the game's sender label can be something else entirely.
+    local tagged, rest = string.match(text, "^@([^@]+)@(.*)$")
+    if tagged then text = rest end
     local who = Short(sender)
+    if tagged and tagged ~= "" then
+        tagged = Short(tagged)
+        if not fullName[tagged] then fullName[tagged] = sender end
+        who = tagged
+    end
     heard[who] = { at = Now(), channel = channel, kind = string.sub(text, 1, 1), sender = sender }
     if who == Me() then return end
     local fromParty = channel == "PARTY" or channel == "INSTANCE_CHAT"
