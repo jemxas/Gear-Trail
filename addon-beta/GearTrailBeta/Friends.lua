@@ -334,14 +334,14 @@ local function Pump()
     Later(SEND_GAP, Pump)
 end
 -- `to` is a friend's name, or "PARTY" for your group.
-local function Send(to, msg)
+local function Send(to, msg, text)
     -- A newer state to the same place replaces one still waiting.
     if string.sub(msg, 1, 2) == "S^" then
         for i = #queue, 1, -1 do
             if queue[i][1] == to and string.sub(queue[i][2], 1, 2) == "S^" and queue[i].old then table.remove(queue, i) end
         end
     end
-    queue[#queue + 1] = { to, msg }
+    queue[#queue + 1] = { to, msg, text = text }
     if not sending then sending = true; Pump() end
 end
 GT.FriendsSend = Send
@@ -366,8 +366,7 @@ local function SendState(to, force)
     seq = (seq % 999) + 1
     local total = math.max(1, math.ceil(#text / CHUNK))
     for i = 1, total do
-        Send(to, "S^" .. seq .. "^" .. i .. "/" .. total .. "^" .. string.sub(text, (i - 1) * CHUNK + 1, i * CHUNK))
-        queue[#queue].text = text
+        Send(to, "S^" .. seq .. "^" .. i .. "/" .. total .. "^" .. string.sub(text, (i - 1) * CHUNK + 1, i * CHUNK), text)
     end
 end
 GT.SendState = SendState
