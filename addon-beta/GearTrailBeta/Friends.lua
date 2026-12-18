@@ -19,9 +19,14 @@ if ns.off then return end
 local GT = ns.GT
 
 local PREFIX = "GTrailBeta"          -- add-on message channel (16 characters at most)
+-- The game's send limit counts each channel name (prefix) on its own, so
+-- messages are spread over a few of them to go out faster. All are listened to.
+local PREFIXES = { "GTrailBeta", "GTrailBetaB", "GTrailBetaC", "GTrailBetaD" }
+local IS_PREFIX = {}
+for _, p in ipairs(PREFIXES) do IS_PREFIX[p] = true end
 local VERSION = "3"
 local FEED_MAX = 20                  -- recent pickups kept
-local SEND_GAP = 0.2                 -- seconds between the messages of one send
+local SEND_GAP = 0.05                -- seconds between messages
 local RESEND_GAP = 30                -- at most one unasked state send per friend this often
 local PARTY_GAP = 4                  -- ...and to the group
 
@@ -339,13 +344,33 @@ function GT.GroupChannel()
     return "PARTY"
 end
 
--- The game lets an add-on send only a few messages in a burst, then about one
--- a second; anything over that is dropped without a word. A full guide is many
--- pieces, so sends are paced to that limit, and a piece the game turns away is
--- tried again instead of lost (a lost piece meant the whole guide never arrived).
-local BURST, REFILL = 8, 1.1         -- messages in a burst, seconds per message after it
-local tokens, refilledAt = BURST, nil
+-- The game lets an add-on send only a few messages in a burst, then a steady
+-- trickle; anything over that is turned away. Each channel name gets its own
+-- allowance ("bucket"). Sends start fast and only slow down on a channel the
+-- game actually pushes back on, then speed up again; a turned-away piece is
+-- tried again on another channel instead of lost.
+local BURST = 10                     -- messages per channel in a burst
+local FAST, SLOW = 0.3, 1.2          -- seconds per message after the burst: the quickest and the most careful pace
+local buckets = {}
 local function Clock() return (GetTime and GetTime()) or Now() end
+for _, p in ipairs(PREFIXES) do buckets[p] = { tokens = BURST, at = nil, refill = 0.5 } end
+local function Fill(b, now)
+    b.at = b.at or now
+    b.tokens = math.min(BURST, b.tokens + (now - b.at) / b.refill)
+    b.at = now
+end
+-- The channel with the most room right now, or nil and how long until one has room.
+local function PickPrefix(now)
+    local best, wait
+    for _, p in ipairs(PREFIXES) do
+        local b = buckets[p]
+        Fill(b, now)
+        if b.tokens >= 1 and (not best or b.tokens > buckets[best].tokens) then best = p end
+        local w = (1 - b.tokens) * b.refill
+        if not wait or w < wait then wait = w end
+    end
+    return best, math.max(0.05, wait or 1)
+end
 local function Throttled(ok, res)
     if not ok then return false end              -- an error, not the limit: don't retry
     if res == false then return true end         -- older clients: false when not sent
@@ -364,17 +389,16 @@ local function Pump()
     local m = queue[1]
     if not m then sending = false; return end
     local now = Clock()
-    refilledAt = refilledAt or now
-    tokens = math.min(BURST, tokens + (now - refilledAt) / REFILL)
-    refilledAt = now
-    if tokens < 1 then Later((1 - tokens) * REFILL + 0.05, Pump); return end
+    local prefix, wait = PickPrefix(now)
+    if not prefix then Later(wait, Pump); return end
+    local b = buckets[prefix]
     local channel, target = "WHISPER", fullName[m[1]] or m[1]
     if m[1] == "PARTY" then channel, target = GT.GroupChannel(), nil end
     local ok, res
     if C_ChatInfo and C_ChatInfo.SendAddonMessage then
-        ok, res = pcall(C_ChatInfo.SendAddonMessage, PREFIX, m[2], channel, target)
+        ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix, m[2], channel, target)
     elseif SendAddonMessage then
-        ok, res = pcall(SendAddonMessage, PREFIX, m[2], channel, target)
+        ok, res = pcall(SendAddonMessage, prefix, m[2], channel, target)
     end
     GT.lastSend = GT.lastSend or {}
     GT.lastSend[channel] = { at = Now(), ok = ok, res = res }
@@ -382,12 +406,14 @@ local function Pump()
         -- Turned away: keep it at the front and wait for the limit to clear.
         m.tries = (m.tries or 0) + 1
         GT.sendStats.retried = GT.sendStats.retried + 1
-        tokens = 0
-        Later(REFILL + 0.2, Pump)
+        b.tokens = 0
+        b.refill = math.min(SLOW, b.refill * 1.5)   -- that channel is full: go easier on it
+        Later(0.1, Pump)                              -- try again, likely on another channel
         return
     end
     table.remove(queue, 1)
-    tokens = tokens - 1
+    b.tokens = b.tokens - 1
+    b.refill = math.max(FAST, b.refill * 0.97)        -- going well: ease back up to speed
     GT.sendStats.sent = GT.sendStats.sent + 1
     Later(SEND_GAP, Pump)
 end
@@ -645,7 +671,7 @@ local pieces = {}   -- sender .. channel -> { seq, got = { [i] = text }, total }
 local labelOf = {}   -- the game's sender label -> the groupmate it belongs to (learned from character IDs)
 local heard = {}     -- name -> { at, channel, kind } of the last Gear Trail message (for /gtbeta partycheck)
 local function OnMessage(prefix, text, channel, sender)
-    if prefix ~= PREFIX or type(text) ~= "string" then return end
+    if not IS_PREFIX[prefix] or type(text) ~= "string" then return end
     -- The name the sender put in the message is their real character name;
     -- the game's sender label can be something else entirely.
     -- Matched in this order, so a message gets through whatever the game calls
@@ -702,8 +728,11 @@ local function OnMessage(prefix, text, channel, sender)
         local s, i, total, body = string.match(text, "^S%^(%d+)%^(%d+)/(%d+)%^(.*)$")
         if not s then return end
         local key = who .. (fromParty and "@party" or "")
-        local p = pieces[key]
-        if not p or p.seq ~= s then p = { seq = s, got = {}, total = tonumber(total) }; pieces[key] = p end
+        -- Pieces travel on several channels and can arrive out of order, so each
+        -- send (seq) is collected on its own; the first one complete wins.
+        pieces[key] = pieces[key] or {}
+        local p = pieces[key][s]
+        if not p then p = { seq = s, got = {}, total = tonumber(total), at = Now() }; pieces[key][s] = p end
         p.got[tonumber(i)] = body
         for n = 1, p.total do if not p.got[n] then return end end
         pieces[key] = nil
@@ -770,7 +799,9 @@ function GT.PartyReport()
         GT.Say(string.format("Party check: %s - %s, %s.", m.name,
             h and string.format("heard %ds ago on %s (%s from %s)", math.floor(Now() - h.at), tostring(h.channel), tostring(h.kind), tostring(h.sender)) or "nothing heard yet",
             party[m.name] and "group guide received" or (DB().friends[m.name] and "friend guide only" or "no guide")))
-        local pc = pieces[m.name .. "@party"]
+        local pcs = pieces[m.name .. "@party"]
+        local pc
+        for _, x in pairs(pcs or {}) do if not pc or (x.at or 0) > (pc.at or 0) then pc = x end end
         if pc then
             local got = 0
             for _ in pairs(pc.got) do got = got + 1 end
@@ -919,8 +950,10 @@ ev:RegisterEvent("PLAYER_LEVEL_UP")
 local wasOnline, wasParty = {}, {}
 ev:SetScript("OnEvent", function(_, event, ...)
     if event == "PLAYER_LOGIN" then
-        if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, PREFIX)
-        elseif RegisterAddonMessagePrefix then pcall(RegisterAddonMessagePrefix, PREFIX) end
+        for _, p in ipairs(PREFIXES) do
+            if C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix then pcall(C_ChatInfo.RegisterAddonMessagePrefix, p)
+            elseif RegisterAddonMessagePrefix then pcall(RegisterAddonMessagePrefix, p) end
+        end
         for _, st in pairs(DB().friends) do st.fresh = nil end
         CheckPickups(true)   -- what you already own isn't news
         if C_FriendList and C_FriendList.ShowFriends then pcall(C_FriendList.ShowFriends) end
