@@ -680,7 +680,7 @@ end
 GT.OpenSettings = OpenSettings
 
 -- Slash commands -------------------------------------------------------------------
-local KNOWN = { [""] = true, alerts = true, partycheck = true, checkgroup = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
+local KNOWN = { [""] = true, alerts = true, partycheck = true, checkgroup = true, sync = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
     guide = true, list = true }
 local HELP = {
@@ -691,7 +691,7 @@ local HELP = {
     { " guide / list", "show the guide, or the gear list" },
     { " minimap", "show or hide the minimap button" },
     { " dungeonmap", "open the dungeon mini map (inside a dungeon)" },
-    { " checkgroup", "ask your group for their guides right now" },
+    { " sync", "ask your group for their guides right now (same as the Sync button)" },
     { " resetrun", "clear the bosses marked done this run" },
     { " blocked", "show what the game blocked Gear Trail from, if anything" },
     { " status", "version and add-on check" },

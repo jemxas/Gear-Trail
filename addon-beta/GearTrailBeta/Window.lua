@@ -914,20 +914,41 @@ end
 -- Your groupmates along the top: name and class, or an empty spot. They share the
 -- room they're given (maxW): long notes get shorter first, then every chip gets an
 -- even share and long names end in "...", so none run under the buttons beside them.
--- "Check group": asks everyone in the group for their guide right now.
-local CHECK_W = 120
+-- "Sync": asks everyone in the group for their guide right now. It stays gold
+-- while the sync runs (until everyone's guide is in, 30 sec at most), and
+-- presses during a sync or the few seconds after it are ignored.
+local CHECK_W = 100
 local function CheckButton(parent)
     local b = Pill(parent, CHECK_W, 28)
-    b.SetLabel("Check group")
+    local noGroupUntil = 0
+    local shown
+    local function Show()
+        local now = GetTime and GetTime() or 0
+        local st = GT.SyncStatus and GT.SyncStatus()
+        local want = (now < noGroupUntil and "nogroup") or st or "idle"
+        if want == shown then return end
+        shown = want
+        if want == "syncing" then b.SetLabel("Syncing..."); b.Pick(true)
+        elseif want == "nogroup" then b.SetLabel("No group"); b.Pick(false, true)
+        elseif want == "cooldown" then b.SetLabel("Synced"); b.Pick(false, true)
+        else b.SetLabel("Sync"); b.Pick(false) end
+    end
     b:SetScript("OnClick", function()
+        if GT.SyncStatus and GT.SyncStatus() then return end   -- debounce
         if not (GT.CheckGroupNow and GT.CheckGroupNow()) then
-            b.SetLabel("No group"); b.Pick(false, true)
-        else
-            b.SetLabel("Checking..."); b.Pick(true)
+            noGroupUntil = (GetTime and GetTime() or 0) + 3
         end
-        local function back() b.SetLabel("Check group"); b.Pick(false); Refresh() end
-        if C_Timer and C_Timer.After then C_Timer.After(4, back) end
+        Show()
     end)
+    -- Checked a few times a second while the window is open.
+    local acc = 0
+    b:SetScript("OnUpdate", function(_, dt)
+        acc = acc + (dt or 0)
+        if acc < 0.25 then return end
+        acc = 0
+        Show()
+    end)
+    Show()
     return b
 end
 

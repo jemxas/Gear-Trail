@@ -556,12 +556,41 @@ local function CheckSoon()
     end
 end
 GT.GroupCheckSoon = CheckSoon
--- The "Check group" button and /gtbeta checkgroup: ask everyone for their guide
--- now, by character name too, then keep checking for the next half minute.
--- Returns false when there's no group to check.
+-- The Sync button and /gtbeta sync: ask everyone for their guide now, then keep
+-- checking for the next half minute. Returns false when there's no group.
+--
+-- Debounced: while a sync is running (and for a few seconds after it ends),
+-- more presses do nothing, so mashing the button can't flood the group.
+local SYNC_MIN, SYNC_MAX, SYNC_COOLDOWN = 3, 30, 5
+local syncStart, syncEnd = nil, nil
+-- Whether everyone in the group has sent a current guide and nothing is waiting to go out.
+local function SyncDone()
+    if #queue > 0 then return false end
+    for _, m in ipairs(PartyMembers()) do
+        if not (GT.PartyState and GT.PartyState(m.name)) then return false end
+    end
+    return true
+end
+-- "syncing" while a sync runs, "cooldown" just after, nil when you can press it.
+function GT.SyncStatus()
+    local now = Clock()
+    if syncStart then
+        local t = now - syncStart
+        if t >= SYNC_MAX or (t >= SYNC_MIN and SyncDone()) then
+            syncStart, syncEnd = nil, now
+            Redraw()
+        else
+            return "syncing"
+        end
+    end
+    if syncEnd and now - syncEnd < SYNC_COOLDOWN then return "cooldown" end
+    return nil
+end
 function GT.CheckGroupNow()
     local ms = PartyMembers()
     if #ms == 0 then return false end
+    if GT.SyncStatus() then return true end   -- already syncing: this press is ignored
+    syncStart, syncEnd = Clock(), nil
     for k in pairs(lastAsked) do lastAsked[k] = nil end
     SayHello("PARTY")
     for _, m in ipairs(ms) do
