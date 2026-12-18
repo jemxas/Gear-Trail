@@ -281,10 +281,35 @@ function GT.GroupChannel()
     return "PARTY"
 end
 
+-- The game lets an add-on send only a few messages in a burst, then about one
+-- a second; anything over that is dropped without a word. A full guide is many
+-- pieces, so sends are paced to that limit, and a piece the game turns away is
+-- tried again instead of lost (a lost piece meant the whole guide never arrived).
+local BURST, REFILL = 8, 1.1         -- messages in a burst, seconds per message after it
+local tokens, refilledAt = BURST, nil
+local function Clock() return (GetTime and GetTime()) or Now() end
+local function Throttled(ok, res)
+    if not ok then return false end              -- an error, not the limit: don't retry
+    if res == false then return true end         -- older clients: false when not sent
+    if type(res) == "number" and res ~= 0 then
+        local E = Enum and Enum.SendAddonMessageResult
+        if E and E.AddonMessageThrottle then return res == E.AddonMessageThrottle end
+        return true
+    end
+    return false
+end
+GT.sendStats = { sent = 0, retried = 0 }
+
 local queue, sending = {}, false
+local function Later(sec, fn) if C_Timer and C_Timer.After then C_Timer.After(sec, fn) else fn() end end
 local function Pump()
-    local m = table.remove(queue, 1)
+    local m = queue[1]
     if not m then sending = false; return end
+    local now = Clock()
+    refilledAt = refilledAt or now
+    tokens = math.min(BURST, tokens + (now - refilledAt) / REFILL)
+    refilledAt = now
+    if tokens < 1 then Later((1 - tokens) * REFILL + 0.05, Pump); return end
     local channel, target = "WHISPER", fullName[m[1]] or m[1]
     if m[1] == "PARTY" then channel, target = GT.GroupChannel(), nil end
     local ok, res
@@ -295,7 +320,18 @@ local function Pump()
     end
     GT.lastSend = GT.lastSend or {}
     GT.lastSend[channel] = { at = Now(), ok = ok, res = res }
-    if C_Timer and C_Timer.After then C_Timer.After(SEND_GAP, Pump) else Pump() end
+    if Throttled(ok, res) and (m.tries or 0) < 5 then
+        -- Turned away: keep it at the front and wait for the limit to clear.
+        m.tries = (m.tries or 0) + 1
+        GT.sendStats.retried = GT.sendStats.retried + 1
+        tokens = 0
+        Later(REFILL + 0.2, Pump)
+        return
+    end
+    table.remove(queue, 1)
+    tokens = tokens - 1
+    GT.sendStats.sent = GT.sendStats.sent + 1
+    Later(SEND_GAP, Pump)
 end
 -- `to` is a friend's name, or "PARTY" for your group.
 local function Send(to, msg)
@@ -319,13 +355,19 @@ local function SendState(to, force)
     end
     local gap = to == "PARTY" and PARTY_GAP or RESEND_GAP
     if not force and lastSent[to] and Now() - lastSent[to] < gap then return end
+    local text = MyState()
+    -- The same guide is already on its way there: let it finish instead of
+    -- starting over (restarts were why a long guide could never arrive).
+    for _, m in ipairs(queue) do
+        if m[1] == to and m.text == text and not m.old then return end
+    end
     lastSent[to] = Now()
     for _, m in ipairs(queue) do if m[1] == to then m.old = true end end
-    local text = MyState()
     seq = (seq % 999) + 1
     local total = math.max(1, math.ceil(#text / CHUNK))
     for i = 1, total do
         Send(to, "S^" .. seq .. "^" .. i .. "/" .. total .. "^" .. string.sub(text, (i - 1) * CHUNK + 1, i * CHUNK))
+        queue[#queue].text = text
     end
 end
 GT.SendState = SendState
@@ -351,18 +393,50 @@ function GT.GroupHello()
     end
 end
 
--- Groupmates we haven't heard from get asked again now and then, in case a
--- hello went missing (both joined before logging in, a /reload, a zone change).
+-- A short fingerprint of a guide state, so the group can tell whether the copy
+-- it holds is still current without sending the whole guide again.
+local function Hash(s)
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + string.byte(s, i)) % 4294967296 end
+    return string.format("%08x", h)
+end
+GT.StateHash = Hash
+
+-- Recurring group check, kept quiet: nothing shows in chat and nothing pops up.
+--   * Every 20 sec: groupmates we haven't heard from yet are asked again (a
+--     hello that went missing: joined before logging in, a /reload, a zone change).
+--   * Every 60 sec: you tell the group a fingerprint of your guide ("V^"). Anyone
+--     whose copy doesn't match asks just you for it ("R^"), so only what's
+--     missing or out of date is sent.
+-- It pauses in combat and when group sharing is off.
+local ASK_EVERY, CHECK_EVERY = 20, 60
+local lastAsked = {}   -- name -> when we last asked them directly
+local function AskFor(name)
+    if lastAsked[name] and Now() - lastAsked[name] < ASK_EVERY then return end
+    lastAsked[name] = Now()
+    Send("PARTY", "R^" .. name)
+end
+local function GroupCheck(full)
+    if not GT.Opt("shareGroup") then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local ms = PartyMembers()
+    if #ms == 0 then return end
+    for _, m in ipairs(ms) do
+        if not (GT.PartyState and GT.PartyState(m.name)) then SayHello("PARTY"); break end
+    end
+    if full then Send("PARTY", "V^" .. Hash(MyState())) end
+end
+GT.GroupCheck = GroupCheck
 do
-    local t, acc = CreateFrame("Frame"), 0
+    local t, acc, since = CreateFrame("Frame"), 0, 0
     t:SetScript("OnUpdate", function(_, dt)
         acc = acc + (dt or 0)
-        if acc < 20 then return end
+        if acc < ASK_EVERY then return end
+        since = since + acc
         acc = 0
-        if not GT.Opt("shareGroup") then return end
-        for _, m in ipairs(PartyMembers()) do
-            if not (GT.PartyState and GT.PartyState(m.name)) then SayHello("PARTY"); return end
-        end
+        local full = since >= CHECK_EVERY
+        if full then since = 0 end
+        GroupCheck(full)
     end)
 end
 
@@ -424,14 +498,23 @@ local function OnMessage(prefix, text, channel, sender)
         p.got[tonumber(i)] = body
         for n = 1, p.total do if not p.got[n] then return end end
         pieces[key] = nil
-        local st = ReadState(table.concat(p.got))
+        local whole = table.concat(p.got)
+        local st = ReadState(whole)
         if st then
-            st.seen = Now(); st.fresh = true
+            st.seen = Now(); st.fresh = true; st.hash = Hash(whole)
             if fromParty then party[who] = st end
             local fl = FriendsList()[who]
             if fl then st.bnet = fl.bnet; DB().friends[who] = st end
             Redraw()
         end
+    elseif kind == "V^" and fromParty then
+        -- A groupmate's fingerprint: ask them for their guide only if ours is missing or old.
+        local h = string.sub(text, 3)
+        local st = party[who]
+        if not (st and st.hash == h) then AskFor(who) end
+    elseif kind == "R^" and fromParty then
+        -- Someone asked for one person's guide: answer only if it's ours.
+        if string.sub(text, 3) == Me() then SendState("PARTY", true) end
     elseif kind == "G^" then
         local id, name, rest = string.match(text, "^G%^(%d+)%^([^%^]*)%^?(.*)$")
         local where, lvl = string.match(rest or "", "^([^%^]*)%^?(%d*)$")
@@ -482,7 +565,10 @@ function GT.PartyReport()
     local ls = GT.lastSend and GT.lastSend[ch]
     GT.Say(string.format("Party check: group channel %s; last send %s.", ch,
         ls and string.format("%ds ago, %s (result %s)", math.floor(Now() - ls.at), ls.ok and "sent" or "FAILED", tostring(ls.res)) or "none yet"))
-    GT.Say("Party check: sharing with the group is " .. (GT.Opt("shareGroup") and "on" or "OFF") .. ". Asking the group again now.")
+    local ss = GT.sendStats or {}
+    GT.Say(string.format("Party check: %d messages sent, %d held back and resent because the game's send limit was hit; %d waiting.",
+        ss.sent or 0, ss.retried or 0, #queue))
+    GT.Say("Party check: sharing with the group is " .. (GT.Opt("shareGroup") and "on" or "OFF") .. ". Asking the group again now (it also checks by itself every 20 to 60 sec).")
     if GT.Opt("shareGroup") then SayHello("PARTY") end
 end
 
