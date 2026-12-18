@@ -101,11 +101,57 @@ local function Font(kind)
     return fonts[kind]
 end
 
+-- Barlow only has Latin letters. Text with other letters (a Cyrillic player name,
+-- say) is drawn in one of the game's fonts that has them, same size, instead of
+-- showing empty boxes.
+local CYR_FONT = "Fonts\\FRIZQT___CYR.TTF"
+local wide = {}
+local function WideFont(kind, cyr)
+    kind = FONT_SPEC[kind] and kind or "body"
+    local key = kind .. (cyr and "C" or "O")
+    if wide[key] ~= nil then return wide[key] end
+    wide[key] = false
+    if type(CreateFont) == "function" then
+        local f = CreateFont("GearTrailBetaFontWide_" .. key)
+        local size = FONT_SPEC[kind][2] - 1
+        local ok, res = false, false
+        if cyr then ok, res = pcall(f.SetFont, f, CYR_FONT, size, "") end
+        if not ok or res == false then pcall(f.SetFont, f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "") end
+        wide[key] = f
+    end
+    return wide[key]
+end
+-- "C" for Cyrillic (UTF-8 lead bytes D0-D4), "O" for other non-Latin scripts
+-- (lead bytes D5 and up, except E2: dashes, quotes and symbols, which Barlow has),
+-- nil when Barlow can draw it all.
+local function Script(s)
+    if type(s) ~= "string" or (issecretvalue and issecretvalue(s)) then return nil end
+    if string.find(s, "[\208-\212][\128-\191]") then return "C" end
+    if string.find(s, "[\213-\225\227-\244]") then return "O" end
+    return nil
+end
+GT.TextScript = Script
+
 -- kind: "title", "tab", "head", "body", "small", "dim", "big"
 local function Txt(parent, kind, width)
     local t = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     local f = Font(kind)
     if f and t.SetFontObject then t:SetFontObject(f) end
+    -- Swap to a font with the letters the text needs, and back for Latin text.
+    if f and t.SetFontObject and t.SetText then
+        local setText, on = t.SetText, nil
+        t.SetText = function(self, text, ...)
+            local want = Script(text)
+            if want ~= on then
+                local wf = want and WideFont(kind, want == "C") or f
+                local r, g, b, a = self:GetTextColor()
+                if wf then pcall(self.SetFontObject, self, wf) end
+                if r then self:SetTextColor(r, g, b, a) end
+                on = want
+            end
+            return setText(self, text, ...)
+        end
+    end
     local c = FONT_COLOR[kind or "body"] or C.ink
     t:SetTextColor(c[1], c[2], c[3])
     t:SetJustifyH("LEFT")
