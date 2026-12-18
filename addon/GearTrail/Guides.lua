@@ -1,4 +1,4 @@
--- Gear Trail: the website's guides, built in. Made by tools/build_addon_guides.py;
+-- Gear Trail (Beta): the website's guides, built in. Made by tools/build_addon_guides.py;
 -- don't edit by hand. Used to share guides by name.
 local _, ns = ...
 if ns.off then return end
