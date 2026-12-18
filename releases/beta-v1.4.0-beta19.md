@@ -7,7 +7,7 @@ Gear Trail (Beta) installs next to the official add-on as its own folder, **Gear
 - **Fewer, smaller messages:** Gear Trail no longer sends your whole guide to someone who already has the current copy. When it asks the group or a friend, it says which guides it already holds, and only out-of-date ones get sent. Logging in, pressing Check group and the regular checks now cost a few tiny messages instead of the full guide each time.
 - **Fuller pieces:** each piece of a guide carries more of it, and repeated names (the same item at several milestones, one dungeon for many drops) are sent once. A guide takes fewer pieces.
 - **Batched updates:** picking up and turning in quests close together sends one update instead of several.
-- **Everyone in the group needs beta 19:** it talks to older betas, but the savings only work when both sides have it.
+- **Everyone in the group needs beta 19:** guides now use a new layout, so older betas show the names in them wrong.
 
 ## 🆕 New in beta 18
 - **"Check group" button:** on the Current group pages (Dungeons and Quests), next to the party row. It asks everyone in your group for their guide right now. Also `/gtbeta checkgroup`.
