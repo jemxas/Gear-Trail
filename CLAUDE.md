@@ -39,6 +39,9 @@ don't make a release on your own. When he says a version is final:
    matched, set the repo variable `CF_GAME_VERSIONS` to WoW Forever's
    CurseForge game version ID. Check the workflow log says it uploaded.
 
+   While `.github/curseforge-hold.txt` exists, uploads are on hold (GitHub only);
+   only remove it when Jemxas says to go back on CurseForge.
+
 ## Beta
 
 The test version lives in `addon-beta/GearTrailBeta/`. A notes file

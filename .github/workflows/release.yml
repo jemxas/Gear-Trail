@@ -37,6 +37,10 @@ jobs:
           cf_upload() {
             local version="$1" zip="$2" notes="$3"
             if [ -z "$CF_API_KEY" ]; then echo "::notice::CurseForge upload skipped: no CF_API_KEY secret."; return 0; fi
+            if [ -f .github/curseforge-hold.txt ] && [ "${{ github.event_name }}" != "workflow_dispatch" ]; then
+              echo "::notice::CurseForge upload of $version held: .github/curseforge-hold.txt is in the repo. Remove it, then run this workflow with curseforge_version $version."
+              return 0
+            fi
             local project
             project="$(grep -h '^## X-Curse-Project-ID:' addon/*/*.toc 2>/dev/null | head -1 | sed 's/## X-Curse-Project-ID:[[:space:]]*//' | tr -d '\r ')"
             if [ -z "$project" ]; then echo "::notice::CurseForge upload skipped: no X-Curse-Project-ID in the add-on's .toc."; return 0; fi
