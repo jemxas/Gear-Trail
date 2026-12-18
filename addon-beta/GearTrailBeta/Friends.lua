@@ -24,7 +24,7 @@ local PREFIX = "GTrailBeta"          -- add-on message channel (16 characters at
 local PREFIXES = { "GTrailBeta", "GTrailBetaB", "GTrailBetaC", "GTrailBetaD" }
 local IS_PREFIX = {}
 for _, p in ipairs(PREFIXES) do IS_PREFIX[p] = true end
-local VERSION = "3"
+local VERSION = "4"
 local FEED_MAX = 20                  -- recent pickups kept
 local SEND_GAP = 0.05                -- seconds between messages
 local RESEND_GAP = 30                -- at most one unasked state send per friend this often
@@ -72,6 +72,15 @@ end
 GT.FullName = function(n) return fullName[n] or n end
 GT.ShortName = Short
 local function Clean(t) return (string.gsub(tostring(t or ""), "[%^~;,|]", " ")) end
+-- A short fingerprint of a guide state, so the group can tell whether the copy
+-- it holds is still current without sending the whole guide again.
+local function Hash(s)
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + string.byte(s, i)) % 4294967296 end
+    return string.format("%08x", h)
+end
+GT.StateHash = Hash
+
 local function Me() return UnitName and UnitName("player") or "You" end
 
 local function Redraw()
@@ -187,8 +196,8 @@ end
 local function Have(id) return id > 0 and GT.HaveItem and GT.HaveItem(id) and true or false end
 
 -- Gear rows: { bracket, slot, itemID, have, name, source, where, boss }.
-local function MyGear()
-    local g = GT.ActiveGuide and GT.ActiveGuide()
+local function MyGear(g)
+    g = g or (GT.ActiveGuide and GT.ActiveGuide())
     local rows = {}
     if not (g and g.format == 2) then return rows end
     for _, r in ipairs(g.gear or {}) do
@@ -203,8 +212,8 @@ local function MyGear()
 end
 GT.MyGear = MyGear
 
-local function MyDrops()
-    local g = GT.ActiveGuide and GT.ActiveGuide()
+local function MyDrops(g)
+    g = g or (GT.ActiveGuide and GT.ActiveGuide())
     local out = {}
     for _, d in ipairs(g and g.drops or {}) do
         local id = IDOf(d.itemID, d.item)
@@ -215,12 +224,14 @@ end
 GT.MyDrops = MyDrops
 
 -- Quest state: 0 to do, 1 in the quest log, 2 done.
-local function MyQuests()
-    local g = GT.ActiveGuide and GT.ActiveGuide()
+-- With noState, just the guide's quests (for someone else's progress).
+local function MyQuests(g, noState)
+    g = g or (GT.ActiveGuide and GT.ActiveGuide())
     local out = {}
     for _, e in ipairs(g and g.entries or {}) do
         local st = 0
-        if GT.Done(e.id) then st = 2 elseif GT.InLog(e.id) then st = 1 end
+        if noState then st = 2   -- skips the chain lookup below; set from their progress
+        elseif GT.Done(e.id) then st = 2 elseif GT.InLog(e.id) then st = 1 end
         -- Where you are in its chain (step 4 of 6), when it has one.
         local at, of = 0, 0
         if st < 2 and GT.Look then
@@ -234,12 +245,74 @@ local function MyQuests()
 end
 GT.MyQuests = MyQuests
 
--- One string with everything, sent in pieces:
---   head ~ gear rows ~ dungeon drops ~ quests
-local function MyState()
+-- Built-in guides (Guides.lua): the website's guides, known by a fingerprint of
+-- their code. When your guide is one of them, only its name and your progress
+-- are sent; the other side already has the rest.
+local bundle
+local function Bundle()
+    if bundle then return bundle end
+    bundle = {}
+    for slug, code in pairs(GT.BUNDLED or {}) do
+        local ok, g = pcall(GT.Parse, code)
+        if ok and type(g) == "table" and type(g.code) == "string" then
+            bundle[Hash(g.code)] = { slug = slug, guide = g }
+        end
+    end
+    return bundle
+end
+-- "slug:fingerprint" when your guide is a built-in one, else nil.
+local function MyRef()
+    local g = GT.ActiveGuide and GT.ActiveGuide()
+    if not (g and type(g.code) == "string") then return nil end
+    g.fp = g.fp or Hash(g.code)
+    local b = Bundle()[g.fp]
+    return b and (b.slug .. ":" .. g.fp) or nil
+end
+GT.MyGuideRef = MyRef
+
+-- true/false flags as a short hex string, four to a letter.
+local function Bits(list)
+    local out, v, n = {}, 0, 0
+    for i, on in ipairs(list) do
+        if on then v = v + 2 ^ n end
+        n = n + 1
+        if n == 4 or i == #list then out[#out + 1] = string.format("%x", v); v, n = 0, 0 end
+    end
+    return table.concat(out)
+end
+local function Unbits(hex, count)
+    local out = {}
+    for i = 1, count do
+        local c = tonumber(string.sub(hex or "", math.floor((i - 1) / 4) + 1, math.floor((i - 1) / 4) + 1), 16) or 0
+        local k = (i - 1) % 4
+        out[i] = math.floor(c / 2 ^ k) % 2 == 1
+    end
+    return out
+end
+
+-- One string with everything, sent in pieces. Two layouts:
+--   full:      head ~ gear rows ~ dungeon drops ~ quests ~ word list
+--   by name:   head ~ R ~ gear owned ~ drops owned ~ quest progress
+-- "by name" is used when your guide is built in (head field 6 names it); a
+-- full copy of a built-in guide carries the by-name fingerprint in field 7,
+-- so everyone agrees whether a copy is current.
+local MyState
+MyState = function(full)
     local g = GT.ActiveGuide and GT.ActiveGuide()
     local _, class = UnitClass and UnitClass("player")
     local level = UnitLevel and UnitLevel("player") or 1
+    local ref = MyRef()
+    local headT = { Clean(class or ""), level, Clean(g and g.title or ""), (g and g.format == 2) and 2 or (g and 1 or 0), GT.trackedEntry or GT.tracked or 0, ref or "" }
+    if ref and not full then
+        local gh, dh, qs = {}, {}, {}
+        for _, r in ipairs(MyGear()) do gh[#gh + 1] = r.have end
+        for _, d in ipairs(MyDrops()) do dh[#dh + 1] = d.have end
+        for _, q in ipairs(MyQuests()) do
+            qs[#qs + 1] = ((q.at or 0) > 0 or (q.of or 0) > 0) and (q.state .. ":" .. (q.at or 0) .. ":" .. (q.of or 0)) or tostring(q.state)
+        end
+        return table.concat({ table.concat(headT, ","), "R", Bits(gh), Bits(dh), table.concat(qs, ";") }, "~")
+    end
+    if ref then headT[7] = Hash(MyState(false)) end
     local gear, drops, quests = {}, {}, {}
     -- Names repeat a lot (the same item at several milestones, one dungeon and
     -- boss for many drops), so each one is sent once in a word list at the end
@@ -271,7 +344,7 @@ local function MyState()
     for _, q in ipairs(MyQuests()) do
         quests[#quests + 1] = Row({ q.id, q.state, q.level, W(q.item), W(q.name), q.at or 0, q.of or 0, W(q.zone) })
     end
-    local head = table.concat({ Clean(class or ""), level, Clean(g and g.title or ""), (g and g.format == 2) and 2 or (g and 1 or 0), GT.trackedEntry or GT.tracked or 0 }, ",")
+    local head = table.concat(headT, ",")
     return table.concat({ head, table.concat(gear, ";"), table.concat(drops, ";"), table.concat(quests, ";"), table.concat(words, ";") }, "~")
 end
 GT.MyFriendState = MyState
@@ -296,7 +369,30 @@ local function ReadState(text)
     end
     local h = Fields(parts[1])
     local st = { class = h[1], level = tonumber(h[2]) or 0, title = h[3] or "", format = tonumber(h[4]) or 0,
-        tracked = tonumber(h[5]) or 0, rows = {}, drops = {}, quests = {} }
+        tracked = tonumber(h[5]) or 0, rows = {}, drops = {}, quests = {},
+        ref = (h[6] ~= "" and h[6]) or nil, canon = (h[7] ~= "" and h[7]) or nil }
+    if parts[2] == "R" then
+        -- Sent by name: rebuild it from our own built-in copy of that guide.
+        local fp = st.ref and string.match(st.ref, ":(%x+)$")
+        local b = fp and Bundle()[fp]
+        if not b then return nil, "missing" end
+        local gear, drops, quests = MyGear(b.guide), MyDrops(b.guide), MyQuests(b.guide, true)
+        local gh, dh = Unbits(parts[3], #gear), Unbits(parts[4], #drops)
+        for i, r in ipairs(gear) do
+            st.rows[i] = { bracket = r.bracket, slot = r.slot, itemID = r.itemID, have = gh[i], name = r.name }
+        end
+        for i, d in ipairs(drops) do
+            st.drops[i] = { itemID = d.itemID, have = dh[i], level = d.level, dungeon = d.dungeon, boss = d.boss, name = d.name }
+        end
+        local prog = {}
+        for q in string.gmatch((parts[5] or "") .. ";", "([^;]*);") do prog[#prog + 1] = q end
+        for i, q in ipairs(quests) do
+            local sv, at, of = string.match(prog[i] or "0", "^(%d)%:?(%d*)%:?(%d*)$")
+            q.state, q.at, q.of = tonumber(sv) or 0, tonumber(at) or 0, tonumber(of) or 0
+            st.quests[i] = q
+        end
+        return st
+    end
     for row in string.gmatch(parts[2] or "", "[^;]+") do
         local f = Fields(row)
         local b, sl = f[1], tonumber(f[2])
@@ -326,7 +422,7 @@ GT.ReadFriendState = ReadState
 -- Your own state in the same shape as everyone else's, for the windows.
 function GT.MyStateTable()
     local _, class = UnitClass and UnitClass("player")
-    local st = ReadState(MyState()) or { rows = {}, drops = {}, quests = {} }
+    local st = ReadState(MyState(true)) or { rows = {}, drops = {}, quests = {} }
     st.class = class or st.class
     return st
 end
@@ -450,7 +546,7 @@ end
 GT.FriendsSend = Send
 
 local lastSent, seq = {}, 0
-local function SendState(to, force)
+local function SendState(to, force, full)
     if to == "PARTY" then
         if not GT.Opt("shareGroup") or #PartyMembers() == 0 then return end
     elseif not GT.Opt("shareFriends") then
@@ -458,7 +554,7 @@ local function SendState(to, force)
     end
     local gap = to == "PARTY" and PARTY_GAP or RESEND_GAP
     if not force and lastSent[to] and Now() - lastSent[to] < gap then return end
-    local text = MyState()
+    local text = MyState(full)
     -- The same guide is already on its way there: let it finish instead of
     -- starting over (restarts were why a long guide could never arrive).
     for _, m in ipairs(queue) do
@@ -529,14 +625,6 @@ function GT.GroupHello()
     end
 end
 
--- A short fingerprint of a guide state, so the group can tell whether the copy
--- it holds is still current without sending the whole guide again.
-local function Hash(s)
-    local h = 5381
-    for i = 1, #s do h = (h * 33 + string.byte(s, i)) % 4294967296 end
-    return string.format("%08x", h)
-end
-GT.StateHash = Hash
 
 -- Recurring group check, kept quiet: nothing shows in chat and nothing pops up.
 --   * Every 20 sec: groupmates we haven't heard from yet are asked again (a
@@ -737,9 +825,14 @@ local function OnMessage(prefix, text, channel, sender)
         for n = 1, p.total do if not p.got[n] then return end end
         pieces[key] = nil
         local whole = table.concat(p.got)
-        local st = ReadState(whole)
+        local st, why = ReadState(whole)
+        if not st and why == "missing" then
+            -- Sent by name, but we don't have that guide (or that version): ask for the full copy.
+            if fromParty then Send("PARTY", "F^" .. who) else Send(who, "F^") end
+            return
+        end
         if st then
-            st.seen = Now(); st.fresh = true; st.hash = Hash(whole)
+            st.seen = Now(); st.fresh = true; st.hash = st.canon or Hash(whole)
             if fromParty then party[who] = st end
             local fl = FriendsList()[who]
             if fl then st.bnet = fl.bnet; DB().friends[who] = st end
@@ -750,6 +843,13 @@ local function OnMessage(prefix, text, channel, sender)
         local h = string.sub(text, 3)
         local st = party[who]
         if not (st and st.hash == h) then AskFor(who) end
+    elseif kind == "F^" then
+        -- Someone couldn't rebuild our guide by name: send it in full.
+        if fromParty then
+            if string.sub(text, 3) == Me() then SendState("PARTY", true, true) end
+        else
+            SendState(who, true, true)
+        end
     elseif kind == "R^" and fromParty then
         -- Someone asked for one person's guide: answer only if it's ours.
         if string.sub(text, 3) == Me() then SendState("PARTY", true) end

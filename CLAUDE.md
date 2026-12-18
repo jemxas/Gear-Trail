@@ -49,3 +49,9 @@ Guide files go in `guides/<class>-<spec>-<faction>-<maker>.json`. A guide
 uploaded to the top folder is moved into guides/ by the
 "Move guides into guides folder" workflow. guides/index.json is rebuilt by
 workflow, so don't edit it by hand. Guide changes don't get release posts.
+
+The beta add-on carries every guide built in (`addon-beta/GearTrailBeta/Guides.lua`,
+made by `tools/build_addon_guides.py`), so groupmates on the same guide only send
+its name and their progress. The "Bundle guides into the add-on" workflow rebuilds
+it whenever a guide changes; players get new guides with the next beta. Don't edit
+Guides.lua by hand.

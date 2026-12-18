@@ -1,0 +1,22 @@
+# When a guide file is added or changed, rebuild the beta add-on's built-in
+# copy of the guides (addon-beta/GearTrailBeta/Guides.lua). Players get the new
+# guides with the next beta; until then they still sync, just the slower way.
+name: Bundle guides into the add-on
+on:
+  push:
+    branches: [main]
+    paths: ["guides/**.json", "!guides/index.json", "tools/build_addon_guides.py"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/build_addon_guides.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add addon-beta/GearTrailBeta/Guides.lua
+          git diff --cached --quiet || (git commit -m "Bundle guides into the beta add-on" && git pull --rebase && git push)
