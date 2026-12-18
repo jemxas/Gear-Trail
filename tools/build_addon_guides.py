@@ -1,4 +1,7 @@
-"""Write every website guide into the beta add-on as Guides.lua.
+"""Write every website guide into the add-ons as Guides.lua.
+
+It goes into each add-on folder whose .toc lists Guides.lua: the beta now,
+and the official add-on once its .toc lists it too.
 
 With the guides inside the add-on, groupmates on the same guide only send its
 name and their progress, not the whole guide. Each guide's full code (gt2,
@@ -10,11 +13,15 @@ Run by the "Bundle guides into the add-on" workflow when a guide changes.
 import json, pathlib, sys
 
 repo = pathlib.Path(__file__).resolve().parent.parent
-out_file = repo / "addon-beta" / "GearTrailBeta" / "Guides.lua"
+targets = []
+for toc in sorted(list((repo / "addon").glob("*/*.toc")) + list((repo / "addon-beta").glob("*/*.toc"))):
+    listed = [l.strip() for l in toc.read_text(encoding="utf-8").splitlines()]
+    if "Guides.lua" in listed:
+        targets.append(toc.parent / "Guides.lua")
 
 lines = [
     "-- Gear Trail (Beta): the website's guides, built in. Made by tools/build_addon_guides.py;",
-    "-- don't edit by hand. Friends.lua uses them to share guides by name.",
+    "-- don't edit by hand. Used to share guides by name.",
     "local _, ns = ...",
     "if ns.off then return end",
     "local GT = ns.GT",
@@ -39,12 +46,16 @@ for f in sorted((repo / "guides").glob("*.json")):
         bad.append(f"{f.name}: {e}")
 lines.append("}")
 text = "\n".join(lines) + "\n"
-old = out_file.read_text(encoding="utf-8") if out_file.exists() else ""
-if text != old:
-    out_file.write_text(text, encoding="utf-8")
-    print(f"Guides.lua written: {count} guides")
-else:
-    print(f"Guides.lua unchanged: {count} guides")
+for out_file in targets:
+    old = out_file.read_text(encoding="utf-8") if out_file.exists() else ""
+    where = out_file.relative_to(repo)
+    if text != old:
+        out_file.write_text(text, encoding="utf-8")
+        print(f"{where} written: {count} guides")
+    else:
+        print(f"{where} unchanged: {count} guides")
+if not targets:
+    print("No add-on lists Guides.lua in its .toc; nothing written.")
 for b in bad:
     print("skipped", b)
 sys.exit(0)

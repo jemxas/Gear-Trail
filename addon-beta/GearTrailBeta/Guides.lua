@@ -1,5 +1,5 @@
 -- Gear Trail (Beta): the website's guides, built in. Made by tools/build_addon_guides.py;
--- don't edit by hand. Friends.lua uses them to share guides by name.
+-- don't edit by hand. Used to share guides by name.
 local _, ns = ...
 if ns.off then return end
 local GT = ns.GT

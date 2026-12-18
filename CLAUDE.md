@@ -50,8 +50,23 @@ uploaded to the top folder is moved into guides/ by the
 "Move guides into guides folder" workflow. guides/index.json is rebuilt by
 workflow, so don't edit it by hand. Guide changes don't get release posts.
 
-The beta add-on carries every guide built in (`addon-beta/GearTrailBeta/Guides.lua`,
-made by `tools/build_addon_guides.py`), so groupmates on the same guide only send
-its name and their progress. The "Bundle guides into the add-on" workflow rebuilds
-it whenever a guide changes; players get new guides with the next beta. Don't edit
-Guides.lua by hand.
+The add-ons carry every guide built in (`Guides.lua`, in each add-on folder whose
+.toc lists it; made by `tools/build_addon_guides.py`), so groupmates on the same
+guide only send its name and their progress. The "Bundle guides into the add-ons"
+workflow rebuilds it whenever a guide changes. Don't edit Guides.lua by hand.
+
+## Weekly guide release (approved by Jemxas)
+
+Jemxas asked for a full add-on release once a week so players get new and
+updated guides built in. This is standing approval for that one kind of
+release only: a patch version (last number) of the official add-on in `addon/`,
+and only when all of these hold:
+- the official add-on's .toc lists Guides.lua (it does once The Co-op Update is
+  final; until then the weekly run does nothing),
+- a guide was added or changed since the last `addon-v*` release,
+- `addon/` has no other unreleased changes (anything else still waits for
+  Jemxas to say it's final).
+Then follow the Releases steps above: bump the patch version in the .toc,
+add the README "What changed" entry, add `releases/addon-vX.Y.Z.md` with plain
+notes listing the new and updated guides, push, check the release has its zip,
+and tell Jemxas with the link.
