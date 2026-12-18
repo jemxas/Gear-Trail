@@ -20,6 +20,8 @@
 
 Each guide is one **code**. This website is where you find those codes, and where anyone can make and share their own.
 
+**How it was made:** I built Gear Trail with Claude AI, but I've had a heavy hand in it myself: playtesting it, making sure everything runs properly, and coming up with ideas for fixing problems along the way.
+
 ![Finding the Paladin guide on the website](docs/find-a-guide-2.png)
 
 ---
