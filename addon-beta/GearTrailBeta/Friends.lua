@@ -19,9 +19,8 @@ if ns.off then return end
 local GT = ns.GT
 
 local PREFIX = "GTrailBeta"          -- add-on message channel (16 characters at most)
-local VERSION = "2"
+local VERSION = "3"
 local FEED_MAX = 20                  -- recent pickups kept
-local CHUNK = 180                    -- payload characters per message (the limit is 255, with room for the name and ID tag)
 local SEND_GAP = 0.2                 -- seconds between the messages of one send
 local RESEND_GAP = 30                -- at most one unasked state send per friend this often
 local PARTY_GAP = 4                  -- ...and to the group
@@ -237,17 +236,38 @@ local function MyState()
     local _, class = UnitClass and UnitClass("player")
     local level = UnitLevel and UnitLevel("player") or 1
     local gear, drops, quests = {}, {}, {}
+    -- Names repeat a lot (the same item at several milestones, one dungeon and
+    -- boss for many drops), so each one is sent once in a word list at the end
+    -- and the rows point to it as "$n". It roughly halves what a guide costs.
+    local words, wordAt = {}, {}
+    local function W(t)
+        t = Clean(t)
+        if #t < 3 then return t end
+        local n = wordAt[t]
+        if not n then n = #words + 1; words[n] = t; wordAt[t] = n end
+        return "$" .. n
+    end
+    -- Empty fields at the end of a row aren't sent.
+    local function Row(t)
+        local r = table.concat(t, ",")
+        while true do
+            local cut = string.gsub(r, ",0?$", "")
+            if cut == r then break end
+            r = cut
+        end
+        return r
+    end
     for _, r in ipairs(MyGear()) do
-        gear[#gear + 1] = table.concat({ r.bracket, SLOT_INDEX[r.slot], r.itemID, r.have and 1 or 0, Clean(r.name) }, ",")
+        gear[#gear + 1] = Row({ r.bracket, SLOT_INDEX[r.slot], r.itemID, r.have and 1 or 0, W(r.name) })
     end
     for _, d in ipairs(MyDrops()) do
-        drops[#drops + 1] = table.concat({ d.itemID, d.have and 1 or 0, d.level, Clean(d.dungeon), Clean(d.boss), Clean(d.name) }, ",")
+        drops[#drops + 1] = Row({ d.itemID, d.have and 1 or 0, d.level, W(d.dungeon), W(d.boss), W(d.name) })
     end
     for _, q in ipairs(MyQuests()) do
-        quests[#quests + 1] = table.concat({ q.id, q.state, q.level, Clean(q.item), Clean(q.name), q.at or 0, q.of or 0, Clean(q.zone) }, ",")
+        quests[#quests + 1] = Row({ q.id, q.state, q.level, W(q.item), W(q.name), q.at or 0, q.of or 0, W(q.zone) })
     end
     local head = table.concat({ Clean(class or ""), level, Clean(g and g.title or ""), (g and g.format == 2) and 2 or (g and 1 or 0), GT.trackedEntry or GT.tracked or 0 }, ",")
-    return table.concat({ head, table.concat(gear, ";"), table.concat(drops, ";"), table.concat(quests, ";") }, "~")
+    return table.concat({ head, table.concat(gear, ";"), table.concat(drops, ";"), table.concat(quests, ";"), table.concat(words, ";") }, "~")
 end
 GT.MyFriendState = MyState
 
@@ -262,26 +282,36 @@ local function ReadState(text)
     local parts = {}
     for p in string.gmatch(text .. "~", "([^~]*)~") do parts[#parts + 1] = p end
     if #parts < 2 then return nil end
+    -- The word list ("$n" in a row is its nth name), when the sender has one.
+    local words = {}
+    for w in string.gmatch(parts[5] or "", "[^;]+") do words[#words + 1] = w end
+    local function W(v)
+        local n = v and string.match(v, "^%$(%d+)$")
+        return n and words[tonumber(n)] or v
+    end
     local h = Fields(parts[1])
     local st = { class = h[1], level = tonumber(h[2]) or 0, title = h[3] or "", format = tonumber(h[4]) or 0,
         tracked = tonumber(h[5]) or 0, rows = {}, drops = {}, quests = {} }
     for row in string.gmatch(parts[2] or "", "[^;]+") do
-        local b, s, id, have, name = string.match(row, "^([^,]*),(%d+),(%d+),(%d),(.*)$")
-        if b and SLOTS[tonumber(s)] then
-            st.rows[#st.rows + 1] = { bracket = b, slot = SLOTS[tonumber(s)], itemID = tonumber(id), have = have == "1", name = name }
+        local f = Fields(row)
+        local b, sl = f[1], tonumber(f[2])
+        if b and b ~= "" and sl and SLOTS[sl] then
+            -- An item name can hold a comma-free remainder only, so the rest is the name.
+            local name = f[5] and table.concat(f, ",", 5) or ""
+            st.rows[#st.rows + 1] = { bracket = b, slot = SLOTS[sl], itemID = tonumber(f[3]) or 0, have = f[4] == "1", name = W(name) }
         end
     end
     for row in string.gmatch(parts[3] or "", "[^;]+") do
         local f = Fields(row)
         if tonumber(f[1]) then
-            st.drops[#st.drops + 1] = { itemID = tonumber(f[1]), have = f[2] == "1", level = tonumber(f[3]) or 0, dungeon = f[4] or "", boss = f[5] or "", name = f[6] or "" }
+            st.drops[#st.drops + 1] = { itemID = tonumber(f[1]), have = f[2] == "1", level = tonumber(f[3]) or 0, dungeon = W(f[4]) or "", boss = W(f[5]) or "", name = W(f[6]) or "" }
         end
     end
     for row in string.gmatch(parts[4] or "", "[^;]+") do
         local f = Fields(row)
         if tonumber(f[1]) then
-            st.quests[#st.quests + 1] = { id = tonumber(f[1]), state = tonumber(f[2]) or 0, level = tonumber(f[3]) or 0, item = f[4] or "", name = f[5] or "",
-                at = tonumber(f[6]) or 0, of = tonumber(f[7]) or 0, zone = f[8] or "" }
+            st.quests[#st.quests + 1] = { id = tonumber(f[1]), state = tonumber(f[2]) or 0, level = tonumber(f[3]) or 0, item = W(f[4]) or "", name = W(f[5]) or "",
+                at = tonumber(f[6]) or 0, of = tonumber(f[7]) or 0, zone = W(f[8]) or "" }
         end
     end
     return st
@@ -372,7 +402,12 @@ local function Send(to, msg, text)
     -- Every message starts with your character name ("@Name@"): WoW Forever
     -- doesn't always label add-on messages with the plain character name, so
     -- the group couldn't match them to you.
-    local m = { to, "@" .. Me() .. "#" .. MyGUID() .. "@" .. msg, text = text, kind = string.sub(msg, 1, 2) }
+    -- Guide pieces carry just the name (they're most of the traffic); the short
+    -- messages also carry the character ID.
+    local kind = string.sub(msg, 1, 2)
+    local short = kind == "S^" and not string.find(msg, "^S%^%d+%^1/")   -- the first piece carries the ID too
+    local tag = short and ("@" .. Me() .. "@") or ("@" .. Me() .. "#" .. MyGUID() .. "@")
+    local m = { to, tag .. msg, text = text, kind = kind }
     if to == "PARTY" then
         -- Your group comes first: group messages go ahead of whispers to friends,
         -- so a long line of friend updates (at login, say) doesn't hold up the group.
@@ -409,9 +444,13 @@ local function SendState(to, force)
     -- Cut on whole letters: a piece that ends halfway through a letter like
     -- "—" or "é" isn't valid text, and the game drops such a message, so the
     -- guide never finished arriving.
+    -- As much as fits in one message: 255 bytes, less the name tag and the
+    -- "S^seq^i/n^" header.
+    local size = math.max(100, 254 - (#Me() + 2) - 14)
     local chunks, at = {}, 1
     while at <= #text do
-        local stop = math.min(#text, at + CHUNK - 1)
+        local room = #chunks == 0 and (size - #MyGUID() - 1) or size
+        local stop = math.min(#text, at + room - 1)
         while stop < #text and stop > at do
             local b = string.byte(text, stop + 1)
             if b < 128 or b >= 192 then break end   -- the next byte starts a letter
@@ -430,7 +469,22 @@ GT.SendState = SendState
 
 -- Friends we know have the beta and are online.
 local known = {}
-local function SayHello(to) Send(to, "H^" .. VERSION) end
+-- A hello lists the guides you already hold ("Name:fingerprint"), so anyone
+-- whose guide you have up to date doesn't send it again.
+local HeldHash
+local function SayHello(to)
+    local held = {}
+    if to == "PARTY" then
+        for _, m in ipairs(PartyMembers()) do
+            local h = HeldHash(m.name)
+            if h then held[#held + 1] = (SafeGUID(m.unit) or m.name) .. ":" .. h end
+        end
+    else
+        local h = HeldHash(to)
+        if h then held[1] = to .. ":" .. h end
+    end
+    Send(to, "H^" .. VERSION .. "^" .. table.concat(held, ";"))
+end
 local function HelloAll()
     if GT.Opt("shareFriends") then
         for name, f in pairs(FriendsList()) do
@@ -513,7 +567,7 @@ function GT.CheckGroupNow()
     for _, m in ipairs(ms) do
         if not (GT.PartyState and GT.PartyState(m.name)) then AskFor(m.name) end
     end
-    SendState("PARTY", true)
+    Send("PARTY", "V^" .. Hash(MyState()))
     CheckSoon()
     return true
 end
@@ -548,7 +602,9 @@ local function Dirty()
         SendState("PARTY")
         Redraw()
     end
-    if C_Timer and C_Timer.After then C_Timer.After(PARTY_GAP, go) else go() end
+    -- A short wait gathers a burst of changes (turning in, then picking up
+    -- the next quest) into one send.
+    if C_Timer and C_Timer.After then C_Timer.After(PARTY_GAP * 2, go) else go() end
 end
 GT.CoopDirty = Dirty
 
@@ -557,6 +613,7 @@ GT.CoopDirty = Dirty
 local party = {}    -- groupmate name -> what they sent (not saved)
 local pieces = {}   -- sender .. channel -> { seq, got = { [i] = text }, total }
 
+local labelOf = {}   -- the game's sender label -> the groupmate it belongs to (learned from character IDs)
 local heard = {}     -- name -> { at, channel, kind } of the last Gear Trail message (for /gtbeta partycheck)
 local function OnMessage(prefix, text, channel, sender)
     if prefix ~= PREFIX or type(text) ~= "string" then return end
@@ -575,8 +632,12 @@ local function OnMessage(prefix, text, channel, sender)
         if guid == "" then guid = nil end
     end
     local who = ByGUID(guid)
+    if who then labelOf[sender] = who end   -- remember: this game label is this character
+    if not who and labelOf[sender] and InParty(labelOf[sender]) then who = labelOf[sender] end
+    if not who and tagged and tagged ~= "" and InParty(Short(tagged)) then who = Short(tagged) end
+    if not who then who = ByLabel(sender) end
     if not who and tagged and tagged ~= "" then who = Short(tagged) end
-    if not who then who = ByLabel(sender) or Short(sender) end
+    if not who then who = Short(sender) end
     if not fullName[who] then fullName[who] = sender end
     heard[who] = { at = Now(), channel = channel, kind = string.sub(text, 1, 1), sender = sender }
     if who == Me() then return end
@@ -588,13 +649,25 @@ local function OnMessage(prefix, text, channel, sender)
     end
     local kind = string.sub(text, 1, 2)
     if kind == "H^" then
+        -- Skip the send when the asker already holds our current guide.
+        local held = string.match(text, "^H%^%d+%^(.*)$")
+        local myHash = Hash(MyState())
+        local mine, mineByID = Me() .. ":" .. myHash, MyGUID() .. ":" .. myHash
+        local upToDate = false
+        if held then
+            for e in string.gmatch(held, "[^;]+") do if e == mine or e == mineByID then upToDate = true end end
+        end
         if fromParty then
-            SendState("PARTY", true)
+            if not upToDate then SendState("PARTY", true) end
         else
             known[who] = true
-            SendState(who, true)
+            if upToDate then Send(who, "U^" .. myHash) else SendState(who, true) end
             if not (DB().friends[who] and DB().friends[who].fresh) then SayHello(who) end
         end
+    elseif kind == "U^" then
+        -- A friend's "you already have my guide": their saved copy counts as current.
+        local f = DB().friends[who]
+        if f and f.hash == string.sub(text, 3) then f.fresh = true; f.seen = Now(); known[who] = true; Redraw() end
     elseif kind == "S^" then
         if not fromParty then known[who] = true end
         local s, i, total, body = string.match(text, "^S%^(%d+)%^(%d+)/(%d+)%^(.*)$")
@@ -654,6 +727,10 @@ function GT.PartyState(name)
     return nil
 end
 function GT.ClearParty() party = {} end
+HeldHash = function(name)
+    local st = party[name] or DB().friends[name]
+    return st and st.hash or nil
+end
 
 -- /gtbeta partycheck: who's in the group, and what Gear Trail heard from each.
 function GT.PartyReport()
