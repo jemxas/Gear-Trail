@@ -11,6 +11,11 @@ on:
     branches: [main]
     paths: ["releases/*.md", "addon/**", "addon-beta/**"]
   workflow_dispatch:
+    inputs:
+      curseforge_version:
+        description: "Upload an existing add-on release to CurseForge (e.g. 1.3.1). Leave empty for a normal run."
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -64,6 +69,13 @@ jobs:
               echo "::warning::CurseForge upload of $zip failed; the GitHub release is fine. Upload it by hand or rerun this workflow."
             fi
           }
+          # Manual run: send an add-on release that's already on GitHub to CurseForge.
+          cf_only="${{ github.event.inputs.curseforge_version }}"
+          if [ -n "$cf_only" ]; then
+            gh release download "addon-v$cf_only" --pattern "GearTrail-$cf_only.zip" --clobber
+            cf_upload "$cf_only" "GearTrail-$cf_only.zip" "releases/addon-v$cf_only.md"
+            exit 0
+          fi
           for f in releases/*.md; do
             tag="$(basename "$f" .md)"
             pre=""
