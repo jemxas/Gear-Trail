@@ -892,11 +892,16 @@ local function BuildPage(parent)
     return page
 end
 
--- Controller aim (Daylight UI's SmartNavigation, out of a fight only) --------------
+-- Controller aim -----------------------------------------------------------------
+-- The controller cursor in the quest log belongs to the game (SmartNavigation).
+-- When Gear Trail moved it, the game later blocked its own interact aim
+-- (SetPreferredGamepadInteractTarget) and blamed Gear Trail, over and over.
+-- So Gear Trail only reads where the cursor is and never moves it.
+local NAV_WRITE = false
 
 local function Aim(button)
     local nav = _G.SmartNavigation
-    if InCombatLockdown() or type(nav) ~= "table" then return end
+    if not NAV_WRITE or InCombatLockdown() or type(nav) ~= "table" then return end
     C_Timer.After(0, function()
         if InCombatLockdown() then return end
         local frame = nav.GetActiveFrame and nav:GetActiveFrame()
@@ -1696,7 +1701,7 @@ local function StepHeader(d)
     local to = at and list[at + d]
     if to then
         local frame = nav.GetActiveFrame and nav:GetActiveFrame()
-        if frame and nav.SetTargetButtonForFrame then pcall(nav.SetTargetButtonForFrame, nav, frame, to) end
+        if frame and nav.SetTargetButtonForFrame and NAV_WRITE then pcall(nav.SetTargetButtonForFrame, nav, frame, to) end
         stepTo, stepAt = to, GetTime()
     end
 end
@@ -1728,7 +1733,7 @@ local function StepFromText(d)
     local to = pills[math.max(1, math.min(#pills, sel + d))]
     if not to then return end
     local frame = nav.GetActiveFrame and nav:GetActiveFrame()
-    if frame and nav.SetTargetButtonForFrame then pcall(nav.SetTargetButtonForFrame, nav, frame, to) end
+    if frame and nav.SetTargetButtonForFrame and NAV_WRITE then pcall(nav.SetTargetButtonForFrame, nav, frame, to) end
     stepTo, stepAt = to, GetTime()
 end
 -- When the guide text scrolls (right stick) and the button you're on goes out
@@ -1748,7 +1753,7 @@ local function KeepInGuide()
     for _, b in ipairs(gView.pills or {}) do if b.picked and b:IsVisible() then to = b end end
     if not to then return end
     local frame = nav.GetActiveFrame and nav:GetActiveFrame()
-    if frame and nav.SetTargetButtonForFrame then pcall(nav.SetTargetButtonForFrame, nav, frame, to) end
+    if frame and nav.SetTargetButtonForFrame and NAV_WRITE then pcall(nav.SetTargetButtonForFrame, nav, frame, to) end
     stepTo, stepAt = to, GetTime()
 end
 -- LT / RT: the Guide's section tabs (Overview, Talents, ...), one to the left or right,
@@ -1826,7 +1831,7 @@ local function KeepOffTabs()
     if not onTab then lastStop = cur; return end
     if lastStop and lastStop:IsVisible() then
         local frame = nav.GetActiveFrame and nav:GetActiveFrame()
-        if frame and nav.SetTargetButtonForFrame then pcall(nav.SetTargetButtonForFrame, nav, frame, lastStop) end
+        if frame and nav.SetTargetButtonForFrame and NAV_WRITE then pcall(nav.SetTargetButtonForFrame, nav, frame, lastStop) end
     end
 end
 
@@ -1852,7 +1857,7 @@ local function KeepOnTopRow()
     if not (nav and cur) then return end
     local frame = nav.GetActiveFrame and nav:GetActiveFrame()
     local function Put(to)
-        if to and to:IsVisible() and frame and nav.SetTargetButtonForFrame then
+        if NAV_WRITE and to and to:IsVisible() and frame and nav.SetTargetButtonForFrame then
             pcall(nav.SetTargetButtonForFrame, nav, frame, to)
             stepTo, stepAt = to, GetTime()
         end
@@ -1915,10 +1920,10 @@ watch:SetScript("OnUpdate", function(_, dt)
     if want ~= leftBound or want ~= "" then
         leftBound = want
         ClearOverrideBindings(leftOwner)
-        if string.find(want, "L", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDLEFT", "GearTrailBetaPadLeft") end
-        if string.find(want, "R", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDRIGHT", "GearTrailBetaPadRight") end
+        if NAV_WRITE and string.find(want, "L", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDLEFT", "GearTrailBetaPadLeft") end
+        if NAV_WRITE and string.find(want, "R", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDRIGHT", "GearTrailBetaPadRight") end
         if string.find(want, "U", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDUP", "GearTrailBetaPadNone") end
-        if want == "T" then
+        if NAV_WRITE and want == "T" then
             SetOverrideBindingClick(leftOwner, true, "PADDLEFT", "GearTrailBetaPadTextLeft")
             SetOverrideBindingClick(leftOwner, true, "PADDRIGHT", "GearTrailBetaPadTextRight")
         end
@@ -1930,7 +1935,7 @@ end)
 local stickOn, stickFrame
 local function StickTo(target)
     local nav = _G.SmartNavigation
-    if type(nav) ~= "table" or not nav.SetScrollFrameForFrame or InCombatLockdown() then return end
+    if not NAV_WRITE or type(nav) ~= "table" or not nav.SetScrollFrameForFrame or InCombatLockdown() then return end
     local frame = nav.GetActiveFrame and nav:GetActiveFrame()
     if not frame then return end
     if target == stickOn and frame == stickFrame then return end

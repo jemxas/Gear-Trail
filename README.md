@@ -87,12 +87,16 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Gear Trail add-on | 1.4.0 (The Co-op Update) | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.0) |
+| Gear Trail add-on | 1.4.1 (The Co-op Update) | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.1) |
 | Website | 1.1.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.1.0) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.4.1
+- **Fix for controller players:** pasting a code (or moving around the Gear Trail tab) with a controller could make the game keep saying it blocked Gear Trail from `SetPreferredGamepadInteractTarget`. Gear Trail no longer moves the game's controller cursor in the quest log, so the message stops.
+- In the Gear Trail tab, the D-pad and right stick now work the game's own way. LB / RB, LT / RT, X and Y work as before.
 
 #### Add-on 1.4.0: The Co-op Update
 - **The Gear Trail window:** your gear path by milestone (20, 30, 40, 50, best in slot), the Guide, Friends, your group's Dungeons and Quests plans, and Config. Opens from `/gtrail menu`, the Window button, the minimap button or a key you set.
