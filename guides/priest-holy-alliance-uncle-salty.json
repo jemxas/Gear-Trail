@@ -1,0 +1,835 @@
+{
+ "slug": "priest-holy-alliance-uncle-salty",
+ "class": "Priest",
+ "spec": "Holy",
+ "faction": "A",
+ "madeBy": "Uncle Salty",
+ "updated": "2026-12-18",
+ "kind": "new",
+ "note": "",
+ "gt1": "GT1^Priest - Holy (Alliance)^A~176^11^Apprentice Wizard's Gown^Elwynn Forest^WANTED: \"Hogger\"^~377^26^Town Clerk's Mittens^The Stockade^Crime and Punishment^~140^16^Captain Sander's Sash^Westfall^Captain Sander's Hidden Treasure^~314^12^Rancher's Trousers^Dun Morogh^Protecting the Herd^~33^2^Soft Fur-lined Shoes^Elwynn Forest^Wolves Across the Border^~53^44^Thunderbrew's Boot Flask^Westfall^Sweet Amber^~91777^7^Apprentice's Spellstaff^Elwynn Forest^Rare Books^~96403^15^Dwarven Tome^The Hall of Thanes^Important Heirlooms^~94413^6^Dowsing Rod^Zephras Isle^A Magical Affront^~D270227^13^Ephemeral Choker^The Hall of Thanes^Faldrim Anvilmar~D6461^17^Slime-encrusted Pads^Wailing Caverns^Mutanus the Devourer~D271097^13^Spiritwraith Drape^The Hall of Thanes^Faldrim Anvilmar~D6226^22^Bloody Apron^Shadowfang Keep^Razorclaw the Butcher~D271096^13^Aetherwisp Bracers^The Hall of Thanes^Faldrim Anvilmar~D5970^17^Serpent Gloves^Wailing Caverns^Lord Serpentis~D273089^17^Slither Cord^Wailing Caverns^Lord Pythas~D273289^17^Ogre Loincloth^The Deadmines^Rhahk'Zor~D1156^17^Lavishly Jeweled Ring^The Deadmines^Gilnid~D273298^17^Lookie's Spyglass^The Deadmines^Cookie~D5198^17^Cookie's Stirring Rod^The Deadmines^Cookie~D273645^22^Blindwatcher's Sight^Shadowfang Keep^Odo the Blindwatcher~D6685^29^Death Speaker Mantle^Razorfen Kraul^Death Speaker Jargba~D273825^24^Red Wool Cloak^The Stockade^Bazil Thredd~D6682^29^Death Speaker Robes^Razorfen Kraul^Death Speaker Jargba~D9448^29^Spidertank Oilrag^Gnomeregan^Electrocutioner 6000~D6392^22^Belt of Arugal^Shadowfang Keep^Archmage Arugal~D273024^26^Glinteye Slippers^Excavation Site: Wetlands^Saltspine~D273031^28^Runemender's Seal^City of Dalaran^Arcane Anomaly~D9447^29^Electrocutioner Lagnut^Gnomeregan^Electrocutioner 6000~D274152^29^Roogug's Severed Head^Razorfen Kraul^Roogug~D273643^22^Worgenbane Talisman^Shadowfang Keep^Commander Springvale~D2816^29^Death Speaker Scepter^Razorfen Kraul^Death Speaker Jargba~D273043^28^Wand of Mana Concentration^City of Dalaran^Arcanic Enigma~D7720^38^Whitemane's Chapeau^Scarlet Monastery^High Inquisitor Whitemane~D10769^37^Glowing Eye of Mordresh^Razorfen Downs^Mordresh Fire Eye~D19507^38^Inquisitor's Shawl^Scarlet Monastery^High Inquisitor Fairbanks~D274613^35^Priestess Cloak^The Drowned City^Var'Taka~D274605^35^Briny Sash^The Drowned City^Captain Dreadrise~D9407^41^Stoneweaver Leggings^Uldaman^Ironaya~D274294^33^Library Walkers^Scarlet Monastery^Arcanist Doan~D286428^40^Band of Bossman^Krol'dok Stronghold^Bossman Toof~D274295^36^Band of Crimson Light^Scarlet Monastery^Herod~D7721^38^Hand of Righteousness^Scarlet Monastery^High Inquisitor Whitemane~D274425^41^White Obsidian Wand^Uldaman^Obsidian Sentinel~D22234^52^Mantle of Lost Hope^Blackrock Depths^Lord Roccor~D11623^52^Spritecaster Cape^Blackrock Depths^Houndmaster Grebmar~D12462^50^Embrace of the Wind Serpent^The Temple of Atal'Hakkar^Shade of Hakkar~D18083^44^Jumanza Grips^Zul'Farrak^Witch Doctor Zum'rah~D17748^46^Vinerot Sandals^Maraudon^Razorlash~D276744^48^Zarla's Snack Pouch^Alcaz Prison^Blazeroar~D17710^46^Charstone Dirk^Maraudon^Princess Theradras~D276735^48^Tidesong Wand^Alcaz Prison^Tidemistress Ca'zass~D18723^58^Animated Chain Necklace^Stratholme^Ramstein the Gorger~D18386^54^Padre's Trousers^Dire Maul^Illyanna Ravenoak~D22334^58^Band of Mending^Stratholme^Grand Crusader Dathrohan~D11819^52^Second Wind^Blackrock Depths^Golem Lord Argelmach~D13360^58^Gift of the Elven Magi^Stratholme^Grand Crusader Dathrohan~D22319^59^Tome of Divine Right^Blackrock Spire^Mor Grayhoof",
+ "gt2": "GT2^Priest - Holy (Alliance)^A^Uncle Salty^2026-12-18~#summary^Made by Uncle Salty // Holy Priest is the group healer of WoW Forever: deep Holy talents (Spiritual Guidance, Spiritual Healing, Litany of Light and the 31-point Prayer of Mending) plus a few mana talents from Discipline. You keep Prayer of Mending and Renew rolling on the tank, alternate your heals so Litany of Light refunds mana, use Prayer of Healing when a party is hurt and save Flash Heal for emergencies. Solo leveling is slower than Shadow (Smite, Holy Fire and wand), but Holy is welcomed in every dungeon group on the way to 60.~#tips^1 · Pick your race · Gnome is the top Alliance pick (Eureka!, Expansive Mind, Contingency Plan). Human (Divine Grace, +10% Spirit) and Dwarf (Desperate Prayer, Stoneform) are also strong. // 1–10 · Get a wand early · Wands kill without mana. Upgrade every time a quest or dungeon gives a better one. // 1+ · Learn Cooking · Cooked food gives an XP buff in Forever, and Cooking is needed to set up your own campsite. // 10 · First talent point · Start Improved Renew (Holy). Follow the Leveling talents table so you never need a respec. // 10 · Racial Priest quest · Visit a Priest trainer for your race's level 10 quest (Human: Divine Grace, Gnome: Confounding Flash, Dwarf: Desperate Prayer, Night Elf: Returning Home). // 13–18 · Run Hall of Thanes · Alliance-leaning dungeon under Ironforge with Fang of Magmatus, Ephemeral Choker and quest rewards for Priests. // 20 · Second racial quest + Fear Ward · Every Priest race now learns Fear Ward at 20. Do your level 20 racial quest (Human: Arcane Feedback, Gnome: Contingency Plan). // 20+ · Heal dungeons · Take every dungeon quest before each run: a first clear with quests pays far more XP than repeat runs. // 25 · Train Binding Heal · No longer a talent in Forever; every Priest buys it from a trainer. // 30 · Train Divine Spirit · Now a trained spell, not a Discipline talent. // 40 · Lightwell + Prayer of Mending · Lightwell is trained at 40; Prayer of Mending is your 31st Holy point at 41. // 50 · Priest Sunken Temple chain · Cenarion Aid → Of Coursers We Know → The Ichor of Undeath → Blood of Morphaz. Take Blessed Prayer Beads. Loot Morphaz in a party, not a raid group. // 55–60 · Start pre-raid farming · Do In Dreams (Fordring's Seal) and the Priest quest in Dire Maul (Royal Seal of Eldre'Thalas), then farm Stratholme.~#stats^Stat priority: Healing Power > Intellect > MP5 > Spirit > Spell Crit > Stamina // Stat priority follows Timesaver and Overgear; ConquestCapped ranks Spirit second, so value Spirit more if you run Spiritual Guidance and long fights. // Phase 1 raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) opened December 9; the Priest healer tier set is Vestments of Conviction. // Add-on support for WoW Forever can change between patches; check each add-on's page before installing.~#consumables^Flask · Flask of Distilled Wisdom · +2,000 maximum mana for 2 hours; persists through death // Elixir · Greater Cleric's Elixir · Up to +40 healing for 30 min // Elixir · Greater Mageblood Elixir · 20 mana every 5 sec for 30 min // Food · Soaring Pamplona · Well Fed: +20 Intellect for 15 min, +5% kill XP // Weapon oil · Brilliant Mana Oil · 15 mana per 5 sec and up to +30 healing for 30 min // Potion · Major Mana Potion · Large mana restore; use once you are down about 2,250 mana // Rune · Dark Rune / Demonic Rune · Restores mana at the cost of health; separate cooldown from potions // Enchant (Head/Legs) · Arcanum of Focus · +8 healing and spell damage // Enchant (Back) · Enchant Cloak - Subtlety · 2% less threat from your heals // Enchant (Chest) · Enchant Chest - Major Intellect · +10 Intellect // Enchant (Wrist) · Enchant Bracer - Healing Power · +24 healing // Enchant (Hands) · Enchant Gloves - Healing Power · +35 healing // Enchant (Feet) · Enchant Boots - Spirit · +5 Spirit // Enchant (Main Hand) · Enchant Weapon - Healing Power · +55 healing // Enchant (Off Hand) · Enchant Off-Hand - Wisdom · +6 Intellect and +5 Spirit~#specs^Holy · Healer · Dungeons and raids · Strongest group healer: Prayer of Mending, Prayer of Healing, Spiritual Guidance and Litany of Light. This guide's spec. // Discipline · Healer · Tank healing, PvP · Penance and shields; better than Holy when you heal the main tank next to another Priest. // Shadow · Ranged DPS · Solo leveling, farming · Fastest Priest for solo questing; Shadowform from level 40.~#talents^10–12 · Improved Renew · Holy · 3/3 · Renew heals 5% more per rank // 13–17 · Holy Specialization · Holy · 5/5 · +5% crit on Holy spells // 18–22 · Divine Fury · Holy · 5/5 · −0.5 sec cast on Smite, Holy Fire, Heal and Greater Heal // 23 · Holy Nova · Holy · 1/1 · Instant AoE damage and party heal // 24–26 · Inspiration · Holy · 3/3 · Critical heals raise the target's armor for 15 sec // 27–29 · Improved Healing · Holy · 3/3 · Cheaper Heal, Greater Heal and Prayer of Mending // 30–31 · Litany of Light · Holy · 2/2 · Mana back when your heal differs from your previous one // 32 · Spirit of Redemption · Holy · 1/1 · Keep healing for free for 15 sec after you die // 33–37 · Spiritual Guidance · Holy · 5/5 · Turns up to 25% of your Spirit into healing // 38–40 · Spiritual Healing · Holy · 3/3 · Increases all healing done // 41 · Prayer of Mending · Holy · 1/1 · Heal that bounces up to 5 times on damage taken // 42–46 · Twin Disciplines · Discipline · 5/5 · Instant spells (Renew, Prayer of Mending) heal 5% more // 47–49 · Silent Resolve · Discipline · 3/3 · 30% less threat from your spells // 50–51 · Mental Strength · Discipline · 2/5 · More maximum mana // 52–54 · Improved Power Word: Shield · Discipline · 3/3 · Stronger shields // 55 · Inner Focus · Discipline · 1/1 · Next spell is free with +25% crit (3 min cooldown) // 56–58 · Meditation · Discipline · 3/3 · Keep 50% of Spirit regen while casting // 59 · Mental Strength · Discipline · 3/5 · More maximum mana // 60 · Soul Warding · Discipline · 1/1 · Shorter, cheaper Power Word: Shield~#endgame^Leveling finish (19/32/0): the table above ends here, so no respec is needed. Good all-round build for dungeons and raids. // Raid (16/35/0): move the shield talents into more Holy (Holy Reach for bigger Prayer of Healing range, Holy Binding to heal yourself off Flash Heal). Keep Twin Disciplines, Silent Resolve, Mental Strength, Inner Focus and Meditation. Swap 2 Mental Strength into Twilight Focus on bosses with constant raid damage. // Dungeon (21/30/0): stop Holy at 30 (keeps Spiritual Guidance, Spiritual Healing, Litany of Light) and go 21 into Discipline for Penance and Soul Warding, plus Wand Specialization 2/2. You lose Prayer of Mending, but Penance and shields keep one tank safer. // Skip: Searing Light, Blessed Recovery, Spell Warding, Mental Agility, Power in Light, Holy Precision and Improved Inner Fire (leveling/PvP picks).~#rotation^Solo: // 1. Keep Power Word: Fortitude and Inner Fire up; shield yourself before hard pulls. // 2. Open with Holy Fire, then Mind Blast and Shadow Word: Pain. // 3. Smite while your DoT runs. // 4. Finish low-health mobs with your wand to save mana. // 5. Renew for light damage, Heal for big damage, Flash Heal only in emergencies. // 6. Drink when low; stay out of combat 5 sec between fights to get full Spirit regen.~#dungeons^Dungeons: // 1. Buff Fortitude and Divine Spirit; Fear Ward the tank if the boss fears. // 2. Prayer of Mending on the tank about 2 sec before the pull, then every time it is ready. // 3. Keep Renew on the tank during steady damage. // 4. Greater Heal (or a lower rank) for heavy tank damage, alternated with Heal so Litany of Light refunds mana. Cancel casts the tank no longer needs. // 5. Prayer of Healing when three or more party members are hurt; Inner Focus on a big one makes it free. // 6. Flash Heal only when someone will die before a 2.5 sec cast lands; Power Word: Shield as the last save. // 7. Fade before a big heal on a fresh pull; wand when everyone is healthy.~#prof^Tailoring · Makes most of the pre-raid set (Mooncloth Circlet and Gloves, Truefaith Vestments, Nethergeld Cuffs, Wisdom of the Timbermaw, Swarmtender's Footpads, Pauldrons of Conviction) and Pristine Circlet at 20 · Level it with the cloth you loot while questing; craft bags to sell along the way // Enchanting · Crafts Torch of Light (BiS wand) and your Healing Power enchants; disenchants old gear · Pairs well with Tailoring: disenchant the cloth items you craft // Herbalism + Alchemy · Flask of Distilled Wisdom, Cleric's and Mageblood Elixirs, mana potions; Incense Candle (+Intellect) and Mana Well camp bonuses · Cheapest way to keep raid consumables stocked every week // Cooking (secondary) · Soaring Pamplona (+20 Intellect), XP food buff, needed for campsites · Level it alongside questing from the meat you loot~#profLook^Truefaith Vestments is Priest-only and binds on pickup: only a Priest tailor can wear it. // Hide of the Wild needs a Tribal leatherworker; most Priests buy it on the AH. // Pauldrons of Conviction and the other crafted Conviction pieces need Tailoring 300 and Guardians of Hyjal reputation. // Pattern: Mooncloth Shoulders drops from Huntsman Radley (Western Plaguelands) and Necromancers (Eastern Plaguelands); each craft needs 5 Mooncloth. // Truefaith Vestments breaks the 6-piece Virtuous (Tier 0.5) bonus; the trade is close to even.~#addons^Gear Trail · Shows this guide's gear tables and quest rewards checklist in game // Questie · Shows quest givers, objectives and turn-ins on the map // VuhDo or Grid2 · Raid frames built for healers, with mouseover/click healing // Clique · Click-casting heals directly on unit frames // Decursive · One-click Dispel Magic and Cure Disease // Details! · Healing meters and overhealing to check rank choices~#notes^Prayer of Mending is the 31-point Holy talent (level 41 with this order); Binding Heal (level 25), Divine Spirit (30) and Lightwell (40) are trained, not talents. // Fear Ward is no longer Dwarf-only; every Priest learns it at 20. // Drop chance \"—\" means none of the sources checked published a rate for that item. // AH prices are US Alliance medians from December 17, 2026; \"—\" means a quest reward or boss drop, \"Not listed\" means nobody was selling it.~#sources^[Wowhead WoW Forever database (item, quest and spell links)](https://www.wowhead.com/forever) // [Timesaver: Holy Priest pre-raid BiS, enchants and consumables](https://timesaver.gg/tools/wow-forever/bis/priest/holy) // [Timesaver: Holy Priest leveling gear 1–60](https://timesaver.gg/tools/wow-forever/leveling-gear/priest/holy) // [Timesaver: WoW Forever dungeon loot tables](https://timesaver.gg/tools/wow-forever/dungeon-loot) // [ConquestCapped: Holy Priest BiS](https://conquestcapped.com/guides/wow-forever/wow-forever-holy-priest-bis/) // [ConquestCapped: Holy Priest talents](https://conquestcapped.com/guides/wow-forever/wow-forever-holy-priest-talents/) // [ConquestCapped: Holy Priest rotation](https://conquestcapped.com/guides/wow-forever/wow-forever-holy-priest-rotation/) // [ConquestCapped: Dungeons by level](https://conquestcapped.com/guides/wow-forever/wow-forever-dungeons-overview/) // [ConquestCapped: Sunken Temple class quests](https://conquestcapped.com/guides/wow-forever/wow-forever-sunken-temple-class-quests/) // [Overgear: Holy Priest guide (builds, leveling order, races, professions)](https://overgear.com/guides/wow-forever/holy-priest-how-to-play/)~G^lvl^Head^Electromagnetic Gigaflux Reactivator^Other^Gnomeregan (Mekgineer Thermaplugg)^^^^10~G^lvl^Shoulder^Bloodmage Mantle^Other^Scarlet Monastery (Bloodmage Thalnos)^^^^10~G^lvl^Chest^Apprentice Wizard's Gown^Quest^WANTED: \"Hogger\" (Elwynn Forest)^^176^^11~G^lvl^Wrist^Bridgebreaker Bindings^Other^The Stockade (Kam Deepfury)^^^^10~G^lvl^Hands^Town Clerk's Mittens^Quest^Crime and Punishment (The Stockade)^^377^^26~G^lvl^Waist^Captain Sander's Sash^Quest^Captain Sander's Hidden Treasure (Westfall)^^140^^16~G^lvl^Legs^Rancher's Trousers^Quest^Protecting the Herd (Dun Morogh)^^314^^12~G^lvl^Feet^Soft Fur-lined Shoes^Quest^Wolves Across the Border (Elwynn Forest)^^33^^2~G^lvl^Finger 1^Bloodclot Band^Other^Blackrock Depths (Gorosh the Dervish)^^^^10~G^lvl^Trinket 1^Theka's Last Breath^Other^Zul'Farrak (Theka the Martyr)^^^^10~G^lvl^Trinket 2^Thunderbrew's Boot Flask^Quest^Sweet Amber (Westfall)^^53^^44~G^lvl^Main Hand^Apprentice's Spellstaff^Quest^Rare Books (Elwynn Forest)^^91777^^7~G^lvl^Off Hand^Dwarven Tome^Quest^Important Heirlooms (The Hall of Thanes)^^96403^^15~G^lvl^Ranged^Dowsing Rod^Quest^A Magical Affront (Zephras Isle)^^94413^^6~G^20^Head^Pristine Circlet^Crafted^Tailoring^^^^20~G^20^Neck^Ephemeral Choker^Dungeon^The Hall of Thanes^Faldrim Anvilmar^^270227^13~G^20^Shoulder^Slime-encrusted Pads^Dungeon^Wailing Caverns^Mutanus the Devourer^^6461^17~G^20^Back^Spiritwraith Drape^Dungeon^The Hall of Thanes^Faldrim Anvilmar^^271097^13~G^20^Chest^Bloody Apron^Dungeon^Shadowfang Keep^Razorclaw the Butcher^^6226^22~G^20^Wrist^Aetherwisp Bracers^Dungeon^The Hall of Thanes^Faldrim Anvilmar^^271096^13~G^20^Hands^Serpent Gloves^Dungeon^Wailing Caverns^Lord Serpentis^^5970^17~G^20^Waist^Slither Cord^Dungeon^Wailing Caverns^Lord Pythas^^273089^17~G^20^Legs^Ogre Loincloth^Dungeon^The Deadmines^Rhahk'Zor^^273289^17~G^20^Feet^Empyrean Shoes^Quest^Confront Lorthuna [Zephras Isle]^^^^20~G^20^Finger 1^Minor Channeling Ring^Quest^WANTED: Chok'sul [Loch Modan]^^^^20~G^20^Finger 2^Lavishly Jeweled Ring^Dungeon^The Deadmines^Gilnid^^1156^17~G^20^Trinket 1^Lookie's Spyglass^Dungeon^The Deadmines^Cookie^^273298^17~G^20^Main Hand^Staff of Westfall^Quest^The Defias Brotherhood [The Deadmines]^^^^20~G^20^Off Hand^— (two-handed staff)^Other^—^—^^^20~G^20^Ranged^Cookie's Stirring Rod^Dungeon^The Deadmines^Cookie^^5198^17~G^30^Head^Blindwatcher's Sight^Dungeon^Shadowfang Keep^Odo the Blindwatcher^^273645^22~G^30^Neck^Giantstone Medallion^Quest^Gleaning Our Future [Wetlands]^^^^30~G^30^Shoulder^Death Speaker Mantle^Dungeon^Razorfen Kraul^Death Speaker Jargba^^6685^29~G^30^Back^Red Wool Cloak^Dungeon^The Stockade^Bazil Thredd^^273825^24~G^30^Chest^Death Speaker Robes^Dungeon^Razorfen Kraul^Death Speaker Jargba^^6682^29~G^30^Wrist^Spidertank Oilrag^Dungeon^Gnomeregan^Electrocutioner 6000^^9448^29~G^30^Hands^Shilly Mitts^Quest^Gyrodrillmatic Excavationators [Gnomeregan]^^^^30~G^30^Waist^Belt of Arugal^Dungeon^Shadowfang Keep^Archmage Arugal^^6392^22~G^30^Legs^Ogre Loincloth^Dungeon^The Deadmines^Rhahk'Zor^^273289^17~G^30^Feet^Glinteye Slippers^Dungeon^Excavation Site: Wetlands^Saltspine^^273024^26~G^30^Finger 1^Runemender's Seal^Dungeon^City of Dalaran^Arcane Anomaly^^273031^28~G^30^Finger 2^Electrocutioner Lagnut^Dungeon^Gnomeregan^Electrocutioner 6000^^9447^29~G^30^Trinket 1^Roogug's Severed Head^Dungeon^Razorfen Kraul^Roogug^^274152^29~G^30^Trinket 2^Worgenbane Talisman^Dungeon^Shadowfang Keep^Commander Springvale^^273643^22~G^30^Main Hand^Death Speaker Scepter^Dungeon^Razorfen Kraul^Death Speaker Jargba^^2816^29~G^30^Off Hand^Eye of Paleth^Quest^Cleansing the Eye [Wetlands]^^^^30~G^30^Ranged^Wand of Mana Concentration^Dungeon^City of Dalaran^Arcanic Enigma^^273043^28~G^40^Head^Whitemane's Chapeau^Dungeon^Scarlet Monastery^High Inquisitor Whitemane^^7720^38~G^40^Neck^Glowing Eye of Mordresh^Dungeon^Razorfen Downs^Mordresh Fire Eye^^10769^37~G^40^Shoulder^Inquisitor's Shawl^Dungeon^Scarlet Monastery^High Inquisitor Fairbanks^^19507^38~G^40^Back^Priestess Cloak^Dungeon^The Drowned City^Var'Taka^^274613^35~G^40^Chest^Civinad Robes^Quest^The Grand Betrayal [Gnomeregan]^^^^40~G^40^Wrist^Spidertank Oilrag^Dungeon^Gnomeregan^Electrocutioner 6000^^9448^29~G^40^Hands^Restorer's Fine Gloves^Quest^Agmond's Fate [Uldaman]^^^^40~G^40^Waist^Briny Sash^Dungeon^The Drowned City^Captain Dreadrise^^274605^35~G^40^Legs^Stoneweaver Leggings^Dungeon^Uldaman^Ironaya^^9407^41~G^40^Feet^Library Walkers^Dungeon^Scarlet Monastery^Arcanist Doan^^274294^33~G^40^Finger 1^Band of Bossman^Dungeon^Krol'dok Stronghold^Bossman Toof^^286428^40~G^40^Finger 2^Band of Crimson Light^Dungeon^Scarlet Monastery^Herod^^274295^36~G^40^Trinket 1^Roogug's Severed Head^Dungeon^Razorfen Kraul^Roogug^^274152^29~G^40^Trinket 2^Worgenbane Talisman^Dungeon^Shadowfang Keep^Commander Springvale^^273643^22~G^40^Main Hand^Hand of Righteousness^Dungeon^Scarlet Monastery^High Inquisitor Whitemane^^7721^38~G^40^Off Hand^Orb of Lorica^Quest^In the Name of the Light [Scarlet Monastery]^^^^40~G^40^Ranged^White Obsidian Wand^Dungeon^Uldaman^Obsidian Sentinel^^274425^41~G^50^Head^Whitemane's Chapeau^Dungeon^Scarlet Monastery^High Inquisitor Whitemane^^7720^38~G^50^Neck^Glowing Eye of Mordresh^Dungeon^Razorfen Downs^Mordresh Fire Eye^^10769^37~G^50^Shoulder^Mantle of Lost Hope^Dungeon^Blackrock Depths^Lord Roccor^^22234^52~G^50^Back^Spritecaster Cape^Dungeon^Blackrock Depths^Houndmaster Grebmar^^11623^52~G^50^Chest^Embrace of the Wind Serpent^Dungeon^The Temple of Atal'Hakkar^Shade of Hakkar^^12462^50~G^50^Wrist^Spidertank Oilrag^Dungeon^Gnomeregan^Electrocutioner 6000^^9448^29~G^50^Hands^Jumanza Grips^Dungeon^Zul'Farrak^Witch Doctor Zum'rah^^18083^44~G^50^Waist^Briny Sash^Dungeon^The Drowned City^Captain Dreadrise^^274605^35~G^50^Legs^Stoneweaver Leggings^Dungeon^Uldaman^Ironaya^^9407^41~G^50^Feet^Vinerot Sandals^Dungeon^Maraudon^Razorlash^^17748^46~G^50^Finger 1^Band of Bossman^Dungeon^Krol'dok Stronghold^Bossman Toof^^286428^40~G^50^Finger 2^Band of Crimson Light^Dungeon^Scarlet Monastery^Herod^^274295^36~G^50^Trinket 1^Zarla's Snack Pouch^Dungeon^Alcaz Prison^Blazeroar^^276744^48~G^50^Trinket 2^Blessed Prayer Beads^Quest^Blood of Morphaz [Felwood]^^^^50~G^50^Main Hand^Charstone Dirk^Dungeon^Maraudon^Princess Theradras^^17710^46~G^50^Off Hand^Orb of Lorica^Quest^In the Name of the Light [Scarlet Monastery]^^^^50~G^50^Ranged^Tidesong Wand^Dungeon^Alcaz Prison^Tidemistress Ca'zass^^276735^48~G^bis^Head^Mooncloth Circlet^Crafted^Tailoring^^^^55~G^bis^Neck^Animated Chain Necklace^Dungeon^Stratholme^Ramstein the Gorger^^18723^58~G^bis^Shoulder^Pauldrons of Conviction^Crafted^Tailoring^^^^55~G^bis^Back^Hide of the Wild^Crafted^Leatherworking^^^^55~G^bis^Chest^Truefaith Vestments^Crafted^Tailoring^^^^55~G^bis^Wrist^Nethergeld Cuffs^Crafted^Tailoring^^^^55~G^bis^Hands^Mooncloth Gloves^Crafted^Tailoring^^^^55~G^bis^Waist^Wisdom of the Timbermaw^Crafted^Tailoring^^^^55~G^bis^Legs^Padre's Trousers^Dungeon^Dire Maul^Illyanna Ravenoak^^18386^54~G^bis^Feet^Swarmtender's Footpads^Crafted^Tailoring^^^^55~G^bis^Finger 1^Fordring's Seal^Quest^In Dreams [Western Plaguelands]^^^^55~G^bis^Finger 2^Band of Mending^Dungeon^Stratholme^Grand Crusader Dathrohan^^22334^58~G^bis^Trinket 1^Royal Seal of Eldre'Thalas^Quest^Holy Bologna: What the Light Won't Tell You [Dire Maul]^^^^55~G^bis^Trinket 2^Second Wind^Dungeon^Blackrock Depths^Golem Lord Argelmach^^11819^52~G^bis^Main Hand^Gift of the Elven Magi^Dungeon^Stratholme^Grand Crusader Dathrohan^^13360^58~G^bis^Off Hand^Tome of Divine Right^Dungeon^Blackrock Spire^Mor Grayhoof^^22319^59~G^bis^Ranged^Torch of Light^Crafted^Enchanting^^^^55",
+ "draft": {
+  "cls": "Priest",
+  "spec": "Holy",
+  "faction": "A",
+  "author": "Uncle Salty",
+  "text": {
+   "summary": "Made by Uncle Salty\nHoly Priest is the group healer of WoW Forever: deep Holy talents (Spiritual Guidance, Spiritual Healing, Litany of Light and the 31-point Prayer of Mending) plus a few mana talents from Discipline. You keep Prayer of Mending and Renew rolling on the tank, alternate your heals so Litany of Light refunds mana, use Prayer of Healing when a party is hurt and save Flash Heal for emergencies. Solo leveling is slower than Shadow (Smite, Holy Fire and wand), but Holy is welcomed in every dungeon group on the way to 60.",
+   "tips": "1 · Pick your race · Gnome is the top Alliance pick (Eureka!, Expansive Mind, Contingency Plan). Human (Divine Grace, +10% Spirit) and Dwarf (Desperate Prayer, Stoneform) are also strong.\n1–10 · Get a wand early · Wands kill without mana. Upgrade every time a quest or dungeon gives a better one.\n1+ · Learn Cooking · Cooked food gives an XP buff in Forever, and Cooking is needed to set up your own campsite.\n10 · First talent point · Start Improved Renew (Holy). Follow the Leveling talents table so you never need a respec.\n10 · Racial Priest quest · Visit a Priest trainer for your race's level 10 quest (Human: Divine Grace, Gnome: Confounding Flash, Dwarf: Desperate Prayer, Night Elf: Returning Home).\n13–18 · Run Hall of Thanes · Alliance-leaning dungeon under Ironforge with Fang of Magmatus, Ephemeral Choker and quest rewards for Priests.\n20 · Second racial quest + Fear Ward · Every Priest race now learns Fear Ward at 20. Do your level 20 racial quest (Human: Arcane Feedback, Gnome: Contingency Plan).\n20+ · Heal dungeons · Take every dungeon quest before each run: a first clear with quests pays far more XP than repeat runs.\n25 · Train Binding Heal · No longer a talent in Forever; every Priest buys it from a trainer.\n30 · Train Divine Spirit · Now a trained spell, not a Discipline talent.\n40 · Lightwell + Prayer of Mending · Lightwell is trained at 40; Prayer of Mending is your 31st Holy point at 41.\n50 · Priest Sunken Temple chain · Cenarion Aid → Of Coursers We Know → The Ichor of Undeath → Blood of Morphaz. Take Blessed Prayer Beads. Loot Morphaz in a party, not a raid group.\n55–60 · Start pre-raid farming · Do In Dreams (Fordring's Seal) and the Priest quest in Dire Maul (Royal Seal of Eldre'Thalas), then farm Stratholme.",
+   "stats": "Stat priority: Healing Power > Intellect > MP5 > Spirit > Spell Crit > Stamina\nStat priority follows Timesaver and Overgear; ConquestCapped ranks Spirit second, so value Spirit more if you run Spiritual Guidance and long fights.\nPhase 1 raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) opened December 9; the Priest healer tier set is Vestments of Conviction.\nAdd-on support for WoW Forever can change between patches; check each add-on's page before installing.",
+   "consumables": "Flask · Flask of Distilled Wisdom · +2,000 maximum mana for 2 hours; persists through death\nElixir · Greater Cleric's Elixir · Up to +40 healing for 30 min\nElixir · Greater Mageblood Elixir · 20 mana every 5 sec for 30 min\nFood · Soaring Pamplona · Well Fed: +20 Intellect for 15 min, +5% kill XP\nWeapon oil · Brilliant Mana Oil · 15 mana per 5 sec and up to +30 healing for 30 min\nPotion · Major Mana Potion · Large mana restore; use once you are down about 2,250 mana\nRune · Dark Rune / Demonic Rune · Restores mana at the cost of health; separate cooldown from potions\nEnchant (Head/Legs) · Arcanum of Focus · +8 healing and spell damage\nEnchant (Back) · Enchant Cloak - Subtlety · 2% less threat from your heals\nEnchant (Chest) · Enchant Chest - Major Intellect · +10 Intellect\nEnchant (Wrist) · Enchant Bracer - Healing Power · +24 healing\nEnchant (Hands) · Enchant Gloves - Healing Power · +35 healing\nEnchant (Feet) · Enchant Boots - Spirit · +5 Spirit\nEnchant (Main Hand) · Enchant Weapon - Healing Power · +55 healing\nEnchant (Off Hand) · Enchant Off-Hand - Wisdom · +6 Intellect and +5 Spirit",
+   "specs": "Holy · Healer · Dungeons and raids · Strongest group healer: Prayer of Mending, Prayer of Healing, Spiritual Guidance and Litany of Light. This guide's spec.\nDiscipline · Healer · Tank healing, PvP · Penance and shields; better than Holy when you heal the main tank next to another Priest.\nShadow · Ranged DPS · Solo leveling, farming · Fastest Priest for solo questing; Shadowform from level 40.",
+   "talents": "10–12 · Improved Renew · Holy · 3/3 · Renew heals 5% more per rank\n13–17 · Holy Specialization · Holy · 5/5 · +5% crit on Holy spells\n18–22 · Divine Fury · Holy · 5/5 · −0.5 sec cast on Smite, Holy Fire, Heal and Greater Heal\n23 · Holy Nova · Holy · 1/1 · Instant AoE damage and party heal\n24–26 · Inspiration · Holy · 3/3 · Critical heals raise the target's armor for 15 sec\n27–29 · Improved Healing · Holy · 3/3 · Cheaper Heal, Greater Heal and Prayer of Mending\n30–31 · Litany of Light · Holy · 2/2 · Mana back when your heal differs from your previous one\n32 · Spirit of Redemption · Holy · 1/1 · Keep healing for free for 15 sec after you die\n33–37 · Spiritual Guidance · Holy · 5/5 · Turns up to 25% of your Spirit into healing\n38–40 · Spiritual Healing · Holy · 3/3 · Increases all healing done\n41 · Prayer of Mending · Holy · 1/1 · Heal that bounces up to 5 times on damage taken\n42–46 · Twin Disciplines · Discipline · 5/5 · Instant spells (Renew, Prayer of Mending) heal 5% more\n47–49 · Silent Resolve · Discipline · 3/3 · 30% less threat from your spells\n50–51 · Mental Strength · Discipline · 2/5 · More maximum mana\n52–54 · Improved Power Word: Shield · Discipline · 3/3 · Stronger shields\n55 · Inner Focus · Discipline · 1/1 · Next spell is free with +25% crit (3 min cooldown)\n56–58 · Meditation · Discipline · 3/3 · Keep 50% of Spirit regen while casting\n59 · Mental Strength · Discipline · 3/5 · More maximum mana\n60 · Soul Warding · Discipline · 1/1 · Shorter, cheaper Power Word: Shield",
+   "endgame": "Leveling finish (19/32/0): the table above ends here, so no respec is needed. Good all-round build for dungeons and raids.\nRaid (16/35/0): move the shield talents into more Holy (Holy Reach for bigger Prayer of Healing range, Holy Binding to heal yourself off Flash Heal). Keep Twin Disciplines, Silent Resolve, Mental Strength, Inner Focus and Meditation. Swap 2 Mental Strength into Twilight Focus on bosses with constant raid damage.\nDungeon (21/30/0): stop Holy at 30 (keeps Spiritual Guidance, Spiritual Healing, Litany of Light) and go 21 into Discipline for Penance and Soul Warding, plus Wand Specialization 2/2. You lose Prayer of Mending, but Penance and shields keep one tank safer.\nSkip: Searing Light, Blessed Recovery, Spell Warding, Mental Agility, Power in Light, Holy Precision and Improved Inner Fire (leveling/PvP picks).",
+   "rotation": "Solo:\n1. Keep Power Word: Fortitude and Inner Fire up; shield yourself before hard pulls.\n2. Open with Holy Fire, then Mind Blast and Shadow Word: Pain.\n3. Smite while your DoT runs.\n4. Finish low-health mobs with your wand to save mana.\n5. Renew for light damage, Heal for big damage, Flash Heal only in emergencies.\n6. Drink when low; stay out of combat 5 sec between fights to get full Spirit regen.",
+   "dungeons": "Dungeons:\n1. Buff Fortitude and Divine Spirit; Fear Ward the tank if the boss fears.\n2. Prayer of Mending on the tank about 2 sec before the pull, then every time it is ready.\n3. Keep Renew on the tank during steady damage.\n4. Greater Heal (or a lower rank) for heavy tank damage, alternated with Heal so Litany of Light refunds mana. Cancel casts the tank no longer needs.\n5. Prayer of Healing when three or more party members are hurt; Inner Focus on a big one makes it free.\n6. Flash Heal only when someone will die before a 2.5 sec cast lands; Power Word: Shield as the last save.\n7. Fade before a big heal on a fresh pull; wand when everyone is healthy.",
+   "prof": "Tailoring · Makes most of the pre-raid set (Mooncloth Circlet and Gloves, Truefaith Vestments, Nethergeld Cuffs, Wisdom of the Timbermaw, Swarmtender's Footpads, Pauldrons of Conviction) and Pristine Circlet at 20 · Level it with the cloth you loot while questing; craft bags to sell along the way\nEnchanting · Crafts Torch of Light (BiS wand) and your Healing Power enchants; disenchants old gear · Pairs well with Tailoring: disenchant the cloth items you craft\nHerbalism + Alchemy · Flask of Distilled Wisdom, Cleric's and Mageblood Elixirs, mana potions; Incense Candle (+Intellect) and Mana Well camp bonuses · Cheapest way to keep raid consumables stocked every week\nCooking (secondary) · Soaring Pamplona (+20 Intellect), XP food buff, needed for campsites · Level it alongside questing from the meat you loot",
+   "profLook": "Truefaith Vestments is Priest-only and binds on pickup: only a Priest tailor can wear it.\nHide of the Wild needs a Tribal leatherworker; most Priests buy it on the AH.\nPauldrons of Conviction and the other crafted Conviction pieces need Tailoring 300 and Guardians of Hyjal reputation.\nPattern: Mooncloth Shoulders drops from Huntsman Radley (Western Plaguelands) and Necromancers (Eastern Plaguelands); each craft needs 5 Mooncloth.\nTruefaith Vestments breaks the 6-piece Virtuous (Tier 0.5) bonus; the trade is close to even.",
+   "addons": "Gear Trail · Shows this guide's gear tables and quest rewards checklist in game\nQuestie · Shows quest givers, objectives and turn-ins on the map\nVuhDo or Grid2 · Raid frames built for healers, with mouseover/click healing\nClique · Click-casting heals directly on unit frames\nDecursive · One-click Dispel Magic and Cure Disease\nDetails! · Healing meters and overhealing to check rank choices",
+   "notes": "Prayer of Mending is the 31-point Holy talent (level 41 with this order); Binding Heal (level 25), Divine Spirit (30) and Lightwell (40) are trained, not talents.\nFear Ward is no longer Dwarf-only; every Priest learns it at 20.\nDrop chance \"—\" means none of the sources checked published a rate for that item.\nAH prices are US Alliance medians from December 17, 2026; \"—\" means a quest reward or boss drop, \"Not listed\" means nobody was selling it.",
+   "sources": "[Wowhead WoW Forever database (item, quest and spell links)](https://www.wowhead.com/forever)\n[Timesaver: Holy Priest pre-raid BiS, enchants and consumables](https://timesaver.gg/tools/wow-forever/bis/priest/holy)\n[Timesaver: Holy Priest leveling gear 1–60](https://timesaver.gg/tools/wow-forever/leveling-gear/priest/holy)\n[Timesaver: WoW Forever dungeon loot tables](https://timesaver.gg/tools/wow-forever/dungeon-loot)\n[ConquestCapped: Holy Priest BiS](https://conquestcapped.com/guides/wow-forever/wow-forever-holy-priest-bis/)\n[ConquestCapped: Holy Priest talents](https://conquestcapped.com/guides/wow-forever/wow-forever-holy-priest-talents/)\n[ConquestCapped: Holy Priest rotation](https://conquestcapped.com/guides/wow-forever/wow-forever-holy-priest-rotation/)\n[ConquestCapped: Dungeons by level](https://conquestcapped.com/guides/wow-forever/wow-forever-dungeons-overview/)\n[ConquestCapped: Sunken Temple class quests](https://conquestcapped.com/guides/wow-forever/wow-forever-sunken-temple-class-quests/)\n[Overgear: Holy Priest guide (builds, leveling order, races, professions)](https://overgear.com/guides/wow-forever/holy-priest-how-to-play/)"
+  },
+  "gear": {
+   "20": {
+    "Head": {
+     "item": "Pristine Circlet",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Neck": {
+     "item": "Ephemeral Choker",
+     "src": "Dungeon",
+     "where": "The Hall of Thanes",
+     "boss": "Faldrim Anvilmar",
+     "dlevel": "13–18",
+     "levels": ""
+    },
+    "Shoulder": {
+     "item": "Slime-encrusted Pads",
+     "src": "Dungeon",
+     "where": "Wailing Caverns",
+     "boss": "Mutanus the Devourer",
+     "dlevel": "17–24",
+     "levels": ""
+    },
+    "Back": {
+     "item": "Spiritwraith Drape",
+     "src": "Dungeon",
+     "where": "The Hall of Thanes",
+     "boss": "Faldrim Anvilmar",
+     "dlevel": "13–18",
+     "levels": ""
+    },
+    "Chest": {
+     "item": "Bloody Apron",
+     "src": "Dungeon",
+     "where": "Shadowfang Keep",
+     "boss": "Razorclaw the Butcher",
+     "dlevel": "22–30",
+     "levels": ""
+    },
+    "Wrist": {
+     "item": "Aetherwisp Bracers",
+     "src": "Dungeon",
+     "where": "The Hall of Thanes",
+     "boss": "Faldrim Anvilmar",
+     "dlevel": "13–18",
+     "levels": ""
+    },
+    "Hands": {
+     "item": "Serpent Gloves",
+     "src": "Dungeon",
+     "where": "Wailing Caverns",
+     "boss": "Lord Serpentis",
+     "dlevel": "17–24",
+     "levels": ""
+    },
+    "Waist": {
+     "item": "Slither Cord",
+     "src": "Dungeon",
+     "where": "Wailing Caverns",
+     "boss": "Lord Pythas",
+     "dlevel": "17–24",
+     "levels": ""
+    },
+    "Legs": {
+     "item": "Ogre Loincloth",
+     "src": "Dungeon",
+     "where": "The Deadmines",
+     "boss": "Rhahk'Zor",
+     "dlevel": "17–26",
+     "levels": ""
+    },
+    "Feet": {
+     "item": "Empyrean Shoes",
+     "src": "Quest",
+     "where": "Confront Lorthuna [Zephras Isle]",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Finger 1": {
+     "item": "Minor Channeling Ring",
+     "src": "Quest",
+     "where": "WANTED: Chok'sul [Loch Modan]",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Finger 2": {
+     "item": "Lavishly Jeweled Ring",
+     "src": "Dungeon",
+     "where": "The Deadmines",
+     "boss": "Gilnid",
+     "dlevel": "17–26",
+     "levels": ""
+    },
+    "Trinket 1": {
+     "item": "Lookie's Spyglass",
+     "src": "Dungeon",
+     "where": "The Deadmines",
+     "boss": "Cookie",
+     "dlevel": "17–26",
+     "levels": ""
+    },
+    "Main Hand": {
+     "item": "Staff of Westfall",
+     "src": "Quest",
+     "where": "The Defias Brotherhood [The Deadmines]",
+     "boss": "",
+     "dlevel": "17–26",
+     "levels": ""
+    },
+    "Off Hand": {
+     "item": "— (two-handed staff)",
+     "src": "Other",
+     "where": "—",
+     "boss": "—",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Ranged": {
+     "item": "Cookie's Stirring Rod",
+     "src": "Dungeon",
+     "where": "The Deadmines",
+     "boss": "Cookie",
+     "dlevel": "17–26",
+     "levels": ""
+    }
+   },
+   "30": {
+    "Head": {
+     "item": "Blindwatcher's Sight",
+     "src": "Dungeon",
+     "where": "Shadowfang Keep",
+     "boss": "Odo the Blindwatcher",
+     "dlevel": "22–30",
+     "levels": ""
+    },
+    "Neck": {
+     "item": "Giantstone Medallion",
+     "src": "Quest",
+     "where": "Gleaning Our Future [Wetlands]",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Shoulder": {
+     "item": "Death Speaker Mantle",
+     "src": "Dungeon",
+     "where": "Razorfen Kraul",
+     "boss": "Death Speaker Jargba",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Back": {
+     "item": "Red Wool Cloak",
+     "src": "Dungeon",
+     "where": "The Stockade",
+     "boss": "Bazil Thredd",
+     "dlevel": "24–32",
+     "levels": ""
+    },
+    "Chest": {
+     "item": "Death Speaker Robes",
+     "src": "Dungeon",
+     "where": "Razorfen Kraul",
+     "boss": "Death Speaker Jargba",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Wrist": {
+     "item": "Spidertank Oilrag",
+     "src": "Dungeon",
+     "where": "Gnomeregan",
+     "boss": "Electrocutioner 6000",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Hands": {
+     "item": "Shilly Mitts",
+     "src": "Quest",
+     "where": "Gyrodrillmatic Excavationators [Gnomeregan]",
+     "boss": "",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Waist": {
+     "item": "Belt of Arugal",
+     "src": "Dungeon",
+     "where": "Shadowfang Keep",
+     "boss": "Archmage Arugal",
+     "dlevel": "22–30",
+     "levels": ""
+    },
+    "Legs": {
+     "item": "Ogre Loincloth",
+     "src": "Dungeon",
+     "where": "The Deadmines",
+     "boss": "Rhahk'Zor",
+     "dlevel": "17–26",
+     "levels": ""
+    },
+    "Feet": {
+     "item": "Glinteye Slippers",
+     "src": "Dungeon",
+     "where": "Excavation Site: Wetlands",
+     "boss": "Saltspine",
+     "dlevel": "26–31",
+     "levels": ""
+    },
+    "Finger 1": {
+     "item": "Runemender's Seal",
+     "src": "Dungeon",
+     "where": "City of Dalaran",
+     "boss": "Arcane Anomaly",
+     "dlevel": "28–33",
+     "levels": ""
+    },
+    "Finger 2": {
+     "item": "Electrocutioner Lagnut",
+     "src": "Dungeon",
+     "where": "Gnomeregan",
+     "boss": "Electrocutioner 6000",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Trinket 1": {
+     "item": "Roogug's Severed Head",
+     "src": "Dungeon",
+     "where": "Razorfen Kraul",
+     "boss": "Roogug",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Trinket 2": {
+     "item": "Worgenbane Talisman",
+     "src": "Dungeon",
+     "where": "Shadowfang Keep",
+     "boss": "Commander Springvale",
+     "dlevel": "22–30",
+     "levels": ""
+    },
+    "Main Hand": {
+     "item": "Death Speaker Scepter",
+     "src": "Dungeon",
+     "where": "Razorfen Kraul",
+     "boss": "Death Speaker Jargba",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Off Hand": {
+     "item": "Eye of Paleth",
+     "src": "Quest",
+     "where": "Cleansing the Eye [Wetlands]",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Ranged": {
+     "item": "Wand of Mana Concentration",
+     "src": "Dungeon",
+     "where": "City of Dalaran",
+     "boss": "Arcanic Enigma",
+     "dlevel": "28–33",
+     "levels": ""
+    }
+   },
+   "40": {
+    "Head": {
+     "item": "Whitemane's Chapeau",
+     "src": "Dungeon",
+     "where": "Scarlet Monastery",
+     "boss": "High Inquisitor Whitemane",
+     "dlevel": "38–46",
+     "levels": ""
+    },
+    "Neck": {
+     "item": "Glowing Eye of Mordresh",
+     "src": "Dungeon",
+     "where": "Razorfen Downs",
+     "boss": "Mordresh Fire Eye",
+     "dlevel": "37–46",
+     "levels": ""
+    },
+    "Shoulder": {
+     "item": "Inquisitor's Shawl",
+     "src": "Dungeon",
+     "where": "Scarlet Monastery",
+     "boss": "High Inquisitor Fairbanks",
+     "dlevel": "38–46",
+     "levels": ""
+    },
+    "Back": {
+     "item": "Priestess Cloak",
+     "src": "Dungeon",
+     "where": "The Drowned City",
+     "boss": "Var'Taka",
+     "dlevel": "35–40",
+     "levels": ""
+    },
+    "Chest": {
+     "item": "Civinad Robes",
+     "src": "Quest",
+     "where": "The Grand Betrayal [Gnomeregan]",
+     "boss": "",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Wrist": {
+     "item": "Spidertank Oilrag",
+     "src": "Dungeon",
+     "where": "Gnomeregan",
+     "boss": "Electrocutioner 6000",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Hands": {
+     "item": "Restorer's Fine Gloves",
+     "src": "Quest",
+     "where": "Agmond's Fate [Uldaman]",
+     "boss": "",
+     "dlevel": "41–51",
+     "levels": ""
+    },
+    "Waist": {
+     "item": "Briny Sash",
+     "src": "Dungeon",
+     "where": "The Drowned City",
+     "boss": "Captain Dreadrise",
+     "dlevel": "35–40",
+     "levels": ""
+    },
+    "Legs": {
+     "item": "Stoneweaver Leggings",
+     "src": "Dungeon",
+     "where": "Uldaman",
+     "boss": "Ironaya",
+     "dlevel": "41–51",
+     "levels": ""
+    },
+    "Feet": {
+     "item": "Library Walkers",
+     "src": "Dungeon",
+     "where": "Scarlet Monastery",
+     "boss": "Arcanist Doan",
+     "dlevel": "33–41",
+     "levels": ""
+    },
+    "Finger 1": {
+     "item": "Band of Bossman",
+     "src": "Dungeon",
+     "where": "Krol'dok Stronghold",
+     "boss": "Bossman Toof",
+     "dlevel": "40–45",
+     "levels": ""
+    },
+    "Finger 2": {
+     "item": "Band of Crimson Light",
+     "src": "Dungeon",
+     "where": "Scarlet Monastery",
+     "boss": "Herod",
+     "dlevel": "36–44",
+     "levels": ""
+    },
+    "Trinket 1": {
+     "item": "Roogug's Severed Head",
+     "src": "Dungeon",
+     "where": "Razorfen Kraul",
+     "boss": "Roogug",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Trinket 2": {
+     "item": "Worgenbane Talisman",
+     "src": "Dungeon",
+     "where": "Shadowfang Keep",
+     "boss": "Commander Springvale",
+     "dlevel": "22–30",
+     "levels": ""
+    },
+    "Main Hand": {
+     "item": "Hand of Righteousness",
+     "src": "Dungeon",
+     "where": "Scarlet Monastery",
+     "boss": "High Inquisitor Whitemane",
+     "dlevel": "38–46",
+     "levels": ""
+    },
+    "Off Hand": {
+     "item": "Orb of Lorica",
+     "src": "Quest",
+     "where": "In the Name of the Light [Scarlet Monastery]",
+     "boss": "",
+     "dlevel": "38–46",
+     "levels": ""
+    },
+    "Ranged": {
+     "item": "White Obsidian Wand",
+     "src": "Dungeon",
+     "where": "Uldaman",
+     "boss": "Obsidian Sentinel",
+     "dlevel": "41–51",
+     "levels": ""
+    }
+   },
+   "50": {
+    "Head": {
+     "item": "Whitemane's Chapeau",
+     "src": "Dungeon",
+     "where": "Scarlet Monastery",
+     "boss": "High Inquisitor Whitemane",
+     "dlevel": "38–46",
+     "levels": ""
+    },
+    "Neck": {
+     "item": "Glowing Eye of Mordresh",
+     "src": "Dungeon",
+     "where": "Razorfen Downs",
+     "boss": "Mordresh Fire Eye",
+     "dlevel": "37–46",
+     "levels": ""
+    },
+    "Shoulder": {
+     "item": "Mantle of Lost Hope",
+     "src": "Dungeon",
+     "where": "Blackrock Depths",
+     "boss": "Lord Roccor",
+     "dlevel": "52–60",
+     "levels": ""
+    },
+    "Back": {
+     "item": "Spritecaster Cape",
+     "src": "Dungeon",
+     "where": "Blackrock Depths",
+     "boss": "Houndmaster Grebmar",
+     "dlevel": "52–60",
+     "levels": ""
+    },
+    "Chest": {
+     "item": "Embrace of the Wind Serpent",
+     "src": "Dungeon",
+     "where": "The Temple of Atal'Hakkar",
+     "boss": "Shade of Hakkar",
+     "dlevel": "50–60",
+     "levels": ""
+    },
+    "Wrist": {
+     "item": "Spidertank Oilrag",
+     "src": "Dungeon",
+     "where": "Gnomeregan",
+     "boss": "Electrocutioner 6000",
+     "dlevel": "29–38",
+     "levels": ""
+    },
+    "Hands": {
+     "item": "Jumanza Grips",
+     "src": "Dungeon",
+     "where": "Zul'Farrak",
+     "boss": "Witch Doctor Zum'rah",
+     "dlevel": "44–54",
+     "levels": ""
+    },
+    "Waist": {
+     "item": "Briny Sash",
+     "src": "Dungeon",
+     "where": "The Drowned City",
+     "boss": "Captain Dreadrise",
+     "dlevel": "35–40",
+     "levels": ""
+    },
+    "Legs": {
+     "item": "Stoneweaver Leggings",
+     "src": "Dungeon",
+     "where": "Uldaman",
+     "boss": "Ironaya",
+     "dlevel": "41–51",
+     "levels": ""
+    },
+    "Feet": {
+     "item": "Vinerot Sandals",
+     "src": "Dungeon",
+     "where": "Maraudon",
+     "boss": "Razorlash",
+     "dlevel": "46–55",
+     "levels": ""
+    },
+    "Finger 1": {
+     "item": "Band of Bossman",
+     "src": "Dungeon",
+     "where": "Krol'dok Stronghold",
+     "boss": "Bossman Toof",
+     "dlevel": "40–45",
+     "levels": ""
+    },
+    "Finger 2": {
+     "item": "Band of Crimson Light",
+     "src": "Dungeon",
+     "where": "Scarlet Monastery",
+     "boss": "Herod",
+     "dlevel": "36–44",
+     "levels": ""
+    },
+    "Trinket 1": {
+     "item": "Zarla's Snack Pouch",
+     "src": "Dungeon",
+     "where": "Alcaz Prison",
+     "boss": "Blazeroar",
+     "dlevel": "48–53",
+     "levels": ""
+    },
+    "Trinket 2": {
+     "item": "Blessed Prayer Beads",
+     "src": "Quest",
+     "where": "Blood of Morphaz [Felwood]",
+     "boss": "",
+     "dlevel": "50–60",
+     "levels": ""
+    },
+    "Main Hand": {
+     "item": "Charstone Dirk",
+     "src": "Dungeon",
+     "where": "Maraudon",
+     "boss": "Princess Theradras",
+     "dlevel": "46–55",
+     "levels": ""
+    },
+    "Off Hand": {
+     "item": "Orb of Lorica",
+     "src": "Quest",
+     "where": "In the Name of the Light [Scarlet Monastery]",
+     "boss": "",
+     "dlevel": "38–46",
+     "levels": ""
+    },
+    "Ranged": {
+     "item": "Tidesong Wand",
+     "src": "Dungeon",
+     "where": "Alcaz Prison",
+     "boss": "Tidemistress Ca'zass",
+     "dlevel": "48–53",
+     "levels": ""
+    }
+   },
+   "lvl": {
+    "Main Hand": {
+     "item": "Apprentice's Spellstaff",
+     "src": "Quest",
+     "where": "Rare Books (Elwynn Forest)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "5–9"
+    },
+    "Feet": {
+     "item": "Soft Fur-lined Shoes",
+     "src": "Quest",
+     "where": "Wolves Across the Border (Elwynn Forest)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "5–9"
+    },
+    "Ranged": {
+     "item": "Dowsing Rod",
+     "src": "Quest",
+     "where": "A Magical Affront (Zephras Isle)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "5–14"
+    },
+    "Chest": {
+     "item": "Apprentice Wizard's Gown",
+     "src": "Quest",
+     "where": "WANTED: \"Hogger\" (Elwynn Forest)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "10–14"
+    },
+    "Legs": {
+     "item": "Rancher's Trousers",
+     "src": "Quest",
+     "where": "Protecting the Herd (Dun Morogh)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "10–14"
+    },
+    "Off Hand": {
+     "item": "Dwarven Tome",
+     "src": "Quest",
+     "where": "Important Heirlooms (The Hall of Thanes)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "15–19"
+    },
+    "Waist": {
+     "item": "Captain Sander's Sash",
+     "src": "Quest",
+     "where": "Captain Sander's Hidden Treasure (Westfall)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "15–19"
+    },
+    "Wrist": {
+     "item": "Bridgebreaker Bindings",
+     "src": "Other",
+     "where": "The Stockade (Kam Deepfury)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "25–29"
+    },
+    "Hands": {
+     "item": "Town Clerk's Mittens",
+     "src": "Quest",
+     "where": "Crime and Punishment (The Stockade)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "25–29"
+    },
+    "Head": {
+     "item": "Electromagnetic Gigaflux Reactivator",
+     "src": "Other",
+     "where": "Gnomeregan (Mekgineer Thermaplugg)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "35–39"
+    },
+    "Shoulder": {
+     "item": "Bloodmage Mantle",
+     "src": "Other",
+     "where": "Scarlet Monastery (Bloodmage Thalnos)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "35–39"
+    },
+    "Trinket 1": {
+     "item": "Theka's Last Breath",
+     "src": "Other",
+     "where": "Zul'Farrak (Theka the Martyr)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "45–49"
+    },
+    "Trinket 2": {
+     "item": "Thunderbrew's Boot Flask",
+     "src": "Quest",
+     "where": "Sweet Amber (Westfall)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "45–49"
+    },
+    "Finger 1": {
+     "item": "Bloodclot Band",
+     "src": "Other",
+     "where": "Blackrock Depths (Gorosh the Dervish)",
+     "boss": "",
+     "dlevel": "",
+     "levels": "55–59"
+    }
+   },
+   "bis": {
+    "Head": {
+     "item": "Mooncloth Circlet",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Neck": {
+     "item": "Animated Chain Necklace",
+     "src": "Dungeon",
+     "where": "Stratholme",
+     "boss": "Ramstein the Gorger",
+     "dlevel": "58–60",
+     "levels": ""
+    },
+    "Shoulder": {
+     "item": "Pauldrons of Conviction",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Back": {
+     "item": "Hide of the Wild",
+     "src": "Crafted",
+     "where": "Leatherworking",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Chest": {
+     "item": "Truefaith Vestments",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Wrist": {
+     "item": "Nethergeld Cuffs",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Hands": {
+     "item": "Mooncloth Gloves",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Waist": {
+     "item": "Wisdom of the Timbermaw",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Legs": {
+     "item": "Padre's Trousers",
+     "src": "Dungeon",
+     "where": "Dire Maul",
+     "boss": "Illyanna Ravenoak",
+     "dlevel": "54–60",
+     "levels": ""
+    },
+    "Feet": {
+     "item": "Swarmtender's Footpads",
+     "src": "Crafted",
+     "where": "Tailoring",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Finger 1": {
+     "item": "Fordring's Seal",
+     "src": "Quest",
+     "where": "In Dreams [Western Plaguelands]",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    },
+    "Finger 2": {
+     "item": "Band of Mending",
+     "src": "Dungeon",
+     "where": "Stratholme",
+     "boss": "Grand Crusader Dathrohan",
+     "dlevel": "58–60",
+     "levels": ""
+    },
+    "Trinket 1": {
+     "item": "Royal Seal of Eldre'Thalas",
+     "src": "Quest",
+     "where": "Holy Bologna: What the Light Won't Tell You [Dire Maul]",
+     "boss": "",
+     "dlevel": "56–60",
+     "levels": ""
+    },
+    "Trinket 2": {
+     "item": "Second Wind",
+     "src": "Dungeon",
+     "where": "Blackrock Depths",
+     "boss": "Golem Lord Argelmach",
+     "dlevel": "52–60",
+     "levels": ""
+    },
+    "Main Hand": {
+     "item": "Gift of the Elven Magi",
+     "src": "Dungeon",
+     "where": "Stratholme",
+     "boss": "Grand Crusader Dathrohan",
+     "dlevel": "58–60",
+     "levels": ""
+    },
+    "Off Hand": {
+     "item": "Tome of Divine Right",
+     "src": "Dungeon",
+     "where": "Blackrock Spire",
+     "boss": "Mor Grayhoof",
+     "dlevel": "59–60",
+     "levels": ""
+    },
+    "Ranged": {
+     "item": "Torch of Light",
+     "src": "Crafted",
+     "where": "Enchanting",
+     "boss": "",
+     "dlevel": "—",
+     "levels": ""
+    }
+   }
+  },
+  "imported": 20,
+  "codeQuests": {},
+  "codeDrops": {}
+ }
+}
