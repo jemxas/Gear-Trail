@@ -364,9 +364,24 @@ local function SendState(to, force)
     lastSent[to] = Now()
     for _, m in ipairs(queue) do if m[1] == to then m.old = true end end
     seq = (seq % 999) + 1
-    local total = math.max(1, math.ceil(#text / CHUNK))
+    -- Cut on whole letters: a piece that ends halfway through a letter like
+    -- "—" or "é" isn't valid text, and the game drops such a message, so the
+    -- guide never finished arriving.
+    local chunks, at = {}, 1
+    while at <= #text do
+        local stop = math.min(#text, at + CHUNK - 1)
+        while stop < #text and stop > at do
+            local b = string.byte(text, stop + 1)
+            if b < 128 or b >= 192 then break end   -- the next byte starts a letter
+            stop = stop - 1
+        end
+        chunks[#chunks + 1] = string.sub(text, at, stop)
+        at = stop + 1
+    end
+    if #chunks == 0 then chunks[1] = "" end
+    local total = #chunks
     for i = 1, total do
-        Send(to, "S^" .. seq .. "^" .. i .. "/" .. total .. "^" .. string.sub(text, (i - 1) * CHUNK + 1, i * CHUNK), text)
+        Send(to, "S^" .. seq .. "^" .. i .. "/" .. total .. "^" .. chunks[i], text)
     end
 end
 GT.SendState = SendState
@@ -556,6 +571,12 @@ function GT.PartyReport()
         GT.Say(string.format("Party check: %s - %s, %s.", m.name,
             h and string.format("heard %ds ago on %s (%s from %s)", math.floor(Now() - h.at), tostring(h.channel), tostring(h.kind), tostring(h.sender)) or "nothing heard yet",
             party[m.name] and "group guide received" or (DB().friends[m.name] and "friend guide only" or "no guide")))
+        local pc = pieces[m.name .. "@party"]
+        if pc then
+            local got = 0
+            for _ in pairs(pc.got) do got = got + 1 end
+            GT.Say(string.format("Party check: %s - guide arriving, %d of %d pieces so far.", m.name, got, pc.total or 0))
+        end
     end
     local names = {}
     for n, h in pairs(heard) do if not InParty(n) then names[#names + 1] = n .. " (" .. tostring(h.sender) .. ")" end end

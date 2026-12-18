@@ -2,7 +2,7 @@
 ## Title: Gear Trail (Beta)
 ## Notes: Test version of Gear Trail: full guide codes, the Guide view, and the Gear Trail window (your path, friends, group dungeon and quest plans, Config). Turn off the official Gear Trail while you test it: the beta stays off while both are on.
 ## Author: Devlin
-## Version: 1.4.0-beta13
+## Version: 1.4.0-beta14
 ## IconTexture: Interface\AddOns\GearTrailBeta\Media\IconSmall
 ## AddonCompartmentFunc: GearTrailBeta_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: GearTrailBeta_OnAddonCompartmentEnter
