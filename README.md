@@ -20,7 +20,7 @@
 
 Each guide is one **code**. This website is where you find those codes, and where anyone can make and share their own.
 
-![Finding the Paladin guide on the website](docs/find-a-guide.png)
+![Finding the Paladin guide on the website](docs/find-a-guide-2.png)
 
 ---
 
@@ -52,7 +52,7 @@ As you go, the site builds the code and checks it for you:
 - ⚠️ flags **quests it can't find**, so you can add the Wowhead link
 - ℹ️ lists **empty sections**, in case you meant to fill them in
 
-![Making a guide: the gear step and the code panel](docs/make-a-guide.png)
+![Making a guide: the gear step and the code panel](docs/make-a-guide-2.png)
 
 ---
 
