@@ -2265,6 +2265,11 @@ SlashCmdList.GEARTRAILBETA = function(text)
         if not ok then GT.Say("Run check failed: " .. tostring(err)) end
         return
     end
+    if text == "checkgroup" then
+        local ok, r = pcall(GT.CheckGroupNow)
+        GT.Say(ok and (r and "Asking your group for their guides now." or "You're not in a party.") or ("Group check failed: " .. tostring(r)))
+        return
+    end
     if text == "partycheck" then
         local ok, err = pcall(GT.PartyReport)
         if not ok then GT.Say("Party check failed: " .. tostring(err)) end

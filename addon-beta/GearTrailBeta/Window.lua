@@ -914,6 +914,23 @@ end
 -- Your groupmates along the top: name and class, or an empty spot. They share the
 -- room they're given (maxW): long notes get shorter first, then every chip gets an
 -- even share and long names end in "...", so none run under the buttons beside them.
+-- "Check group": asks everyone in the group for their guide right now.
+local CHECK_W = 120
+local function CheckButton(parent)
+    local b = Pill(parent, CHECK_W, 28)
+    b.SetLabel("Check group")
+    b:SetScript("OnClick", function()
+        if not (GT.CheckGroupNow and GT.CheckGroupNow()) then
+            b.SetLabel("No group"); b.Pick(false, true)
+        else
+            b.SetLabel("Checking..."); b.Pick(true)
+        end
+        local function back() b.SetLabel("Check group"); b.Pick(false); Refresh() end
+        if C_Timer and C_Timer.After then C_Timer.After(4, back) end
+    end)
+    return b
+end
+
 local function PartyChips(f, y, maxW)
     local chips = {}
     local GAP = 8
@@ -2265,10 +2282,11 @@ end
 
 panes.dungeons = {
     build = function(f)
-        f.party = PartyChips(f, 0, CW - 110 - 6 - 150 - 12)   -- clear of the two buttons on the right
-        GT.DungeonsPartyChips = function() return f.party, CW - 110 - 6 - 150 - 12 end
+        f.party = PartyChips(f, 0, CW - 110 - 6 - 150 - 6 - CHECK_W - 12)   -- clear of the three buttons on the right
+        GT.DungeonsPartyChips = function() return f.party, CW - 110 - 6 - 150 - 6 - CHECK_W - 12 end
         f.segRun = Pill(f, 110, 28); f.segRun.SetLabel("Current run"); f.segRun:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
         f.segOver = Pill(f, 150, 28); f.segOver.SetLabel("Dungeons overview"); f.segOver:SetPoint("RIGHT", f.segRun, "LEFT", -6, 0)
+        f.check = CheckButton(f); f.check:SetPoint("RIGHT", f.segOver, "LEFT", -6, 0)
         f.segRun:SetScript("OnClick", function() runView = true; Refresh() end)
         f.segOver:SetScript("OnClick", function() runView = false; Refresh() end)
         f.title = Txt(f, "title", CW); f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -42); f.title:SetTextColor(unpack(PAPER_TITLE))
@@ -2310,7 +2328,7 @@ panes.dungeons = {
         local showRun = runView
         if showRun == nil then showRun = inside ~= nil end
         f.segRun.Pick(showRun); f.segOver.Pick(not showRun)
-        Nav(f.segOver); Nav(f.segRun)
+        Nav(f.check); Nav(f.segOver); Nav(f.segRun)
         -- A map for the dungeon you're in, when the game has one.
         local mapData = showRun and inside and GT.Opt("runMap") and GT.DungeonMap and GT.DungeonMap(runD and runD.name or inside, runD and runD.bossOrder) or nil
         local withMap = mapData ~= nil
@@ -2409,7 +2427,8 @@ end
 
 panes.quests = {
     build = function(f)
-        f.party = PartyChips(f, 0)
+        f.party = PartyChips(f, 0, CW - CHECK_W - 12)
+        f.check = CheckButton(f); f.check:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
         f.title = Txt(f, "title", CW); f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -42); f.title:SetTextColor(unpack(PAPER_TITLE))
         f.title:SetText("Gear quests for your group")
         f.desc = Txt(f, "small", CW); f.desc:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4); f.desc:SetTextColor(unpack(PAPER_TEXT))
@@ -2434,6 +2453,7 @@ panes.quests = {
         local size = #people
         local plan = GT.PlanQuests(people)
         f.party.Set(people)
+        Nav(f.check)
         local cv = f.cv
         cv.Reset(); f.rows.Reset()
         f.track:Hide(); f.map:Hide(); f.r = nil

@@ -372,7 +372,18 @@ local function Send(to, msg, text)
     -- Every message starts with your character name ("@Name@"): WoW Forever
     -- doesn't always label add-on messages with the plain character name, so
     -- the group couldn't match them to you.
-    queue[#queue + 1] = { to, "@" .. Me() .. "#" .. MyGUID() .. "@" .. msg, text = text, kind = string.sub(msg, 1, 2) }
+    local m = { to, "@" .. Me() .. "#" .. MyGUID() .. "@" .. msg, text = text, kind = string.sub(msg, 1, 2) }
+    if to == "PARTY" then
+        -- Your group comes first: group messages go ahead of whispers to friends,
+        -- so a long line of friend updates (at login, say) doesn't hold up the group.
+        local at = #queue + 1
+        for i = 1, #queue do
+            if queue[i][1] ~= "PARTY" and not (i == 1 and sending) then at = i; break end
+        end
+        table.insert(queue, at, m)
+    else
+        queue[#queue + 1] = m
+    end
     if not sending then sending = true; Pump() end
 end
 GT.FriendsSend = Send
@@ -491,6 +502,21 @@ local function CheckSoon()
     end
 end
 GT.GroupCheckSoon = CheckSoon
+-- The "Check group" button and /gtbeta checkgroup: ask everyone for their guide
+-- now, by character name too, then keep checking for the next half minute.
+-- Returns false when there's no group to check.
+function GT.CheckGroupNow()
+    local ms = PartyMembers()
+    if #ms == 0 then return false end
+    for k in pairs(lastAsked) do lastAsked[k] = nil end
+    SayHello("PARTY")
+    for _, m in ipairs(ms) do
+        if not (GT.PartyState and GT.PartyState(m.name)) then AskFor(m.name) end
+    end
+    SendState("PARTY", true)
+    CheckSoon()
+    return true
+end
 do
     local t, acc, since = CreateFrame("Frame"), 0, 0
     t:SetScript("OnUpdate", function(_, dt)
