@@ -472,6 +472,25 @@ local function GroupCheck(full)
     if full then Send("PARTY", "V^" .. Hash(MyState())) end
 end
 GT.GroupCheck = GroupCheck
+-- You joined a group, someone joined yours, or you came out of a loading screen:
+-- check the group right away, then a few more times over the next half minute,
+-- since names and the party channel can take a moment to be ready.
+local soonID = 0
+local function CheckSoon()
+    soonID = soonID + 1
+    local id = soonID
+    for k in pairs(lastAsked) do lastAsked[k] = nil end
+    for _, sec in ipairs({ 1, 4, 10, 25 }) do
+        local function go()
+            if id ~= soonID then return end   -- a newer change started its own checks
+            if not GT.Opt("shareGroup") or #PartyMembers() == 0 then return end
+            SayHello("PARTY")
+            GroupCheck(true)
+        end
+        if C_Timer and C_Timer.After then C_Timer.After(sec, go) elseif sec == 1 then go() end
+    end
+end
+GT.GroupCheckSoon = CheckSoon
 do
     local t, acc, since = CreateFrame("Frame"), 0, 0
     t:SetScript("OnUpdate", function(_, dt)
@@ -760,6 +779,7 @@ for _, e in ipairs({ "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE", "BN_F
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 ev:RegisterEvent("GROUP_ROSTER_UPDATE")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
 ev:RegisterEvent("QUEST_TURNED_IN")
 ev:RegisterEvent("QUEST_ACCEPTED")
 ev:RegisterEvent("QUEST_REMOVED")
@@ -793,6 +813,9 @@ ev:SetScript("OnEvent", function(_, event, ...)
             if not list[name] then wasOnline[name] = false; known[name] = nil end
         end
         Redraw()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- After a loading screen or /reload: check the group again.
+        if #PartyMembers() > 0 then CheckSoon() end
     elseif event == "GROUP_ROSTER_UPDATE" then
         -- Someone new in the group: say hello so they send their guide (and get yours).
         local now, new = {}, false
@@ -802,7 +825,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
         end
         for name in pairs(party) do if not now[name] then party[name] = nil end end
         wasParty = now
-        if new and GT.Opt("shareGroup") then SayHello("PARTY") end
+        if new then CheckSoon() end
         Redraw()
     elseif event == "QUEST_TURNED_IN" or event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" or event == "PLAYER_LEVEL_UP" then
         Dirty()
