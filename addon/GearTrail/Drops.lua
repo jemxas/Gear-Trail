@@ -11,6 +11,7 @@
 --     toasts pop up (above the chat window) with a sound, so you know to roll Need.
 
 local _, ns = ...
+if ns.off then return end
 local GT = ns.GT
 
 local LABEL = "Gear Trail tracked item"
@@ -32,16 +33,28 @@ local function Edges(f, size)
     e[4]:SetPoint("TOPRIGHT"); e[4]:SetPoint("BOTTOMRIGHT"); e[4]:SetWidth(size)
 end
 
+-- Recolours a mark in the tag colour picked in Config.
+local function Paint(m)
+    GOLD[1], GOLD[2], GOLD[3] = GT.TagRGB()
+    if m.fill then m.fill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], m.gtFillA or 0.08) end
+    for _, e in ipairs(m.gtEdges or {}) do e:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.95) end
+    if m.tag and m.tag.gtEdges then for _, e in ipairs(m.tag.gtEdges) do e:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.95) end end
+    if m.text then m.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    if m.title then m.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+end
+GT.PaintMark = Paint
+
 local function Mark(host, kind)
     local m = host.gtMark
-    if m then return m end
+    if m then Paint(m); return m end
     m = CreateFrame("Frame", nil, host)
     m:SetAllPoints(host)
     m:SetFrameLevel((host:GetFrameLevel() or 1) + 8)
     m:EnableMouse(false)
     m.fill = m:CreateTexture(nil, "OVERLAY", nil, 6)
     m.fill:SetAllPoints()
-    m.fill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], kind == "row" and 0.10 or 0.06)
+    m.gtFillA = kind == "row" and 0.10 or 0.06
+    m.fill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], m.gtFillA)
     Edges(m, 2)
     if kind == "roll" then
         -- A tag sitting on the roll's top edge.
@@ -64,6 +77,7 @@ local function Mark(host, kind)
         m.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
     host.gtMark = m
+    Paint(m)
     return m
 end
 
@@ -94,6 +108,11 @@ function GT.MarkJournalRow(row, itemID)
     if type(row) ~= "table" or not row.CreateTexture then return false end
     itemID = tonumber(itemID)
     journalRows[row] = itemID or false
+    if not GT.Opt("journalTags") then
+        if row.gtMark then row.gtMark:Hide() end
+        if row.gtHave then row.gtHave:Hide() end
+        return false
+    end
     local want, owned = false, false
     if itemID then want, owned = GT.IsGuideItem(itemID, RowName(row, itemID)) end
     -- An owned guide item: no gold, no tag, just a small green "Have it".
@@ -304,7 +323,7 @@ function GT.ShowAlert(item, what)
         a.icon = a:CreateTexture(nil, "ARTWORK")
         a.icon:SetSize(36, 36)
         a.icon:SetPoint("LEFT", a, "LEFT", 10, 0)
-        a.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01")
+        a.icon:SetTexture("Interface\\AddOns\\GearTrail\\Media\\Icon")
         a.title = a:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         a.title:SetPoint("TOPLEFT", a.icon, "TOPRIGHT", 10, -1)
         a.title:SetPoint("RIGHT", a, "RIGHT", -10, 0)
@@ -322,9 +341,18 @@ function GT.ShowAlert(item, what)
     -- then the game's ChatAlertFrame on top of chat, then the chat window
     -- itself, and if none of those exist, the bottom left of the screen.
     a:ClearAllPoints()
-    if not GT.PlaceLikeToast(a) then
+    -- Where it goes is picked in Config: the toast spot, above chat, or a spot you dragged it to.
+    local spot, pt = GT.Opt("alertSpot"), GearTrailDB and GearTrailDB.alertPoint
+    local placed = false
+    if spot == "custom" and type(pt) == "table" and pt[1] then
+        placed = pcall(a.SetPoint, a, pt[1], UIParent, pt[2] or pt[1], pt[3] or 0, pt[4] or 0)
+    elseif spot == "chat" and ChatFrame1 then
+        placed = pcall(a.SetPoint, a, "BOTTOMLEFT", ChatFrame1, "TOPLEFT", 0, 34)
+    end
+    if not placed and not GT.PlaceLikeToast(a) then
         a:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 260)
     end
+    Paint(a)
     a.title:SetText(LABEL .. " - " .. (what or "Roll Need!"))
     a.text:SetText(item or "")
     if a.SetAlpha then a:SetAlpha(1) end
@@ -332,7 +360,7 @@ function GT.ShowAlert(item, what)
     local token = {}
     alertToken = token
     if C_Timer and C_Timer.After then
-        C_Timer.After(ALERT_TIME, function()
+        C_Timer.After(tonumber(GT.Opt("alertTime")) or ALERT_TIME, function()
             if alertToken ~= token then return end
             if UIFrameFadeOut then
                 UIFrameFadeOut(a, 1, 1, 0)
@@ -354,12 +382,48 @@ local function Alert(rollID, r)
     else
         text = LABEL .. " dropped: " .. item .. ". Roll Need!"
     end
-    GT.Say(text)
-    if s.rollAlert then
-        pcall(GT.ShowAlert, item, r.canNeed == false and "You can't roll Need on it." or "Roll Need!")
-        if PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
+    -- Groupmates whose guides want it too (Config: Co-op).
+    local others = GT.GroupNeeders and GT.GroupNeeders(r.itemID, r.name) or {}
+    if #others > 0 and GT.Opt("whoNeeds") then
+        text = text .. " Also needed by " .. table.concat(others, ", ") .. "."
+    end
+    if GT.Opt("chatLines") then GT.Say(text) end
+    if GT.Opt("alert") then
+        local what = r.canNeed == false and "You can't roll Need on it." or "Roll Need!"
+        if #others > 0 and GT.Opt("clashWarn") then what = what .. " " .. table.concat(others, ", ") .. " want" .. (#others == 1 and "s" or "") .. " it too." end
+        pcall(GT.ShowAlert, item, what)
+        if GT.Opt("sound") and PlaySound and SOUNDKIT and SOUNDKIT.RAID_WARNING then pcall(PlaySound, SOUNDKIT.RAID_WARNING) end
     end
 end
+
+-- Party chat: when a drop is on your gear guide (and you don't have it yet), one
+-- line in party (or instance / raid) chat says you need it, like
+-- "Gear Trail: Jemxas needs [Sporid Cape]." so the whole group knows who should roll
+-- Need, even people without Gear Trail (Config: Co-op). Everyone's Gear Trail only
+-- ever speaks for its own player, so there's nothing to coordinate and no doubles:
+-- if it's on two guides, two people each post their own line.
+local CHAT_TAG = "Gear Trail:"
+local posted = {}   -- roll id -> posted
+local function Short(n) return (tostring(n or ""):gsub("%-.*$", "")) end
+local function GroupChannel()
+    if IsInRaid and IsInRaid() then return "RAID" end
+    return GT.GroupChannel and GT.GroupChannel() or "PARTY"
+end
+function GT.LootChatLine(link, name, who)
+    if not who or who == "" then return nil end
+    return CHAT_TAG .. " " .. who .. " needs " .. (link or ("[" .. (name or "?") .. "]")) .. "."
+end
+local function PostLoot(rollID, link, name)
+    if not (GT.Opt("partyLoot") and IsInGroup and IsInGroup()) then return false end
+    local key = rollID or (link or name)
+    if posted[key] then return false end
+    local line = GT.LootChatLine(link, name, Short(UnitName and UnitName("player")))
+    if not line then return false end
+    posted[key] = true
+    if SendChatMessage then pcall(SendChatMessage, line, GroupChannel()) end
+    return true
+end
+GT.PostLoot = PostLoot
 
 function GT.OnLootRoll(rollID)
     rollID = tonumber(rollID)
@@ -373,9 +437,11 @@ function GT.OnLootRoll(rollID)
     local itemID = type(link) == "string" and tonumber(string.match(link, "item:(%d+)")) or nil
     if type(name) ~= "string" and type(link) == "string" then name = string.match(link, "%[(.-)%]") end
     local want, owned = GT.IsGuideItem(itemID, name)
+    -- On your guide and not yours yet: say so in party chat.
+    if want and not owned then pcall(PostLoot, rollID, link, name) end
     if owned then
         -- No tag, box or sound for owned items: just one chat line.
-        GT.Say((link or ("[" .. (name or "?") .. "]")) .. " dropped. You already own it.")
+        if GT.Opt("chatLines") then GT.Say((link or ("[" .. (name or "?") .. "]")) .. " dropped. You already own it.") end
         return false
     end
     if not want then return false end

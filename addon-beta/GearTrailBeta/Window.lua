@@ -2847,9 +2847,14 @@ local function Build()
     local icon = head:CreateTexture(nil, "ARTWORK"); icon:SetSize(32, 32); icon:SetPoint("LEFT", head, "LEFT", 16, 0)
     icon:SetTexture("Interface\\AddOns\\GearTrailBeta\\Media\\Icon")   -- the Gear Trail badge
     local title = Txt(head, "title"); title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 2); title:SetText("Gear Trail")
-    local tag = Box(CreateFrame("Frame", nil, head)); tag:SetSize(44, 18); tag.Paint(C.none, C.line)
+    -- The version, from the .toc (e.g. 1.4.0, or 1.4.0-beta23 in the beta), in a small box after the title.
+    local tag = Box(CreateFrame("Frame", nil, head)); tag.Paint(C.none, C.line)
     tag:SetPoint("LEFT", title, "RIGHT", 8, 0)
-    local tagText = Txt(tag, "small"); tagText:SetPoint("CENTER", tag, "CENTER", 0, 0); tagText:SetText("BETA")
+    local tagText = Txt(tag, "small"); tagText:SetPoint("CENTER", tag, "CENTER", 0, 0)
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local okV, ver = pcall(function() return meta and meta(ADDON, "Version") end)
+    tagText:SetText("v" .. ((okV and ver) or "?"))
+    tag:SetSize(math.max(44, (tagText:GetStringWidth() or 0) + 16), 18)
     win.sub = Txt(head, "small"); win.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
     local close = Btn(head, "X", 30, 30); close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
     close:SetScript("OnClick", function() win:Hide() end)

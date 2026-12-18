@@ -87,13 +87,21 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Gear Trail add-on | 1.3.1 | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.3.1) |
+| Gear Trail add-on | 1.4.0 (The Co-op Update) | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.0) |
 | Website | 1.1.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.1.0) |
-| Gear Trail beta: The Co-op Update (test version) | 1.4.0-beta11 | [Beta release post](https://github.com/jemxas/Gear-Trail/releases/tag/beta-v1.4.0-beta11) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.4.0: The Co-op Update
+- **The Gear Trail window:** your gear path by milestone (20, 30, 40, 50, best in slot), the Guide, Friends, your group's Dungeons and Quests plans, and Config. Opens from `/gtrail menu`, the Window button, the minimap button or a key you set.
+- **Full guides in game:** GT2 codes bring the whole guide (overview, leveling tips, gear, combat, professions, misc), shown section by section in the quest log and the window.
+- **Co-op:** friends and groupmates with Gear Trail share their guides and progress. The window suggests dungeons and quests most of your group needs, warns about need clashes, and loot warnings say who else needs a drop.
+- **Every guide built in:** groups on the website's guides sync almost instantly. The Sync button asks your group right away.
+- **Dungeon runs:** the current run's bosses in order with who needs each drop, a dungeon map (with the Dungeon Journal add-on) and an optional mini map.
+- **More:** a minimap button, keybinds and controller combos for every page, settings under Options > AddOns, the version shown in the window, and new commands (`/gtrail help` lists them).
+- Your codes and settings from 1.3 carry over.
 
 #### Website 1.1.0
 - **New look:** the site now matches the Gear Trail window in the game: a gold-framed window, a brown title bar with page tabs, a parchment page, and dark cards with gold corner scroll-work.

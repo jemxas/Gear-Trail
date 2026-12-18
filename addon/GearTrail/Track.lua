@@ -11,6 +11,7 @@
 -- None of these are protected calls, so Track works in a fight too.
 
 local _, ns = ...
+if ns.off then return end
 local GT = ns.GT
 
 GT.tracked = nil   -- quest id being pointed at
@@ -98,8 +99,15 @@ function GT.Track(r)
         local text = label .. ": " .. (g.name or "quest giver")
         local shown = {}
         if nativePin(g.map, g.x, g.y) then shown[#shown + 1] = "map pin" end
-        if foreverRoutes(g.map, g.x, g.y, text) then shown[#shown + 1] = "Forever Routes arrow" end
-        if tomtom(g.map, g.x, g.y, text) then shown[#shown + 1] = "TomTom" end
+        -- The arrow picked in Config; the other one stands in if it isn't installed.
+        local arrow = GT.Opt and GT.Opt("arrow") or "routes"
+        if arrow == "routes" then
+            if foreverRoutes(g.map, g.x, g.y, text) then shown[#shown + 1] = "Forever Routes arrow"
+            elseif tomtom(g.map, g.x, g.y, text) then shown[#shown + 1] = "TomTom" end
+        elseif arrow == "tomtom" then
+            if tomtom(g.map, g.x, g.y, text) then shown[#shown + 1] = "TomTom"
+            elseif foreverRoutes(g.map, g.x, g.y, text) then shown[#shown + 1] = "Forever Routes arrow" end
+        end
         local where = string.format("%s, %s (%.1f, %.1f)", g.name or "Quest giver", g.zone or "?", g.x * 100, g.y * 100)
         if #shown > 0 then
             say(label .. ": " .. where .. " - " .. table.concat(shown, ", ") .. ".")
@@ -187,4 +195,24 @@ function GT.ShowOnMap(r)
     end
     if not (C_Map and C_Map.OpenWorldMap) then return false end
     return (pcall(C_Map.OpenWorldMap, map))
+end
+
+-- Picking up the tracked quest takes its arrow and map pin away: they led to
+-- the quest giver, and you're done there. Handing in a tracked quest does the
+-- same. (The game's QUEST_ACCEPTED gives the quest's ID, and on older clients
+-- its log index first, so both are looked at.)
+do
+    local ev = CreateFrame("Frame")
+    ev:RegisterEvent("QUEST_ACCEPTED")
+    ev:RegisterEvent("QUEST_TURNED_IN")
+    ev:SetScript("OnEvent", function(_, event, a, b)
+        local id = GT.tracked
+        if not id then return end
+        if a ~= id and b ~= id then return end
+        GT.Untrack()
+        if event == "QUEST_ACCEPTED" then
+            say("Picked up the tracked quest; its arrow is cleared.")
+        end
+        if GT.RefreshWindow then pcall(GT.RefreshWindow) end
+    end)
 end

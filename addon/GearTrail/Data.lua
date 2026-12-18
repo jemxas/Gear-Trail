@@ -13,9 +13,71 @@
 -- instead of throwing errors.
 
 local _, ns = ...
+
 local GT = {}
 ns.GT = GT
+
+-- "Secret" values: WoW Forever's newer game client hides some values from add-ons
+-- (chat text, unit names and more, mostly in dungeons and fights). They can't be
+-- read, compared or used as keys, and trying is a Lua error. These tell them apart.
+function GT.IsSecret(v)
+    if v == nil then return false end
+    if type(issecretvalue) == "function" then
+        local ok, sec = pcall(issecretvalue, v)
+        return not ok or sec == true
+    end
+    return false
+end
+-- A plain string Gear Trail may use, or nil for a hidden one.
+function GT.Plain(v)
+    if GT.IsSecret(v) or type(v) ~= "string" then return nil end
+    local ok, copy = pcall(string.format, "%s", v)   -- fails on anything still protected
+    if not ok or type(copy) ~= "string" then return nil end
+    return copy
+end
 _G.GearTrail = GT
+
+-- Settings (the window's Config tab). Stored in GearTrailDB.opts; anything
+-- not set yet uses its default, so "Reset to default" just empties the table.
+GT.OPT_DEFAULTS = {
+    -- Display
+    tipBanner = true, tipGlow = true, journalTags = true, tagColor = "gold", alertSpot = "toast", padHints = true, runMap = true, runRoute = true, miniMapAsk = true, partyLoot = true,
+    -- Behavior
+    alert = true, sound = true, alertTime = 8, chatLines = true, arrow = "routes", ownedShow = true,
+    -- Co-op
+    shareGroup = true, shareFriends = true, clashWarn = true, whoNeeds = true, friendsFeed = true, padTabs = true,
+}
+GT.TAG_COLORS = { gold = { 1, 0.84, 0.1 }, blue = { 0.35, 0.7, 1 }, purple = { 0.75, 0.5, 1 } }
+local function Opts()
+    GearTrailDB = type(GearTrailDB) == "table" and GearTrailDB or {}
+    local db = GearTrailDB
+    db.opts = type(db.opts) == "table" and db.opts or {}
+    -- The loot warning switch used to live at the top level (/gtrail alerts).
+    if db.rollAlert ~= nil and db.opts.alert == nil then db.opts.alert = db.rollAlert end
+    return db.opts
+end
+function GT.Opt(key)
+    local v = Opts()[key]
+    if v == nil then v = GT.OPT_DEFAULTS[key] end
+    return v
+end
+function GT.SetOpt(key, value)
+    Opts()[key] = value
+    if key == "alert" then GearTrailDB.rollAlert = value end
+    if GT.OnOptChanged then pcall(GT.OnOptChanged, key, value) end
+end
+function GT.ResetOpts()
+    GearTrailDB = type(GearTrailDB) == "table" and GearTrailDB or {}
+    GearTrailDB.opts = {}
+    GearTrailDB.rollAlert = nil
+    GearTrailDB.alertPoint = nil
+    if GT.OnOptChanged then pcall(GT.OnOptChanged, "reset") end
+end
+-- The tag colour picked in Config, as r, g, b.
+function GT.TagRGB()
+    local c = GT.TAG_COLORS[GT.Opt("tagColor")] or GT.TAG_COLORS.gold
+    return c[1], c[2], c[3]
+end
 
 GT.CONTRACT = 1
 GT.CODE_TAG = "GT1"
@@ -47,12 +109,15 @@ function GT.Parse(code)
     -- WoW edit boxes double a pasted "|"; line breaks can come along from a doc.
     code = string.gsub(code, "||", "|")
     code = string.gsub(code, "[\r\n\t]", "")
+    -- Links copied from a doc ("[Scholomance](https://...)") keep just their words:
+    -- the game can't open them, and a dungeon's name has to match the dungeon.
+    code = string.gsub(code, "%[([^%[%]]-)%]%(%a+://[^%)%s]*%)", "%1")
     code = trim(code)
     if code == "" then return nil, "Paste a Gear Trail code first." end
     local parts = split(code, "~")
     local head = split(parts[1], "^")
-    if head[1] ~= GT.CODE_TAG then
-        return nil, "That isn't a Gear Trail code. It should start with " .. GT.CODE_TAG .. "^"
+    if head[1] ~= "GT1" and head[1] ~= "GT2" then
+        return nil, "That isn't a Gear Trail code. It should start with GT1^ or GT2^"
     end
     local guide = {
         title = trim(head[2]) ~= "" and trim(head[2]) or "Gear Trail guide",
@@ -60,11 +125,46 @@ function GT.Parse(code)
         entries = {},
         drops = {},
         code = code,
+        format = head[1] == "GT2" and 2 or 1,
+        -- Full guide codes (GT2) also carry the guide itself.
+        madeBy = head[1] == "GT2" and trim(head[4]) or "",
+        updated = head[1] == "GT2" and trim(head[5]) or "",
+        text = {},   -- section key -> text, line breaks written as " // "
+        gear = {},   -- { bracket, slot, item, source, where, boss, questID, itemID, level }
     }
     local seen, seenDrop = {}, {}
+    local BRACKET_LEVEL = { lvl = 10, ["20"] = 20, ["30"] = 30, ["40"] = 40, ["50"] = 50, bis = 55 }
     for i = 2, #parts do
         local f = split(parts[i], "^")
         local id = tonumber(f[1])
+        local key = string.match(f[1] or "", "^#(%w+)$")
+        if guide.format == 2 and key then
+            -- A text section: #key^text
+            guide.text[key] = trim(table.concat(f, "^", 2))
+        elseif guide.format == 2 and f[1] == "G" then
+            -- A gear row: G^bracket^slot^item^source^where^boss^questID^itemID^level
+            local g = {
+                bracket = trim(f[2]), slot = trim(f[3]), item = trim(f[4] or ""), source = trim(f[5] or ""),
+                where = trim(f[6] or ""), boss = trim(f[7] or ""),
+                questID = tonumber(f[8]) or 0, itemID = tonumber(f[9]) or 0,
+            }
+            g.level = tonumber(f[10]) or BRACKET_LEVEL[g.bracket] or 0
+            if g.item ~= "" then
+                guide.gear[#guide.gear + 1] = g
+                -- Quests and dungeon drops work exactly as in a GT1 code.
+                if g.source == "Quest" and g.questID > 0 and not seen[g.questID] then
+                    seen[g.questID] = true
+                    local zone = string.match(g.where, "%(([^)]*)%)%s*$") or ""
+                    local qname = trim(string.gsub(g.where, "%s*%([^)]*%)%s*$", ""))
+                    if string.find(qname, "wowhead", 1, true) or tonumber(qname) then qname = "" end
+                    guide.entries[#guide.entries + 1] = { id = g.questID, level = g.level, item = g.item, zone = zone, name = qname, note = "" }
+                elseif g.source == "Dungeon" and not seenDrop[string.lower(g.item)] then
+                    seenDrop[string.lower(g.item)] = true
+                    guide.drops[#guide.drops + 1] = { itemID = g.itemID, level = g.level, item = g.item, dungeon = g.where, boss = g.boss }
+                end
+            end
+        end
+        if guide.format == 2 then id = nil end
         -- A dungeon drop: D<item ID>^level^item^dungeon^boss (item ID 0 when unknown).
         local dropID = string.match(f[1] or "", "^D(%d+)$")
         local dropName = trim(f[3] or "")
@@ -89,7 +189,7 @@ function GT.Parse(code)
             }
         end
     end
-    if #guide.entries == 0 and #guide.drops == 0 then return nil, "That code has no quests or dungeon drops in it." end
+    if #guide.entries == 0 and #guide.drops == 0 and next(guide.text) == nil then return nil, "That code has no quests or dungeon drops in it." end
     return guide
 end
 
@@ -443,4 +543,28 @@ function GT.Sort(guide)
     table.sort(out.later, function(a, b) return lvl(a) < lvl(b) end)
     table.sort(out.done, function(a, b) return a.entry.level < b.entry.level end)
     return out
+end
+
+-- A tooltip for a button Gear Trail adds (Add-on Build Standards, Tooltips): a
+-- gold title, then white lines for what it does ("Left-click: ..."), then grey
+-- details. It sits beside the button, on the side with more room, and goes
+-- as soon as the mouse or the controller leaves. Never replaces a script the
+-- button already has for hovering.
+function GT.ButtonTip(btn, title, lines, details)
+    if not (btn and btn.HookScript) then return end
+    btn:HookScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        local cx = self.GetCenter and select(1, self:GetCenter())
+        local mid = UIParent and select(1, UIParent:GetCenter())
+        local right = type(cx) == "number" and type(mid) == "number"
+            and cx * self:GetEffectiveScale() > mid * UIParent:GetEffectiveScale()
+        GameTooltip:SetOwner(self, right and "ANCHOR_LEFT" or "ANCHOR_RIGHT")
+        GameTooltip:SetText(title, 1, 0.82, 0)
+        for _, l in ipairs(lines or {}) do GameTooltip:AddLine(l, 1, 1, 1, true) end
+        for _, l in ipairs(details or {}) do GameTooltip:AddLine(l, 0.8, 0.8, 0.8, true) end
+        GameTooltip:Show()
+    end)
+    btn:HookScript("OnLeave", function(self)
+        if GameTooltip and GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+    end)
 end
