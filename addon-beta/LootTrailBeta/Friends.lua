@@ -1,6 +1,6 @@
--- Gear Trail (Beta): sharing with friends and your group.
+-- Loot Trail (Beta): sharing with friends and your group.
 --
--- People who also have Gear Trail (Beta) share their guide through hidden add-on
+-- People who also have Loot Trail (Beta) share their guide through hidden add-on
 -- messages (nothing shows in chat):
 --   * their level, class and guide title, and which quest they're tracking;
 --   * what their guide wants at each milestone (20, 30, 40, 50, pre-raid) and
@@ -50,8 +50,8 @@ local function DB()
     return s
 end
 local function CharDB()
-    GearTrailBetaCharDB = type(GearTrailBetaCharDB) == "table" and GearTrailBetaCharDB or {}
-    local c = GearTrailBetaCharDB
+    LootTrailBetaCharDB = type(LootTrailBetaCharDB) == "table" and LootTrailBetaCharDB or {}
+    local c = LootTrailBetaCharDB
     c.owned = type(c.owned) == "table" and c.owned or {}         -- guide item IDs already counted as yours
     return c
 end
@@ -670,7 +670,7 @@ local function CheckSoon()
     end
 end
 GT.GroupCheckSoon = CheckSoon
--- The Sync button and /gtbeta sync: ask everyone for their guide now, then keep
+-- The Sync button and /ltbeta sync: ask everyone for their guide now, then keep
 -- checking for the next half minute. Returns false when there's no group.
 --
 -- Debounced: while a sync is running (and for a few seconds after it ends),
@@ -757,7 +757,7 @@ local party = {}    -- groupmate name -> what they sent (not saved)
 local pieces = {}   -- sender .. channel -> { seq, got = { [i] = text }, total }
 
 local labelOf = {}   -- the game's sender label -> the groupmate it belongs to (learned from character IDs)
-local heard = {}     -- name -> { at, channel, kind } of the last Gear Trail message (for /gtbeta partycheck)
+local heard = {}     -- name -> { at, channel, kind } of the last Loot Trail message (for /ltbeta partycheck)
 local function OnMessage(prefix, text, channel, sender)
     if not IS_PREFIX[prefix] or type(text) ~= "string" then return end
     -- The name the sender put in the message is their real character name;
@@ -874,7 +874,7 @@ local function OnMessage(prefix, text, channel, sender)
 end
 GT.FriendsOnMessage = OnMessage
 
--- What a groupmate sent, by name (nil if they haven't, or don't have Gear Trail).
+-- What a groupmate sent, by name (nil if they haven't, or don't have Loot Trail).
 -- A groupmate's guide: what they sent the group, or, for a friend, what they
 -- last sent you directly (the group's copy can lag or be off in settings).
 function GT.PartyState(name)
@@ -890,7 +890,7 @@ HeldHash = function(name)
     return st and st.hash or nil
 end
 
--- /gtbeta partycheck: who's in the group, and what Gear Trail heard from each.
+-- /ltbeta partycheck: who's in the group, and what Loot Trail heard from each.
 function GT.PartyReport()
     local ms = PartyMembers()
     if #ms == 0 then GT.Say("Party check: you're not in a party" .. ((IsInRaid and IsInRaid()) and " (raids aren't used)." or ".")) return end

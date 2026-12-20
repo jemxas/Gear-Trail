@@ -1,0 +1,23 @@
+<Bindings>
+	<Binding name="LOOTTRAILBETA_TOGGLE" header="LOOTTRAILBETA" category="ADDONS">
+		LootTrailBeta_Toggle()
+	</Binding>
+	<Binding name="LOOTTRAILBETA_PATH" category="ADDONS">
+		LootTrailBeta_Toggle("path")
+	</Binding>
+	<Binding name="LOOTTRAILBETA_GUIDE" category="ADDONS">
+		LootTrailBeta_Toggle("guide")
+	</Binding>
+	<Binding name="LOOTTRAILBETA_FRIENDS" category="ADDONS">
+		LootTrailBeta_Toggle("friends")
+	</Binding>
+	<Binding name="LOOTTRAILBETA_GROUP" category="ADDONS">
+		LootTrailBeta_Toggle("dungeons")
+	</Binding>
+	<Binding name="LOOTTRAILBETA_QUESTS" category="ADDONS">
+		LootTrailBeta_Toggle("quests")
+	</Binding>
+	<Binding name="LOOTTRAILBETA_CONFIG" category="ADDONS">
+		LootTrailBeta_Toggle("config")
+	</Binding>
+</Bindings>

@@ -1,16 +1,16 @@
--- Gear Trail (Beta): the pieces every one of our add-ons has (Add-on Build
+-- Loot Trail (Beta): the pieces every one of our add-ons has (Add-on Build
 -- Standards): a minimap button, a settings page under Options > AddOns with
 -- tabs (General, Co-op, Display, Keybinds, About), the add-on check, and the
--- standard slash commands. The Gear Trail window keeps its own look (an agreed
+-- standard slash commands. The Loot Trail window keeps its own look (an agreed
 -- exception); everything here uses the game's own fonts, colours and frames.
 
 local ADDON, ns = ...
 if ns.off then return end
 local GT = ns.GT
 
-local NAME = "Gear Trail (Beta)"
+local NAME = "Loot Trail (Beta)"
 local BRAND = "|cff7fd1ff"          -- the add-on's colour, as in its chat lines
-local ICON = "Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall"   -- the Gear Trail badge
+local ICON = "Interface\\AddOns\\LootTrailBeta\\Media\\IconSmall"   -- the Loot Trail badge
 local GOLD, WHITE, GREY, DIM = { 1, 0.82, 0 }, { 1, 1, 1 }, { 0.8, 0.8, 0.8 }, { 0.7, 0.7, 0.7 }
 local GOOD, BAD = { 0.2, 1, 0.2 }, { 1, 0.25, 0.25 }
 
@@ -28,7 +28,7 @@ local function Loaded(addon)
 end
 local VERSION = Meta(ADDON, "Version") or "?"
 
--- Add-ons Gear Trail works with. None is required: without one, only what
+-- Add-ons Loot Trail works with. None is required: without one, only what
 -- needs it switches off (no message), and the About tab shows it as missing.
 local OPTIONAL = {
     { "Questie", "Quest giver spots for Track and Show on map" },
@@ -41,8 +41,8 @@ local OPTIONAL = {
 }
 
 local function DB()
-    GearTrailBetaDB = type(GearTrailBetaDB) == "table" and GearTrailBetaDB or {}
-    local d = GearTrailBetaDB
+    LootTrailBetaDB = type(LootTrailBetaDB) == "table" and LootTrailBetaDB or {}
+    local d = LootTrailBetaDB
     d.minimap = type(d.minimap) == "table" and d.minimap or { angle = 200, hide = false }
     return d
 end
@@ -68,7 +68,7 @@ local function OpenSettings() end   -- set below
 
 local function BuildMini()
     if mini or not Minimap then return end
-    mini = CreateFrame("Button", "GearTrailBetaMinimapButton", Minimap)
+    mini = CreateFrame("Button", "LootTrailBetaMinimapButton", Minimap)
     mini:SetSize(31, 31)
     mini:SetFrameStrata("MEDIUM")
     mini:SetFrameLevel(8)
@@ -97,7 +97,7 @@ local function BuildMini()
     mini:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText(BRAND .. NAME .. "|r")
-        GameTooltip:AddLine("Left-click: open the Gear Trail window", 1, 1, 1)
+        GameTooltip:AddLine("Left-click: open the Loot Trail window", 1, 1, 1)
         GameTooltip:AddLine("Right-click: open settings", 1, 1, 1)
         GameTooltip:AddLine("Drag: move around the minimap", 1, 1, 1)
         GameTooltip:Show()
@@ -203,13 +203,13 @@ end
 -- one keyboard key and one controller button. Both the Options page and the window's
 -- Config > Keybinds use these helpers. Keys the game or Windows keeps can't be picked.
 local BIND = {
-    { "GEARTRAILBETA_TOGGLE", "Open or close the Gear Trail window" },
-    { "GEARTRAILBETA_PATH", "Open My Gear Trail Path" },
-    { "GEARTRAILBETA_GUIDE", "Open the Guide" },
-    { "GEARTRAILBETA_FRIENDS", "Open Friends" },
-    { "GEARTRAILBETA_GROUP", "Open Dungeons (Current group)" },
-    { "GEARTRAILBETA_QUESTS", "Open Quests (Current group)" },
-    { "GEARTRAILBETA_CONFIG", "Open Config" },
+    { "LOOTTRAILBETA_TOGGLE", "Open or close the Loot Trail window" },
+    { "LOOTTRAILBETA_PATH", "Open My Loot Trail Path" },
+    { "LOOTTRAILBETA_GUIDE", "Open the Guide" },
+    { "LOOTTRAILBETA_FRIENDS", "Open Friends" },
+    { "LOOTTRAILBETA_GROUP", "Open Dungeons (Current group)" },
+    { "LOOTTRAILBETA_QUESTS", "Open Quests (Current group)" },
+    { "LOOTTRAILBETA_CONFIG", "Open Config" },
 }
 GT.BINDS = BIND
 local RESERVED = { ESCAPE = true, PRINTSCREEN = true, UNKNOWN = true }
@@ -243,11 +243,11 @@ end
 local function Pretty(k) return k and (GetBindingText and GetBindingText(k, "KEY_") or k) or nil end
 
 -- Controller combos of 2 or 3 buttons (hold the first ones, press the last). The game's bindings
--- can't do these, so Gear Trail watches the controller itself. Saved as "HOLD+PRESS" or "HOLD+HOLD+PRESS".
+-- can't do these, so Loot Trail watches the controller itself. Saved as "HOLD+PRESS" or "HOLD+HOLD+PRESS".
 local function Combos()
-    GearTrailBetaDB = GearTrailBetaDB or {}
-    GearTrailBetaDB.combos = GearTrailBetaDB.combos or {}
-    return GearTrailBetaDB.combos
+    LootTrailBetaDB = LootTrailBetaDB or {}
+    LootTrailBetaDB.combos = LootTrailBetaDB.combos or {}
+    return LootTrailBetaDB.combos
 end
 -- The buttons of a combo in order: the held ones first, the pressed one last.
 local function ComboParts(c)
@@ -327,7 +327,7 @@ local function Finish(full)
     local was = GetBindingAction and GetBindingAction(full) or ""
     if was ~= "" and was ~= action then
         local nameOf = _G["BINDING_NAME_" .. was] or was
-        GT.Say(Pretty(full) .. " used to " .. string.lower(nameOf) .. ". It now does this Gear Trail action.")
+        GT.Say(Pretty(full) .. " used to " .. string.lower(nameOf) .. ". It now does this Loot Trail action.")
     end
     local kb, pad = Keys(action)
     local old = (c.kind == "pad") and pad or kb
@@ -379,7 +379,7 @@ local function OnKey(key)
     if catching.kind ~= "key" then return end
     local action = GetBindingAction and GetBindingAction(key) or ""
     if RESERVED[key] or (type(action) == "string" and (action:find("^MOVE") or action:find("^TURN") or action:find("^STRAFE"))) then
-        Cancel("That key can't be used for Gear Trail. Pick another.")
+        Cancel("That key can't be used for Loot Trail. Pick another.")
         return
     end
     Finish(Mods() .. key)
@@ -450,15 +450,15 @@ end
 function GT.BindBusy() return catching ~= nil end
 
 -- Watching for combos: hold the first button, then press the second.
-local ACTION_PAGE = { GEARTRAILBETA_TOGGLE = false, GEARTRAILBETA_PATH = "path", GEARTRAILBETA_GUIDE = "guide",
-    GEARTRAILBETA_FRIENDS = "friends", GEARTRAILBETA_GROUP = "dungeons", GEARTRAILBETA_QUESTS = "quests",
-    GEARTRAILBETA_CONFIG = "config" }
+local ACTION_PAGE = { LOOTTRAILBETA_TOGGLE = false, LOOTTRAILBETA_PATH = "path", LOOTTRAILBETA_GUIDE = "guide",
+    LOOTTRAILBETA_FRIENDS = "friends", LOOTTRAILBETA_GROUP = "dungeons", LOOTTRAILBETA_QUESTS = "quests",
+    LOOTTRAILBETA_CONFIG = "config" }
 local wasDown = {}
 -- While the first button(s) of a combo are held, its last button is taken over so it
 -- does nothing else: a hidden do-nothing button gets it (an override binding). Let go
 -- and the button is back to normal. Bindings can't change in a fight, so in combat the
 -- last button still does its own job too (overrides are dropped as the fight starts).
-local sink = CreateFrame("Button", "GearTrailBetaComboSink", UIParent)
+local sink = CreateFrame("Button", "LootTrailBetaComboSink", UIParent)
 sink:Hide()
 local owner = CreateFrame("Frame")
 local applied = {}      -- button -> true while taken over
@@ -472,7 +472,7 @@ local function ApplyOverrides(want)
     if not (SetOverrideBindingClick and ClearOverrideBindings) then return end
     if InCombatLockdown and InCombatLockdown() then return end
     ClearOverrideBindings(owner)
-    for b in pairs(want) do SetOverrideBindingClick(owner, true, b, "GearTrailBetaComboSink") end
+    for b in pairs(want) do SetOverrideBindingClick(owner, true, b, "LootTrailBetaComboSink") end
     applied = want
 end
 GT.ComboOverrides = function() return applied end
@@ -497,7 +497,7 @@ function GT.ComboTick(down)
             if holding then want[p] = true end
             if holding and down[p] and not wasDown[p] then
                 local page = ACTION_PAGE[action]
-                if page ~= nil and GearTrailBeta_Toggle then GearTrailBeta_Toggle(page or nil) end
+                if page ~= nil and LootTrailBeta_Toggle then LootTrailBeta_Toggle(page or nil) end
             end
         end
     end
@@ -542,7 +542,7 @@ local function KeybindsPage(page)
     end
     local note = Font(page, "GameFontDisableSmall", DIM)
     note:SetPoint("TOPLEFT", page, "TOPLEFT", 16, y - 4)
-    note:SetText("The same actions are in the game's Key Bindings under AddOns, and in the Gear Trail window under Config > Keybinds.")
+    note:SetText("The same actions are in the game's Key Bindings under AddOns, and in the Loot Trail window under Config > Keybinds.")
     sync = function()
         for _, r in ipairs(rows) do r[1]:SetText(GT.BindText(r[2])) end
         if GT.RefreshWindow then pcall(GT.RefreshWindow) end
@@ -575,12 +575,12 @@ local function AboutPage(page)
     y = y - 6
     line("Slash commands", "GameFontNormal", GOLD)
     for _, c in ipairs({
-        { "/gtbeta", "Paste a guide code (or open the Gear Trail tab)" },
-        { "/gtbeta menu", "Open the Gear Trail window" },
-        { "/gtbeta config", "Open settings" },
-        { "/gtbeta minimap", "Show or hide the minimap button" },
-        { "/gtbeta status", "Version and add-on check" },
-        { "/gtbeta help", "List every command" },
+        { "/ltbeta", "Paste a guide code (or open the Loot Trail tab)" },
+        { "/ltbeta menu", "Open the Loot Trail window" },
+        { "/ltbeta config", "Open settings" },
+        { "/ltbeta minimap", "Show or hide the minimap button" },
+        { "/ltbeta status", "Version and add-on check" },
+        { "/ltbeta help", "List every command" },
     }) do
         line("|cffffd100" .. c[1] .. "|r  " .. c[2], "GameFontHighlightSmall", WHITE, 24)
     end
@@ -606,7 +606,7 @@ end
 
 local function BuildPanel()
     if panel then return panel end
-    panel = CreateFrame("Frame", "GearTrailBetaOptions", UIParent)
+    panel = CreateFrame("Frame", "LootTrailBetaOptions", UIParent)
     panel.name = NAME
     panel:Hide()
     local title = Font(panel, "GameFontNormalLarge", GOLD)
@@ -632,13 +632,13 @@ local function BuildPanel()
     end
     OptionsPage(pages.general, "behavior", function(page, y)
         local open = CreateFrame("Button", nil, page, "UIPanelButtonTemplate")
-        open:SetSize(200, 24); open:SetText("Open the Gear Trail window")
+        open:SetSize(200, 24); open:SetText("Open the Loot Trail window")
         open:SetPoint("TOPLEFT", page, "TOPLEFT", 16, y - 4)
         open:SetScript("OnClick", function()
             if SettingsPanel and SettingsPanel.IsShown and SettingsPanel:IsShown() and HideUIPanel then HideUIPanel(SettingsPanel) end
             if GT.ToggleWindow then GT.ToggleWindow(nil, true) end
         end)
-        GT.ButtonTip(open, "Gear Trail window", { "Left-click: open the Gear Trail window." })
+        GT.ButtonTip(open, "Loot Trail window", { "Left-click: open the Loot Trail window." })
         return y - 34
     end)
     OptionsPage(pages.coop, "coop")
@@ -649,7 +649,7 @@ local function BuildPanel()
         cb.Sync = function() cb:SetChecked(not DB().minimap.hide) end
         local l = Font(page, "GameFontHighlight", WHITE); l:SetPoint("TOPLEFT", page, "TOPLEFT", 44, y - 1); l:SetText("Minimap button")
         local d = Font(page, "GameFontDisableSmall", GREY); d:SetPoint("TOPLEFT", l, "BOTTOMLEFT", 0, -3)
-        d:SetText("The round Gear Trail button on the edge of the minimap. Also /gtbeta minimap.")
+        d:SetText("The round Loot Trail button on the edge of the minimap. Also /ltbeta minimap.")
         ctls[#ctls + 1] = cb
         return y - 44
     end)
@@ -684,8 +684,8 @@ local KNOWN = { [""] = true, alerts = true, partycheck = true, checkgroup = true
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
     guide = true, list = true }
 local HELP = {
-    { "", "paste a guide code, or open the Gear Trail tab" },
-    { " menu", "open the Gear Trail window" },
+    { "", "paste a guide code, or open the Loot Trail tab" },
+    { " menu", "open the Loot Trail window" },
     { " friends / group / quests / path", "open that page of the window" },
     { " config", "open the window's settings" },
     { " guide / list", "show the guide, or the gear list" },
@@ -693,7 +693,7 @@ local HELP = {
     { " dungeonmap", "open the dungeon mini map (inside a dungeon)" },
     { " sync", "ask your group for their guides right now (same as the Sync button)" },
     { " resetrun", "clear the bosses marked done this run" },
-    { " blocked", "show what the game blocked Gear Trail from, if anything" },
+    { " blocked", "show what the game blocked Loot Trail from, if anything" },
     { " status", "version and add-on check" },
     { " alerts", "turn the loot roll warning on or off" },
     { " clear", "stop tracking" },
@@ -709,13 +709,13 @@ function GT.SlashStandard(text)
     if text == "minimap" then
         local on = DB().minimap.hide
         GT.SetMinimapShown(on)
-        GT.Say(on and "Minimap button shown." or "Minimap button hidden. /gtbeta minimap brings it back.")
+        GT.Say(on and "Minimap button shown." or "Minimap button hidden. /ltbeta minimap brings it back.")
         return true
     end
     if text == "settings" or text == "options" then OpenSettings() return true end
     if text == "help" or not (KNOWN[text] or text:match("^mapcheck ")) then
         GT.Say("Commands:")
-        for _, h in ipairs(HELP) do GT.Say("/gtbeta" .. h[1] .. " - " .. h[2]) end
+        for _, h in ipairs(HELP) do GT.Say("/ltbeta" .. h[1] .. " - " .. h[2]) end
         return true
     end
     return false
@@ -729,18 +729,18 @@ ev:SetScript("OnEvent", function()
     pcall(BuildPanel)
 end)
 
--- When the game blocks Gear Trail ------------------------------------------------------
--- "GearTrailBeta has been blocked from an action only available to the Blizzard UI":
--- the game doesn't say which action in that box, but it tells add-ons. Gear Trail
--- says it in chat and keeps the last ten (with what you were doing) for /gtbeta blocked.
+-- When the game blocks Loot Trail ------------------------------------------------------
+-- "LootTrailBeta has been blocked from an action only available to the Blizzard UI":
+-- the game doesn't say which action in that box, but it tells add-ons. Loot Trail
+-- says it in chat and keeps the last ten (with what you were doing) for /ltbeta blocked.
 local blockWatch = CreateFrame("Frame")
 blockWatch:RegisterEvent("ADDON_ACTION_BLOCKED")
 blockWatch:RegisterEvent("ADDON_ACTION_FORBIDDEN")
 blockWatch:SetScript("OnEvent", function(_, event, who, func)
     if who ~= ADDON then return end
-    GearTrailBetaDB = GearTrailBetaDB or {}
-    GearTrailBetaDB.blocked = GearTrailBetaDB.blocked or {}
-    local list = GearTrailBetaDB.blocked
+    LootTrailBetaDB = LootTrailBetaDB or {}
+    LootTrailBetaDB.blocked = LootTrailBetaDB.blocked or {}
+    local list = LootTrailBetaDB.blocked
     local inside = GT.InstanceName and GT.InstanceName() or nil
     local logOpen = (QuestMapFrame and QuestMapFrame.IsVisible and QuestMapFrame:IsVisible()) and true or false
     local winOpen = GT.WindowFrame and GT.WindowFrame() and GT.WindowFrame():IsShown() or false
@@ -754,10 +754,10 @@ blockWatch:SetScript("OnEvent", function(_, event, who, func)
         inside = inside, questLog = logOpen, window = winOpen, miniMap = mini, miniAsk = ask,
     })
     while #list > 10 do table.remove(list) end
-    GT.Say("The game blocked Gear Trail from: " .. tostring(func) .. " (" .. list[1].kind .. "). Type /gtbeta blocked to see it again.")
+    GT.Say("The game blocked Loot Trail from: " .. tostring(func) .. " (" .. list[1].kind .. "). Type /ltbeta blocked to see it again.")
 end)
 function GT.BlockedReport()
-    local list = GearTrailBetaDB and GearTrailBetaDB.blocked or {}
+    local list = LootTrailBetaDB and LootTrailBetaDB.blocked or {}
     if #list == 0 then GT.Say("Nothing blocked yet.") return end
     for i, b in ipairs(list) do
         if i > 5 then break end

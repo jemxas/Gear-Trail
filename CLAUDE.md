@@ -1,7 +1,10 @@
-# Gear Trail repo: notes for Claude
+# Loot Trail repo: notes for Claude
 
-This repo holds the Gear Trail website (index.html, app.js, style.css, tools/),
-the guides (guides/), and the Gear Trail add-on (addon/).
+The add-on was called Gear Trail until 1.5 (renamed because another add-on on
+CurseForge already had that name). The repo and website address still say Gear-Trail.
+
+This repo holds the Loot Trail website (index.html, app.js, style.css, tools/),
+the guides (guides/), and the Loot Trail add-on (addon/).
 
 ## Releases: only when Jemxas says an update is final
 
@@ -10,7 +13,7 @@ as a release. Don't push unfinished add-on or website changes to main, and
 don't make a release on your own. When he says a version is final:
 
 1. **Match the repo.** Commit the finished files and push them to main:
-   - Add-on: the whole add-on folder goes in `addon/` (e.g. `addon/GearTrail/`
+   - Add-on: the whole add-on folder goes in `addon/` (e.g. `addon/LootTrail/`
      with its .toc). Update the version in the .toc.
    - Website: index.html, app.js, style.css, tools/ and anything else it uses.
 2. **Update the README.** In the "Versions" section, set the current add-on
@@ -20,21 +23,21 @@ don't make a release on your own. When he says a version is final:
    Claude sessions can't create releases through the API, so the
    "Publish release" workflow does it:
    - Add-on: `releases/addon-vX.Y.Z.md`, which becomes tag `addon-vX.Y.Z`,
-     title `Gear Trail add-on X.Y.Z`.
+     title `Loot Trail add-on X.Y.Z`.
    - Website: `releases/site-vX.Y.Z.md`, which becomes tag `site-vX.Y.Z`,
-     title `Gear Trail website X.Y.Z`.
+     title `Loot Trail website X.Y.Z`.
    - The file's text is the release description, word for word. Use the
      same text as the Discord release post when there is one (his
-     "Gear Trail X.Y.Z release post" doc). Otherwise, plain notes for
+     "Loot Trail X.Y.Z release post" doc). Otherwise, plain notes for
      players.
    - One release per part. If both changed, add two files.
 4. **Downloadable zip (add-on only).** The same workflow zips `addon/` and
-   attaches `GearTrail-X.Y.Z.zip`. Check the release has it.
+   attaches `LootTrail-X.Y.Z.zip` (named after the add-on folder). Check the release has it.
 5. Check the release with `gh api repos/jemxas/Gear-Trail/releases/tags/<tag>`
    and tell Jemxas it's up, with its link.
 6. **CurseForge (full add-on releases only, never betas).** The same workflow
    uploads the zip to CurseForge with the notes as the changelog, once the
-   `CF_API_KEY` secret is set and `addon/GearTrail/GearTrail.toc` has
+   `CF_API_KEY` secret is set and `addon/LootTrail/LootTrail.toc` has
    `## X-Curse-Project-ID: <id>`. If the run warns that no game version
    matched, set the repo variable `CF_GAME_VERSIONS` to WoW Forever's
    CurseForge game version ID. Check the workflow log says it uploaded.
@@ -44,9 +47,9 @@ don't make a release on your own. When he says a version is final:
 
 ## Beta
 
-The test version lives in `addon-beta/GearTrailBeta/`. A notes file
+The test version lives in `addon-beta/LootTrailBeta/`. A notes file
 `releases/beta-vX.md` (X = the beta .toc's Version, e.g. 1.4.0-beta1) makes a
-pre-release titled `Gear Trail beta X` with `GearTrailBeta-X.zip` attached.
+pre-release titled `Loot Trail beta X` with `LootTrailBeta-X.zip` attached.
 Betas go up when Jemxas asks for them; they aren't final releases.
 
 Version numbers: bump the last number for fixes, the middle one for new

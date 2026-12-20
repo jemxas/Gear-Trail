@@ -1,7 +1,7 @@
 # Publishes a release for each notes file in releases/ that doesn't have one yet.
 # The file name is the tag: releases/addon-v1.3.1.md or releases/site-v1.0.0.md.
 # The file's text is the release description, word for word.
-# Add-on releases also get GearTrail-<version>.zip, made from the addon/ folder.
+# Add-on releases also get <AddonFolder>-<version>.zip (LootTrail-1.5.0.zip), made from the addon/ folder.
 # If a release already exists but has no zip, the zip is attached when the
 # add-on's .toc Version matches that release (e.g. after adding addon/ files).
 # Only add a notes file once Jemxas says the update is final.
@@ -63,7 +63,7 @@ jobs:
             meta="$(VERSION="$version" IDS="$ids" NOTES="$notes" python3 -c '
           import json, os
           print(json.dumps({"changelog": open(os.environ["NOTES"], encoding="utf-8").read(), "changelogType": "markdown",
-                            "displayName": "Gear Trail " + os.environ["VERSION"], "releaseType": "release",
+                            "displayName": "Loot Trail " + os.environ["VERSION"], "releaseType": "release",
                             "gameVersions": [int(x) for x in os.environ["IDS"].split(",") if x.strip()]}))
           ')"
             if curl -sS -f -H "X-Api-Token: $CF_API_KEY" --form-string "metadata=$meta" -F "file=@$zip" \
@@ -80,17 +80,17 @@ jobs:
           # Manual run: send an add-on release that's already on GitHub to CurseForge.
           cf_only="${{ github.event.inputs.curseforge_version }}"
           if [ -n "$cf_only" ]; then
-            gh release download "addon-v$cf_only" --pattern "GearTrail-$cf_only.zip" --clobber
-            cf_upload "$cf_only" "GearTrail-$cf_only.zip" "releases/addon-v$cf_only.md"
+            gh release download "addon-v$cf_only" --pattern "*-$cf_only.zip" --clobber
+            cf_upload "$cf_only" "$(ls ./*-"$cf_only".zip | head -1 | xargs basename)" "releases/addon-v$cf_only.md"
             exit 0
           fi
           for f in releases/*.md; do
             tag="$(basename "$f" .md)"
             pre=""
             case "$tag" in
-              addon-v*) title="Gear Trail add-on ${tag#addon-v}" ;;
-              site-v*)  title="Gear Trail website ${tag#site-v}" ;;
-              beta-v*)  title="Gear Trail beta ${tag#beta-v}"; pre="--prerelease" ;;
+              addon-v*) title="Loot Trail add-on ${tag#addon-v}" ;;
+              site-v*)  title="Loot Trail website ${tag#site-v}" ;;
+              beta-v*)  title="Loot Trail beta ${tag#beta-v}"; pre="--prerelease" ;;
               *) echo "::warning::Skipping $f: name must start with addon-v, site-v or beta-v"; continue ;;
             esac
             if gh release view "$tag" >/dev/null 2>&1; then
@@ -110,7 +110,7 @@ jobs:
             # Beta releases: a pre-release, zipped from addon-beta/ when its .toc version matches.
             if [[ "$tag" == beta-v* ]]; then
               version="${tag#beta-v}"
-              zip_name="GearTrailBeta-$version.zip"
+              zip_name="$(basename "$(ls -d addon-beta/*/ | head -1)")-$version.zip"
               if gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx "$zip_name"; then continue; fi
               toc_version="$(grep -h '^## Version:' addon-beta/*/*.toc 2>/dev/null | head -1 | sed 's/## Version:[[:space:]]*//' | tr -d '\r')"
               if [ "$toc_version" != "$version" ]; then
@@ -124,7 +124,7 @@ jobs:
             fi
             [[ "$tag" == addon-v* ]] || continue
             version="${tag#addon-v}"
-            zip_name="GearTrail-$version.zip"
+            zip_name="$(basename "$(ls -d addon/*/ | head -1)")-$version.zip"
             if gh release view "$tag" --json assets --jq '.assets[].name' | grep -qx "$zip_name"; then
               continue
             fi
