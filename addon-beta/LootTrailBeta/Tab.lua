@@ -727,12 +727,12 @@ PasteHeads = function()
             local g = codes[n] and GT.Parse(codes[n])
             -- Both boxes always show. Spec 2's is ready for when the character has dual spec.
             local label = "Spec " .. n .. ": "
+            -- Spec 2 can be filled before dual spec is unlocked, with a warning.
+            local warn = (n == 2 and not two) and "\n|cffffa040! Dual spec isn't unlocked yet: this guide is used once you learn dual spec at your class trainer.|r" or ""
             if g then
-                pb.head:SetText(label .. "|cff6fcf7fLoaded|r " .. (g.title or "a guide"))
-            elseif n == 2 and not two then
-                pb.head:SetText(label .. "|cff9d9d9dNothing pasted yet (used once you have dual spec)|r")
+                pb.head:SetText(label .. "|cff6fcf7fLoaded|r " .. (g.title or "a guide") .. warn)
             else
-                pb.head:SetText(label .. "|cff9d9d9dNothing pasted yet|r")
+                pb.head:SetText(label .. "|cff9d9d9dNothing pasted yet|r" .. warn)
             end
             pb.head:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
             local show = true
@@ -1017,7 +1017,8 @@ local function BuildPage(parent)
         local head = Text(importPanel, "small")
         head:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, gap)
         head:SetPoint("RIGHT", importPanel, "RIGHT", 0, 0)
-        head:SetWordWrap(false)
+        head:SetWordWrap(true)
+        head:SetJustifyH("LEFT")
         local boxBg = CreateFrame("Frame", nil, importPanel)
         boxBg:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -4)
         boxBg:SetPoint("RIGHT", importPanel, "RIGHT", 0, 0)
