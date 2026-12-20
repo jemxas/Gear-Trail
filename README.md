@@ -62,11 +62,11 @@ As you go, the site builds the code and checks it for you:
 
 When your guide is ready, open the **Submit your guide** step on the site:
 
-1. Press **Download guide file**.
-2. Press **Open GitHub upload page**, sign in to GitHub (it's free), and drag the file in.
-3. Press **Propose changes**, then **Create pull request**. GitHub makes your own copy of this project for it automatically.
+1. Press **Publish guide**. It copies your guide and opens a "Publish a guide" page on GitHub (sign in if it asks; it's free).
+2. Click in the box, paste, and press **Create**.
+3. Gear Trail checks it automatically. If it passes, it's on the site in a minute or two with **"Made by"** and your name, and it comes built into the add-on with the next weekly update. If something needs fixing, a reply on that page says what.
 
-Jemxas looks it over, and once it's approved it shows up on the site with **"Made by"** and your name. To update a guide you made, submit a new file with the same name.
+To update a guide you made, publish it again with the same name, from the same GitHub account.
 
 ---
 
@@ -90,7 +90,7 @@ The website always has the newest list.
 | Part | Current version | Download |
 | --- | --- | --- |
 | Gear Trail add-on | 1.4.1 (The Co-op Update) | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.1) |
-| Website | 1.1.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.1.0) |
+| Website | 1.2.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.2.0) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
@@ -108,6 +108,12 @@ Each finished update gets a post on the [Releases](https://github.com/jemxas/Gea
 - **Dungeon runs:** the current run's bosses in order with who needs each drop, a dungeon map (with the Dungeon Journal add-on) and an optional mini map.
 - **More:** a minimap button, keybinds and controller combos for every page, settings under Options > AddOns, the version shown in the window, and new commands (`/gtrail help` lists them).
 - Your codes and settings from 1.3 carry over.
+
+#### Website 1.2.0
+- **Publish guide:** submit a finished guide straight from the website. It's checked automatically and goes live without waiting for review.
+- **Search by creator** in the All guides list.
+- **Finds every item:** the prompt for Claude asks for Wowhead links, and the site matches items and quests by link, ID, exact name, tidied name or a close match for small typos.
+- **Item not found?** Paste the item's Wowhead link or ID in the box under it.
 
 #### Website 1.1.0
 - **New look:** the site now matches the Gear Trail window in the game: a gold-framed window, a brown title bar with page tabs, a parchment page, and dark cards with gold corner scroll-work.
