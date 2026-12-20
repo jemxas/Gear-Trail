@@ -22,7 +22,7 @@ Each guide is one **code**. This website is where you find those codes, and wher
 
 **How it was made:** I built Loot Trail with Claude AI, but I've had a heavy hand in it myself: playtesting it, making sure everything runs properly, and coming up with ideas for fixing problems along the way.
 
-![Finding the Paladin guide on the website](docs/find-a-guide-2.png)
+![Finding the Paladin guide on the website](docs/find-a-guide-3.png)
 
 ---
 
@@ -54,7 +54,7 @@ As you go, the site builds the code and checks it for you:
 - ⚠️ flags **quests it can't find**, so you can add the Wowhead link
 - ℹ️ lists **empty sections**, in case you meant to fill them in
 
-![Making a guide: the gear step and the code panel](docs/make-a-guide-2.png)
+![Making a guide: the gear step and the code panel](docs/make-a-guide-3.png)
 
 ---
 
