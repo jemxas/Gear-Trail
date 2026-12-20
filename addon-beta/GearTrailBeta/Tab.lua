@@ -812,6 +812,25 @@ local function UseSlot(n, why)
     end
 end
 GT.UseSpecGuide = UseSlot
+-- The eye: peek at the other spec's guide, or back. Without dual spec, or with
+-- nothing pasted for the other spec, it only says so.
+local function PeekOther()
+    local codes, c = Slots()
+    local now = ActiveSpec()
+    if c.slot ~= now then UseSlot(now); return true end   -- back from a peek
+    local other = (now == 1) and 2 or 1
+    if SpecCount() < 2 and not codes[other] then
+        GT.Say("No dual spec enabled: this character has one specialization.")
+        return false
+    end
+    if not codes[other] then
+        GT.Say("No guide for spec " .. other .. " yet. Paste one in its box (Paste code).")
+        return false
+    end
+    UseSlot(other)
+    return true
+end
+GT.PeekOtherSpec = PeekOther
 -- "Peeking spec 2: " in front of a guide's name while the other spec's guide shows.
 function GT.PeekTag()
     local codes, c = Slots()
@@ -847,13 +866,10 @@ local function SpecName(n)
 end
 UpdateSpecButton = function()
     if not specBtn then return end
-    local two = SpecCount() > 1 or (Slots()[2] ~= nil)
-    specBtn:SetShown(two)
-    if two then
-        local _, c = Slots()
-        -- Lit gold while peeking at the other spec's guide.
-        specBtn:SetPeeking(c.slot ~= ActiveSpec())
-    end
+    specBtn:Show()
+    local _, c = Slots()
+    -- Lit gold while peeking at the other spec's guide.
+    specBtn:SetPeeking(c.slot ~= ActiveSpec())
 end
 
 -- The page (inside the journal, or in its own window) ---------------------------
@@ -888,18 +904,20 @@ local function BuildPage(parent)
     -- Dual spec: the eye peeks at the other spec's guide (and back).
     specBtn = GT.EyeButton(page)
     specBtn:SetPoint("RIGHT", win, "LEFT", -8, 0)
-    specBtn:SetScript("OnClick", function()
-        local _, c = Slots()
-        UseSlot(c.slot == 1 and 2 or 1)
-    end)
+    specBtn:SetScript("OnClick", function() PeekOther() end)
     specBtn:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
         local _, c0 = Slots()
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
         GameTooltip:SetText(c0.slot == ActiveSpec() and "Peek other specialization" or "Back to your specialization")
         local _, c = Slots()
+        if SpecCount() < 2 and not Slots()[2] then
+            GameTooltip:AddLine("No dual spec enabled.", 0.75, 0.68, 0.55)
+            GameTooltip:Show()
+            return
+        end
         for n = 1, 2 do
-            local nm = SpecName(n) or "no guide yet"
+            local nm = SpecName(n) or "no information yet"
             local tag = (n == ActiveSpec()) and " (active spec)" or ""
             local r, g, b = 0.75, 0.68, 0.55
             if n == c.slot then r, g, b = 1, 0.82, 0.3 end
@@ -1969,9 +1987,7 @@ PadButton("GearTrailBetaPadPrevTab", function() if blizzActive then BlizzLeave()
 PadButton("GearTrailBetaPadNextTab", function() if not blizzActive then BlizzEnter() end end)
 PadButton("GearTrailBetaPadWindow", function() GT.OpenWindowFromLog() end)
 -- Dual spec: the left stick click peeks at the other spec's guide (and back).
-PadButton("GearTrailBetaPadPeek", function()
-    if specBtn and specBtn:IsShown() then specBtn:Click() end
-end)
+PadButton("GearTrailBetaPadPeek", function() PeekOther() end)
 PadButton("GearTrailBetaPadGuide", function()
     if not guide then return end
     guideMode = not guideMode

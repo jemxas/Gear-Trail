@@ -1541,11 +1541,7 @@ panes.guide = {
         -- Dual spec: the eye peeks at the other spec's guide (and back).
         f.eye = GT.EyeButton(f.head, 30)
         f.eye:SetPoint("RIGHT", f.paste, "LEFT", -8, 0)
-        f.eye:SetScript("OnClick", function()
-            local _, c = GT.SpecSlots()
-            GT.UseSpecGuide(c.slot == 1 and 2 or 1)
-            Refresh()
-        end)
+        f.eye:SetScript("OnClick", function() if GT.PeekOtherSpec() then Refresh() end end)
         GT.ButtonTip(f.eye, "Peek other specialization", { "Left-click: show your other spec's guide, or go back." },
             { "Gear Trail switches guides by itself when you change spec." })
         f.tabs = {}
@@ -1569,8 +1565,7 @@ panes.guide = {
         f.title:SetText(g and (GT.PeekTag() .. g.title) or "Guide")
         local codes, c = GT.SpecSlots()
         local two = GT.SpecCount() > 1 or codes[2] ~= nil
-        f.eye:SetShown(two)
-        if two then f.eye:SetPeeking(c.slot ~= GT.ActiveSpec()); Nav(f.eye) end
+        f.eye:SetPeeking(two and c.slot ~= GT.ActiveSpec()); Nav(f.eye)
         local by = {}
         if g and (g.madeBy or "") ~= "" then by[#by + 1] = "Made by " .. g.madeBy end
         if g and (g.updated or "") ~= "" then by[#by + 1] = "updated " .. g.updated end
