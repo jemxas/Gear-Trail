@@ -1,13 +1,13 @@
 name: Publish a guide
-description: Publish a Gear Trail guide from the website. Checked automatically, then added to the guide list.
+description: Publish a Loot Trail guide from the website. Checked automatically, then added to the guide list.
 title: "Guide: "
 labels: ["guide-submission"]
 body:
   - type: markdown
     attributes:
       value: |
-        The Gear Trail website copied your guide for you. Click in the box below and paste it (Ctrl+V), then press **Create**.
-        Gear Trail checks it in a minute or two. If it passes, it goes straight into the guide list. If not, a reply here says what to fix.
+        The Loot Trail website copied your guide for you. Click in the box below and paste it (Ctrl+V), then press **Create**.
+        Loot Trail checks it in a minute or two. If it passes, it goes straight into the guide list. If not, a reply here says what to fix.
   - type: textarea
     id: guide
     attributes:

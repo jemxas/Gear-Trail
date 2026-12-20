@@ -1,4 +1,4 @@
-/* Gear Trail guides: find a guide, or make one and get its Gear Trail code.
+/* Loot Trail guides: find a guide, or make one and get its Loot Trail code.
    Plain browser JavaScript, no build step. Everything runs on the page. */
 (function () {
   'use strict';
@@ -12,7 +12,7 @@
     Druid: ['Balance', 'Feral', 'Restoration']
   };
   var FAC = { A: 'Alliance', H: 'Horde', B: 'Both' };
-  // Armor each class should get in a guide (Gear Trail's own rule): main type, and from 40 the next one up.
+  // Armor each class should get in a guide (Loot Trail's own rule): main type, and from 40 the next one up.
   var MAIN_ARMOR = { Warrior: [3, 4], Paladin: [3, 4], Hunter: [2, 3], Shaman: [2, 3], Rogue: [2], Druid: [2], Priest: [1], Mage: [1], Warlock: [1] };
   var ARMOR_NAME = { 1: 'cloth', 2: 'leather', 3: 'mail', 4: 'plate' };
   var ARMOR_TEXT = {
@@ -321,7 +321,7 @@
   var SECTION_NAMES = { tips: 'Leveling tips', stats: 'Stat priority', 'g:lvl': 'Leveling gear', 'g:20': 'Level 20', 'g:30': 'Level 30',
     'g:40': 'Level 40', 'g:50': 'Level 50', questlist: 'Quest rewards checklist', 'g:bis': 'Pre-raid best in slot',
     consumables: 'Consumables and enchants', specs: 'Specializations', talents: 'Leveling talents', endgame: 'Endgame build',
-    rotation: 'Rotation', prof: 'Professions', addons: 'Add-ons', notes: 'Notes', sources: 'Sources', code: 'Gear Trail code' };
+    rotation: 'Rotation', prof: 'Professions', addons: 'Add-ons', notes: 'Notes', sources: 'Sources', code: 'Loot Trail code' };
   var HEADER_CELLS = ['slot', 'levels', 'level', 'type', 'spec', 'talent', 'profession', 'add-on'];
 
   function plain(line) {
@@ -404,7 +404,7 @@
       res.fac = tm[3] ? (tm[3].toLowerCase() === 'horde' ? 'H' : 'A') : (codeHead ? codeHead[1] : faction);
       if (CLASSES[res.cls] && CLASSES[res.cls].indexOf(res.spec) < 0) res.spec = null;
     }
-    // The guide's own Gear Trail code knows the quest and item IDs.
+    // The guide's own Loot Trail code knows the quest and item IDs.
     var cm = /GT1\^[^\n\r]*/.exec(text || '');
     if (cm) {
       res.found.code = true;
@@ -459,7 +459,7 @@
     var armor = ARMOR_TEXT[d.cls];
     return [
       'Make a WoW Forever class guide for a ' + d.spec + ' ' + d.cls + ' (' + FAC[d.faction] + '), made by ' + (d.author || 'me') + '.',
-      'Give it back as markdown, with exactly these headings in this order, so the Gear Trail guide builder can read it:',
+      'Give it back as markdown, with exactly these headings in this order, so the Loot Trail guide builder can read it:',
       '',
       '# ' + title(d),
       'Edited on <today\'s date>',
@@ -499,10 +499,10 @@
   // ---- Find a guide
   function renderFind() {
     var f = S.find;
-    return '<div class="cover"><img src="media/cover.jpg" alt="Gear Trail for WoW Forever"></div>' +
+    return '<div class="cover"><img src="media/cover.jpg" alt="Loot Trail for WoW Forever"></div>' +
       '<div class="panel">' +
       '<h2>Find a guide</h2>' +
-      '<p class="muted">Pick your class, spec and faction. Copy the code, then paste it into the Gear Trail tab in your quest log.</p>' +
+      '<p class="muted">Pick your class, spec and faction. Copy the code, then paste it into the Loot Trail tab in your quest log.</p>' +
       '<div class="grid">' +
         '<label class="field">Class<select data-f="cls">' + opts(Object.keys(CLASSES), f.cls) + '</select></label>' +
         '<label class="field">Spec<select data-f="spec">' + opts(CLASSES[f.cls], f.spec) + '</select></label>' +
@@ -557,7 +557,7 @@
       '<div class="row"><button class="btn gold" data-act="copy-full" data-slug="' + esc(g.slug) + '">Copy full guide code</button>' +
       '<button class="btn" data-act="share" data-slug="' + esc(g.slug) + '">Copy share link</button></div>' +
       '<p class="muted small">The whole guide and its gear by level.</p>' +
-      // The short gear-only code, until everyone is on a Gear Trail that reads full codes.
+      // The short gear-only code, until everyone is on a Loot Trail that reads full codes.
       '<p class="muted small">Still on Gear Trail 1.3? <a href="#" data-act="copy-guide" data-slug="' + esc(g.slug) + '">Copy the older gear code</a></p></div>';
   }
   function fillCard(slug) {
@@ -648,10 +648,10 @@
     if (s === 'overview') return '<h2>Overview</h2><p class="muted">The top of the guide template: its name, faction, and a line on the role.</p>' + overviewFields(d) +
       '<div class="note"><span class="dot">i</span><span><b>Armor and weapon rule</b>A ' + esc(d.cls) + ' guide should only list ' + esc(ARMOR_TEXT[d.cls]) + ' armor, and weapons a ' + esc(d.cls) + ' can use. The checks warn about anything else.</span></div>';
     if (s === 'gear') return renderGear(d);
-    if (s === 'check') return '<h2>Check and copy</h2><p class="muted">Fix anything red before you share the code. Gear Trail will still load it, but players see the gaps.</p><div class="list" id="checks"></div>';
+    if (s === 'check') return '<h2>Check and copy</h2><p class="muted">Fix anything red before you share the code. Loot Trail will still load it, but players see the gaps.</p><div class="list" id="checks"></div>';
     if (s === 'submit') return renderSubmit(d);
     var fields = TEXT.filter(function (t) { return t[2] === s; });
-    return '<h2>' + esc(STEPS.filter(function (x) { return x[0] === s; })[0][1]) + '</h2><p class="muted">' + esc(STEP_INFO[s] || '') + ' This text shows in the guide, and in Gear Trail\'s Guide tab once Gear Trail can read full guide codes.</p>' +
+    return '<h2>' + esc(STEPS.filter(function (x) { return x[0] === s; })[0][1]) + '</h2><p class="muted">' + esc(STEP_INFO[s] || '') + ' This text shows in the guide, and in Loot Trail\'s Guide tab once Loot Trail can read full guide codes.</p>' +
       fields.map(function (t) { return textField(t[0], d); }).join('');
   }
   function renderGear(d) {
@@ -678,7 +678,7 @@
   }
   function renderSubmit(d) {
     return '<h2>Submit your guide</h2>' +
-      '<p class="muted">Share your guide so everyone can pick it. Gear Trail checks it automatically, and if it passes it shows up in the guide list with your name on it, no waiting.</p>' +
+      '<p class="muted">Share your guide so everyone can pick it. Loot Trail checks it automatically, and if it passes it shows up in the guide list with your name on it, no waiting.</p>' +
       '<div class="row">' + pill('kind', 'new', 'New guide', S.kind === 'new', ' sm') + pill('kind', 'update', 'Update a guide I made', S.kind === 'update', ' sm') + '</div>' +
       '<label class="field">' + (S.kind === 'update' ? 'What changed in this update?' : 'Anything players should know about this guide? (optional)') +
       '<textarea id="submit-note" rows="3">' + esc(S.note) + '</textarea></label>' +
@@ -707,7 +707,7 @@
       '<div class="row"><button class="btn gold" data-act="copy-gt2">Copy full guide code</button><span class="muted small">' + gt2.length.toLocaleString() + ' characters</span></div>' +
       '<div class="stats"><span><b>' + rows.length + '</b> gear pieces</span><span><b>' + q + '</b> quests</span><span><b>' + dr + '</b> dungeon drops</span>' +
       '<span><b class="' + (warns ? 'bad' : '') + '">' + warns + '</b> to fix</span></div>' +
-      // The short gear-only code, until everyone is on a Gear Trail that reads full codes.
+      // The short gear-only code, until everyone is on a Loot Trail that reads full codes.
       (has ? '<p class="muted small">Still on Gear Trail 1.3? <a href="#" data-act="copy-gt1">Copy the older gear code</a></p>' : '') + '</div>';
     var avail = el('avail');
     if (avail) loadGuides().then(function (all) {

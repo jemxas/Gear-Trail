@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="media/cover.jpg" alt="Gear Trail for WoW Forever" width="100%">
+<img src="media/cover.jpg" alt="Loot Trail for WoW Forever" width="100%">
 
-# <img src="media/badge.png" alt="" width="44" align="center"> Gear Trail guides
+# <img src="media/badge.png" alt="" width="44" align="center"> Loot Trail guides
 
-**Class guides for WoW Forever, ready to paste into the Gear Trail add-on.**
+**Class guides for WoW Forever, ready to paste into the Loot Trail add-on.**
 
 ### [👉 Open the website: jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/)
 
@@ -16,11 +16,11 @@
 
 ## What is this?
 
-**Gear Trail** is a WoW Forever add-on that turns a class guide's gear list into a to-do list in your quest log. It shows the next quest to pick up for each piece of gear, and flags the guide's dungeon drops when they come up for a roll.
+**Loot Trail** (called Gear Trail until 1.5) is a WoW Forever add-on that turns a class guide's gear list into a to-do list in your quest log. It shows the next quest to pick up for each piece of gear, and flags the guide's dungeon drops when they come up for a roll.
 
 Each guide is one **code**. This website is where you find those codes, and where anyone can make and share their own.
 
-**How it was made:** I built Gear Trail with Claude AI, but I've had a heavy hand in it myself: playtesting it, making sure everything runs properly, and coming up with ideas for fixing problems along the way.
+**How it was made:** I built Loot Trail with Claude AI, but I've had a heavy hand in it myself: playtesting it, making sure everything runs properly, and coming up with ideas for fixing problems along the way.
 
 ![Finding the Paladin guide on the website](docs/find-a-guide-2.png)
 
@@ -30,7 +30,7 @@ Each guide is one **code**. This website is where you find those codes, and wher
 
 1. Open the **[website](https://jemxas.github.io/Gear-Trail/)** and pick your **class**, **spec** and **faction**.
 2. Press **Copy code**.
-3. In game, open your quest log, choose the **Gear Trail** tab, press **Paste code**, paste, and press **Load**.
+3. In game, open your quest log, choose the **Loot Trail** tab, press **Paste code**, paste, and press **Load**.
 
 That's it. Each guide also has a **share link** you can send to a friend, and it opens straight to that guide.
 
@@ -64,7 +64,7 @@ When your guide is ready, open the **Submit your guide** step on the site:
 
 1. Press **Publish guide**. It copies your guide and opens a "Publish a guide" page on GitHub (sign in if it asks; it's free).
 2. Click in the box, paste, and press **Create**.
-3. Gear Trail checks it automatically. If it passes, it's on the site in a minute or two with **"Made by"** and your name, and it comes built into the add-on with the next weekly update. If something needs fixing, a reply on that page says what.
+3. Loot Trail checks it automatically. If it passes, it's on the site in a minute or two with **"Made by"** and your name, and it comes built into the add-on with the next weekly update. If something needs fixing, a reply on that page says what.
 
 To update a guide you made, publish it again with the same name, from the same GitHub account.
 
@@ -89,7 +89,7 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Gear Trail add-on | 1.4.1 (The Co-op Update) | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.1) |
+| Loot Trail add-on | 1.4.1 (The Co-op Update) | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.1) |
 | Website | 1.2.1 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.2.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
