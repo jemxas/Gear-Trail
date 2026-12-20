@@ -1,4 +1,0 @@
-CurseForge uploads are on hold (Jemxas, Dec 2026: GitHub only for now).
-While this file is here, add-on releases go to GitHub only. To send one to
-CurseForge, delete this file and run the "Publish release" workflow with its
-version in "Upload an existing add-on release to CurseForge".

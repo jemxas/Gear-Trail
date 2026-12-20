@@ -43,8 +43,10 @@ don't make a release on your own. When he says a version is final:
    matched, set the repo variable `CF_GAME_VERSIONS` to WoW Forever's
    CurseForge game version ID. Check the workflow log says it uploaded.
 
-   While `.github/curseforge-hold.txt` exists, uploads are on hold (GitHub only);
-   only remove it when Jemxas says to go back on CurseForge.
+   Uploads are on (Jemxas, Dec 2026): every full add-on release goes to GitHub and
+   CurseForge, including the weekly guide releases, which still only happen when
+   guides were added or changed. If `.github/curseforge-hold.txt` is ever added
+   back, uploads pause (GitHub only) until it's removed.
 
 ## Beta
 
