@@ -1,6 +1,6 @@
 # Loot Trail repo: notes for Claude
 
-The add-on was called Gear Trail until 1.5 (renamed because another add-on on
+The add-on was called Gear Trail until 1.4.2 (renamed because another add-on on
 CurseForge already had that name). The repo and website address still say Gear-Trail.
 
 This repo holds the Loot Trail website (index.html, app.js, style.css, tools/),
