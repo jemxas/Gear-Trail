@@ -673,17 +673,18 @@
   }
   function renderSubmit(d) {
     return '<h2>Submit your guide</h2>' +
-      '<p class="muted">Share your guide so everyone can pick it. It goes to Jemxas for a quick review first, then shows up in the guide list with your name on it.</p>' +
+      '<p class="muted">Share your guide so everyone can pick it. Gear Trail checks it automatically, and if it passes it shows up in the guide list with your name on it, no waiting.</p>' +
       '<div class="row">' + pill('kind', 'new', 'New guide', S.kind === 'new', ' sm') + pill('kind', 'update', 'Update a guide I made', S.kind === 'update', ' sm') + '</div>' +
-      '<label class="field">' + (S.kind === 'update' ? 'What changed in this update?' : 'Anything Jemxas should know about this guide?') +
+      '<label class="field">' + (S.kind === 'update' ? 'What changed in this update?' : 'Anything players should know about this guide? (optional)') +
       '<textarea id="submit-note" rows="3">' + esc(S.note) + '</textarea></label>' +
       '<div class="list">' +
-        '<div class="li"><span class="dot">1</span><span><b style="color:#fff">Download your guide file</b><span class="muted small">It holds the whole guide and both codes.</span></span></div>' +
-        '<div class="li"><span class="dot">2</span><span><b style="color:#fff">Open the GitHub upload page</b><span class="muted small">Sign in to GitHub (free), drag the file in, and press "Propose changes", then "Create pull request". If you aren\'t Jemxas, GitHub makes your own copy for this on its own.</span></span></div>' +
-        '<div class="li"><span class="dot">3</span><span><b style="color:#fff">Jemxas approves it</b><span class="muted small">Then it shows in the guide list with "Made by ' + esc(d.author || 'you') + '".</span></span></div>' +
+        '<div class="li"><span class="dot">1</span><span><b style="color:#fff">Press Publish guide</b><span class="muted small">It copies your guide and opens a "Publish a guide" page on GitHub. Sign in to GitHub first if it asks (it\'s free).</span></span></div>' +
+        '<div class="li"><span class="dot">2</span><span><b style="color:#fff">Paste and press Create</b><span class="muted small">Click in the box, paste (Ctrl+V) and press "Create".</span></span></div>' +
+        '<div class="li"><span class="dot">3</span><span><b style="color:#fff">It\'s checked and published</b><span class="muted small">In a minute or two it shows in the guide list with "Made by ' + esc(d.author || 'you') + '". If something needs fixing, a reply on that page says what.</span></span></div>' +
       '</div>' +
-      '<div class="row"><button class="btn gold" data-act="download">Download guide file</button>' +
-      '<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" target="_blank" rel="noopener" href="https://github.com/' + REPO + '/upload/main/guides">Open GitHub upload page</a></div>';
+      '<div class="row"><button class="btn gold" data-act="publish">Publish guide</button>' +
+      '<button class="btn" data-act="download">Download guide file</button></div>' +
+      '<p class="muted small">To update a guide later, publish it again with the same name under "Made by", from the same GitHub account.</p>';
   }
 
   // The right-hand panel: codes, counts and the parts that change while typing.
@@ -789,6 +790,18 @@
         updated: new Date().toISOString().slice(0, 10), kind: S.kind, note: S.note,
         gt1: buildGT1(d, rows), gt2: buildGT2(d, rows), draft: d };
       download(file.slug + '.json', JSON.stringify(file, null, 1));
+    }
+    else if (act === 'publish') {
+      var rows2 = resolve(d), by2 = (d.author || '').trim();
+      if (!by2) { toast('Add your name under "Made by" in the Overview first'); return; }
+      var sub = { gearTrailGuide: 1, class: d.cls, spec: d.spec, faction: d.faction, madeBy: by2, kind: S.kind, note: S.note || '',
+        gt1: buildGT1(d, rows2), gt2: buildGT2(d, rows2) };
+      var text = JSON.stringify(sub);
+      var url = 'https://github.com/' + REPO + '/issues/new?template=submit-guide.yml&title=' +
+        encodeURIComponent('Guide: ' + d.spec + ' ' + d.cls + ' (' + FAC[d.faction] + ') by ' + by2);
+      // Copy during the click (phones only allow it then), then open GitHub.
+      copy(text, 'Guide copied: paste it on the GitHub page');
+      window.open(url, '_blank', 'noopener');
     }
     else if (act === 'make-this') {
       d.cls = S.find.cls; d.spec = S.find.spec; d.faction = S.find.faction; save();
