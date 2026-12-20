@@ -20,7 +20,7 @@ for toc in sorted(list((repo / "addon").glob("*/*.toc")) + list((repo / "addon-b
         targets.append(toc.parent / "Guides.lua")
 
 lines = [
-    "-- Gear Trail (Beta): the website's guides, built in. Made by tools/build_addon_guides.py;",
+    "-- Loot Trail: the website's guides, built in. Made by tools/build_addon_guides.py;",
     "-- don't edit by hand. Used to share guides by name.",
     "local _, ns = ...",
     "if ns.off then return end",
