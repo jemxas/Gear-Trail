@@ -511,7 +511,7 @@
       '<div id="find-result" class="list"><p class="muted">Loading guides…</p></div>' +
       '</div>' +
       '<div class="panel"><h3>All guides</h3>' +
-      '<label class="field">Search by creator<input id="maker-search" type="search" placeholder="Type a name, like Jemxas" value="' + esc(S.makerSearch || '') + '" autocomplete="off"></label>' +
+      '<label class="field">Search guides<input id="maker-search" type="search" placeholder="Creator, class or spec, like Jemxas, Paladin or Protection" value="' + esc(S.makerSearch || '') + '" autocomplete="off"></label>' +
       '<div id="all-guides" class="cards"></div></div>';
   }
   function fillFind() {
@@ -531,16 +531,21 @@
       fillAll(all);
     });
   }
-  // All guides, narrowed to the creators matching the search box.
+  // All guides, narrowed by the search box: every word typed has to match the
+  // guide's creator, class, spec or faction ("rogue routuro" finds Routuro's rogues).
   function fillAll(all) {
       var allBox = el('all-guides');
       var q = String(S.makerSearch || '').trim().toLowerCase();
-      var shown = q ? all.filter(function (g) { return String(g.madeBy || '').toLowerCase().indexOf(q) >= 0; }) : all;
+      var words = q ? q.split(/\s+/) : [];
+      var shown = words.length ? all.filter(function (g) {
+        var hay = [g.madeBy, g.class, g.spec, FAC[g.faction]].join(' ').toLowerCase();
+        return words.every(function (w) { return hay.indexOf(w) >= 0; });
+      }) : all;
       if (allBox) allBox.innerHTML = shown.length ? shown.map(function (g) {
         return '<button class="card" data-act="pick-guide" data-slug="' + esc(g.slug) + '" style="text-align:left">' +
           '<b style="color:#fff">' + esc(g.class + ' — ' + g.spec + ' (' + FAC[g.faction] + ')') + '</b>' +
           '<span class="by">Made by ' + esc(g.madeBy) + ' · updated ' + esc(g.updated) + '</span></button>';
-      }).join('') : '<p class="muted">' + (q ? 'No guides by a creator matching "' + esc(S.makerSearch.trim()) + '".' : 'No guides yet.') + '</p>';
+      }).join('') : '<p class="muted">' + (q ? 'No guides match "' + esc(S.makerSearch.trim()) + '".' : 'No guides yet.') + '</p>';
   }
   function guideCard(g, full) {
     var hi = S.focus === g.slug ? ' hi' : '';
