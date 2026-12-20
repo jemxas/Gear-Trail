@@ -725,16 +725,19 @@ PasteHeads = function()
         local pb = pasteBoxes[n]
         if pb then
             local g = codes[n] and GT.Parse(codes[n])
-            local label = two and ("Spec " .. n .. ": ") or ""
+            -- Both boxes always show. Spec 2's is ready for when the character has dual spec.
+            local label = "Spec " .. n .. ": "
             if g then
                 pb.head:SetText(label .. "|cff6fcf7fLoaded|r " .. (g.title or "a guide"))
+            elseif n == 2 and not two then
+                pb.head:SetText(label .. "|cff9d9d9dNothing pasted yet (used once you have dual spec)|r")
             else
                 pb.head:SetText(label .. "|cff9d9d9dNothing pasted yet|r")
             end
             pb.head:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
-            local show = (n == 1) or two
+            local show = true
             for _, w in ipairs({ pb.head, pb.bg, pb.load, pb.count }) do w:SetShown(show) end
-            pb.cancel:SetShown(n == 1 or not two)
+            pb.cancel:SetShown(n == 1)
         end
     end
 end
@@ -744,8 +747,8 @@ local function ShowImport(show)
         importPanel:Show()
         for n = 1, 2 do if pasteBoxes[n] then pasteBoxes[n].box:SetText("") end end
         local two = GT.SpecCount() > 1 or GT.SpecSlots()[2] ~= nil
-        msg:SetText(two and "You have dual spec: paste a guide code for each spec. Loot Trail switches when you change spec."
-            or "Copy the Loot Trail code from the guide tab, click the box and paste (Ctrl+V).")
+        msg:SetText("Paste a guide code for each spec (Ctrl+V). " .. (two and "Loot Trail switches guides when you change spec."
+            or "Spec 2 is used once you have dual spec."))
         PasteHeads()
         msg:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
         if guide then scroll:Hide() end
