@@ -1538,6 +1538,16 @@ panes.guide = {
         f.by = Txt(f.head, "small", CW - 200); f.by:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2)
         f.paste = Btn(f.head, "Paste a new code", 140, 30); f.paste:SetPoint("RIGHT", f.head, "RIGHT", -14, 0)
         f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.GEARTRAILBETA("") end)
+        -- Dual spec: the eye peeks at the other spec's guide (and back).
+        f.eye = GT.EyeButton(f.head, 30)
+        f.eye:SetPoint("RIGHT", f.paste, "LEFT", -8, 0)
+        f.eye:SetScript("OnClick", function()
+            local _, c = GT.SpecSlots()
+            GT.UseSpecGuide(c.slot == 1 and 2 or 1)
+            Refresh()
+        end)
+        GT.ButtonTip(f.eye, "Peek other specialization", { "Left-click: show your other spec's guide, or go back." },
+            { "Gear Trail switches guides by itself when you change spec." })
         f.tabs = {}
         local x = 0
         for i, sec in ipairs(GT.GUIDE_SECTIONS) do
@@ -1556,7 +1566,11 @@ panes.guide = {
     end,
     refresh = function(f)
         local g = Guide()
-        f.title:SetText(g and g.title or "Guide")
+        f.title:SetText(g and (GT.PeekTag() .. g.title) or "Guide")
+        local codes, c = GT.SpecSlots()
+        local two = GT.SpecCount() > 1 or codes[2] ~= nil
+        f.eye:SetShown(two)
+        if two then f.eye:SetPeeking(c.slot ~= GT.ActiveSpec()); Nav(f.eye) end
         local by = {}
         if g and (g.madeBy or "") ~= "" then by[#by + 1] = "Made by " .. g.madeBy end
         if g and (g.updated or "") ~= "" then by[#by + 1] = "updated " .. g.updated end
@@ -3044,6 +3058,12 @@ local function Build()
         Show(current or "path")
     end)
     win:SetScript("OnHide", function(self)
+        -- A peek at the other spec's guide ends when the window closes.
+        if GT.SpecSlots and GT.UseSpecGuide then
+            local codes, c = GT.SpecSlots()
+            local now = GT.ActiveSpec()
+            if c.slot ~= now and codes[now] then GT.UseSpecGuide(now) end
+        end
         HoverTo(nil)   -- the tooltip goes with the window
         if self.EnableGamePadButton then pcall(self.EnableGamePadButton, self, false) end
         if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end

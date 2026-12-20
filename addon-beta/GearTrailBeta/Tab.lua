@@ -576,7 +576,7 @@ Fill = function()
         return
     end
     if guideMode then
-        title:SetText(guide.title)
+        title:SetText(GT.PeekTag() .. guide.title)
         info:SetText(guide.madeBy ~= "" and ("Made by " .. guide.madeBy .. (guide.updated ~= "" and (" - updated " .. guide.updated) or "")) or "Guide")
         scroll:Hide()
         if not importPanel:IsShown() then gPanel:Show() end
@@ -584,7 +584,7 @@ Fill = function()
         return
     end
     if gPanel then gPanel:Hide() end
-    title:SetText(guide.title)
+    title:SetText(GT.PeekTag() .. guide.title)
     if not importPanel:IsShown() then scroll:Show() end
     local sorted = GT.Sort(guide)
     local c = CharDB()
@@ -812,6 +812,12 @@ local function UseSlot(n, why)
     end
 end
 GT.UseSpecGuide = UseSlot
+-- "Peeking spec 2: " in front of a guide's name while the other spec's guide shows.
+function GT.PeekTag()
+    local codes, c = Slots()
+    if c.slot ~= ActiveSpec() and codes[c.slot] then return "|cffffd200Peeking spec " .. c.slot .. ":|r " end
+    return ""
+end
 
 local specWatch = CreateFrame("Frame")
 specWatch:RegisterEvent("PLAYER_LOGIN")
@@ -843,17 +849,11 @@ UpdateSpecButton = function()
     if not specBtn then return end
     local two = SpecCount() > 1 or (Slots()[2] ~= nil)
     specBtn:SetShown(two)
-    title:ClearAllPoints()
     if two then
         local _, c = Slots()
-        -- Showing the active spec's guide: offer a peek at the other. Peeking: offer the way back.
-        local other = (c.slot == 1) and 2 or 1
-        specBtn:SetText(c.slot == ActiveSpec() and ("Peek " .. other) or "Back")
-        title:SetPoint("LEFT", specBtn, "RIGHT", 8, 0)
-    else
-        title:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -46)
+        -- Lit gold while peeking at the other spec's guide.
+        specBtn:SetPeeking(c.slot ~= ActiveSpec())
     end
-    title:SetPoint("RIGHT", page, "RIGHT", -12, 0)
 end
 
 -- The page (inside the journal, or in its own window) ---------------------------
@@ -885,17 +885,18 @@ local function BuildPage(parent)
     win:SetPoint("RIGHT", imp, "LEFT", -88, 0)
     win:SetScript("OnClick", function() GT.OpenWindowFromLog() end)
     header.win, header.imp = win, imp
-    -- Dual spec: shows which spec's guide is in use; click for the other spec's guide.
-    specBtn = Button(page, "Spec 1", 60)
-    specBtn:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -42)
+    -- Dual spec: the eye peeks at the other spec's guide (and back).
+    specBtn = GT.EyeButton(page)
+    specBtn:SetPoint("RIGHT", win, "LEFT", -8, 0)
     specBtn:SetScript("OnClick", function()
         local _, c = Slots()
         UseSlot(c.slot == 1 and 2 or 1)
     end)
     specBtn:SetScript("OnEnter", function(self)
         if not GameTooltip then return end
+        local _, c0 = Slots()
         GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
-        GameTooltip:SetText("Dual spec guides")
+        GameTooltip:SetText(c0.slot == ActiveSpec() and "Peek other specialization" or "Back to your specialization")
         local _, c = Slots()
         for n = 1, 2 do
             local nm = SpecName(n) or "no guide yet"

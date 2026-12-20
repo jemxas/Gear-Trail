@@ -565,6 +565,39 @@ function GT.Sort(guide)
     return out
 end
 
+-- Dual spec: a small eye button that peeks at the other spec's guide.
+-- btn:SetPeeking(true) lights its edge gold while the other spec's guide shows.
+function GT.EyeButton(parent, size)
+    size = size or 24
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.55)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2); icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Eye_01")
+    if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    local edges = {}
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local e = b:CreateTexture(nil, "OVERLAY")
+        e:SetPoint(pts[1], b, pts[1]); e:SetPoint(pts[2], b, pts[2])
+        if i <= 2 then e:SetHeight(1) else e:SetWidth(1) end
+        edges[i] = e
+    end
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
+    function b.SetPeeking(self, on)
+        for _, e in ipairs(edges) do
+            if on then e:SetColorTexture(1, 0.82, 0.3, 1) else e:SetColorTexture(0.45, 0.42, 0.36, 1) end
+        end
+        if icon.SetDesaturated then icon:SetDesaturated(not on) end
+        if icon.SetAlpha then icon:SetAlpha(on and 1 or 0.85) end
+        self.peeking = on and true or false
+    end
+    b:SetPeeking(false)
+    return b
+end
+
 -- A tooltip for a button Gear Trail adds (Add-on Build Standards, Tooltips): a
 -- gold title, then white lines for what it does ("Left-click: ..."), then grey
 -- details. It sits beside the button, on the side with more room, and goes
