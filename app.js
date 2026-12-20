@@ -133,6 +133,12 @@
     var r = DATA.items[String(name).trim().toLowerCase()];
     return r ? { id: r[0], cl: r[1], sub: r[2] } : null;
   }
+  // An item ID from a Wowhead link (item=12345 or /item/12345) or a plain number.
+  function itemIdFrom(v) {
+    var w = String(v || '').trim();
+    var m = /item[=\/](\d+)/i.exec(w) || /^(\d+)$/.exec(w);
+    return m ? +m[1] : 0;
+  }
   // A quest from a Wowhead link, a number, or its name (a zone in brackets after it is fine).
   function questInfo(where, faction) {
     var w = String(where || '').trim();
@@ -172,7 +178,10 @@
           var linked = /quest[=\/]\d+|^\d+$/i.test(String(r.where || '').trim());
           out.qid = (linked && q && q.id) || (d.codeQuests || {})[key] || (q && q.id) || 0;
         } else if (r.src === 'Dungeon') {
-          out.itemID = (d.codeDrops || {})[key] || (info && info.id) || 0;
+          // An ID or Wowhead link typed for this item wins, then the guide's own code, then the name.
+          out.itemID = itemIdFrom(r.id) || (d.codeDrops || {})[key] || (info && info.id) || 0;
+        } else {
+          out.itemID = itemIdFrom(r.id) || (info && info.id) || 0;
         }
         rows.push(out);
       });
@@ -214,7 +223,7 @@
     rows.forEach(function (x) {
       var where = bracketName(x.b) + ', ' + x.slot + ': ' + x.item;
       if (x.r.src === 'Quest' && !x.qid) out.push(['warn', where + ' is a quest reward, but its quest wasn\'t found. Paste the Wowhead quest link.']);
-      if (x.r.src === 'Dungeon' && !x.itemID) out.push(['warn', where + ' wasn\'t found in Questie\'s item list. Check the spelling.']);
+      if (x.r.src === 'Dungeon' && !x.itemID) out.push(['warn', where + ' wasn\'t found in the item list. Check the spelling, or paste its Wowhead link or item ID in the box next to it.']);
       if (x.r.src === 'Dungeon' && !String(x.r.where || '').trim()) out.push(['warn', where + ' needs its dungeon.']);
       if (x.info && x.info.cl === 4 && BODY.indexOf(x.slot) >= 0 && x.info.sub >= 1 && x.info.sub <= 4) {
         var lvl = bracketLevel(x.b), ok = [main[0]];
@@ -628,8 +637,19 @@
       var x = rows.filter(function (r) { return r.b === S.bracket && r.slot === slot; })[0];
       if (!x) { span.innerHTML = ''; return; }
       if (x.r.src === 'Quest') span.innerHTML = x.qid ? '<span class="chip good">Quest ' + x.qid + '</span>' : '<span class="chip bad">Quest not found</span>';
-      else if (x.r.src === 'Dungeon') span.innerHTML = x.itemID ? '<span class="chip good">Item ' + x.itemID + '</span>' : '<span class="chip bad">Item not found</span>';
-      else span.innerHTML = x.info ? '<span class="chip good">Item ' + x.info.id + '</span>' : '';
+      else if (x.r.src === 'Dungeon') {
+        // Not found by name: offer a box for the item's Wowhead link or ID. It stays while typing.
+        var typed = itemIdFrom(x.r.id);
+        if (x.itemID && !typed) span.innerHTML = '<span class="chip good">Item ' + x.itemID + '</span>';
+        else if (!span.querySelector('input')) {
+          span.innerHTML = '<span class="chip ' + (typed ? 'good' : 'bad') + '" data-idchip>' + (typed ? 'Item ' + typed : 'Item not found') + '</span>' +
+            '<input class="item-id" data-g="id" data-s="' + esc(slot) + '" value="' + esc(x.r.id || '') + '" placeholder="Wowhead link or item ID" aria-label="' + esc(slot) + ' item ID">';
+        } else {
+          var c = span.querySelector('[data-idchip]');
+          if (c) { c.className = 'chip ' + (typed ? 'good' : 'bad'); c.textContent = typed ? 'Item ' + typed : 'Item not found'; }
+        }
+      }
+      else span.innerHTML = x.itemID ? '<span class="chip good">Item ' + x.itemID + '</span>' : '';
     });
   }
 
