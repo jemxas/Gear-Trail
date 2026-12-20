@@ -1,25 +1,25 @@
-Gear Trail 1.4.0 - The Co-op Update (WoW Forever 1.60.1)
+Loot Trail 1.4.0 - The Co-op Update (WoW Forever 1.60.1)
 
 Install
-  Put the GearTrail folder in
+  Put the LootTrail folder in
   World of Warcraft\_forever_\Interface\AddOns
-  so you end up with ...\AddOns\GearTrail\GearTrail.toc, then restart the game.
-  Updating from 1.3: replace the old GearTrail folder. Your codes and settings stay.
-  If you tested the beta: turn Gear Trail (Beta) off or delete the GearTrailBeta
-  folder. The beta stays off while Gear Trail is on.
+  so you end up with ...\AddOns\LootTrail\LootTrail.toc, then restart the game.
+  Updating from 1.3: replace the old LootTrail folder. Your codes and settings stay.
+  If you tested the beta: turn Loot Trail (Beta) off or delete the LootTrailBeta
+  folder. The beta stays off while Loot Trail is on.
 
 Use
-  1. Open the quest log and pick the Gear Trail tab (or type /gtrail).
+  1. Open the quest log and pick the Loot Trail tab (or type /ltrail).
   2. Click "Paste code", paste a guide code from jemxas.github.io/Gear-Trail,
      and click Load. Old GT1 codes still work; GT2 codes bring the whole guide.
   3. Each piece of gear shows the next quest to pick up, who gives it, where and
      the level it needs. Click a quest to track it, right-click for Show on map.
   4. "Guide" reads the whole guide in game, one section at a time.
 
-The Gear Trail window (/gtrail menu, the Window button, the minimap button,
+The Loot Trail window (/ltrail menu, the Window button, the minimap button,
 or a key you set)
-  My Gear Trail Path  your gear by milestone (20, 30, 40, 50, best in slot)
-    Friends           what your friends with Gear Trail picked up, and their gear
+  My Loot Trail Path  your gear by milestone (20, 30, 40, 50, best in slot)
+    Friends           what your friends with Loot Trail picked up, and their gear
   Guide               the guide, section by section
   Current group
     Dungeons          your party, the dungeons the group needs most, and the
@@ -29,25 +29,25 @@ or a key you set)
   The Sync button asks your group for their guides right now.
 
 Co-op
-  Friends and groupmates with Gear Trail 1.4 share their guides and progress.
+  Friends and groupmates with Loot Trail 1.4 share their guides and progress.
   Every guide from the website is built in, so a group on the same guides syncs
   almost instantly. Both can be turned off in Config > Co-op.
 
 Rewards and dungeon drops
-  Guide items you don't own yet get a gold "Gear Trail Tracked Item" tag in
+  Guide items you don't own yet get a gold "Loot Trail Tracked Item" tag in
   tooltips, quest rewards, the Dungeon Journal and on loot rolls, and a warning
   pops up when one drops. Only your class's armor type and usable weapons count.
   Once an item is yours, its tags go away.
 
 Commands
-  /gtrail             open the Gear Trail tab (or paste a code)
-  /gtrail menu        open the Gear Trail window
-  /gtrail sync        ask your group for their guides now
-  /gtrail config      settings
-  /gtrail minimap     show or hide the minimap button
-  /gtrail status      version and add-on check
-  /gtrail help        every command
-  /geartrail works the same as /gtrail.
+  /ltrail             open the Loot Trail tab (or paste a code)
+  /ltrail menu        open the Loot Trail window
+  /ltrail sync        ask your group for their guides now
+  /ltrail config      settings
+  /ltrail minimap     show or hide the minimap button
+  /ltrail status      version and add-on check
+  /ltrail help        every command
+  /loottrail works the same as /ltrail.
 
 Needs: QuestieDB (comes with Questie). Works with Daylight UI, Forever Routes,
 TomTom and Dungeon Journal; none of their files are changed.

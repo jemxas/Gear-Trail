@@ -1,4 +1,4 @@
--- Gear Trail: dungeon maps for the Current run page.
+-- Loot Trail: dungeon maps for the Current run page.
 -- Reads the same data the game's own map and Dungeon Journal use: each floor's map
 -- art, and where each boss stands on it with its Dungeon Journal head shot.
 -- Dungeons the game has no map or boss spots for (some made for WoW Forever) get
@@ -283,12 +283,12 @@ end
 
 function GT.ClearMapCache() cache = {}; missUntil = {} end
 
--- /gtrail mapcheck: every map and Dungeon Journal entry with this dungeon's name,
+-- /ltrail mapcheck: every map and Dungeon Journal entry with this dungeon's name,
 -- and what the game has for each (type, art, boss spots).
 function GT.MapDebug(name)
     local say = GT.Say
     name = name or (GT.InstanceName and GT.InstanceName())
-    if not name then say("Map check: go into a dungeon first, or type /gtrail mapcheck Dungeon Name.") return end
+    if not name then say("Map check: go into a dungeon first, or type /ltrail mapcheck Dungeon Name.") return end
     say("Map check for \"" .. name .. "\":")
     local n = 0
     if C_Map and C_Map.GetMapInfo then
@@ -331,7 +331,7 @@ function GT.MapDebug(name)
     end
 end
 
--- /gtrail runcheck: what the game gives Gear Trail for this dungeon's map.
+-- /ltrail runcheck: what the game gives Loot Trail for this dungeon's map.
 function GT.MapReport(name)
     local say = GT.Say
     say("Map check: map API " .. (C_Map and "yes" or "no") .. ", journal " .. ((C_EncounterJournal and EJ_GetInstanceInfo) and "yes" or "no")
@@ -358,9 +358,9 @@ function GT.MapReport(name)
         if d then
             local nb = 0
             for _, fl in ipairs(d.floors) do nb = nb + #fl.bosses end
-            say("Map check: Gear Trail has a map for " .. name .. ": " .. #d.floors .. " floor(s), " .. nb .. " boss(es).")
+            say("Map check: Loot Trail has a map for " .. name .. ": " .. #d.floors .. " floor(s), " .. nb .. " boss(es).")
         else
-            say("Map check: no map for " .. name .. ". The game gave nothing Gear Trail can draw.")
+            say("Map check: no map for " .. name .. ". The game gave nothing Loot Trail can draw.")
         end
     end
 end

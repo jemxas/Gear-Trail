@@ -1,4 +1,4 @@
--- Gear Trail: Track quest.
+-- Loot Trail: Track quest.
 --
 -- Points the way to a row's quest giver (or the quest, once it's in your log)
 -- with whatever you have, all at once:
@@ -19,7 +19,7 @@ local tomtomUID
 local mine = {}    -- what Track set, so Untrack takes back only that
 
 local function say(msg)
-    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff7fd1ffGear Trail:|r " .. msg) end
+    if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage("|cff7fd1ffLoot Trail:|r " .. msg) end
 end
 GT.Say = say
 
@@ -55,7 +55,7 @@ local function tomtom(map, x, y, text)
     if type(T) ~= "table" or type(T.AddWaypoint) ~= "function" then return false end
     if tomtomUID and T.RemoveWaypoint then pcall(T.RemoveWaypoint, T, tomtomUID) end
     local ok, uid = pcall(T.AddWaypoint, T, map, x, y, {
-        title = text, persistent = false, minimap = true, world = true, from = "Gear Trail",
+        title = text, persistent = false, minimap = true, world = true, from = "Loot Trail",
     })
     if ok then tomtomUID = uid end
     return ok
@@ -71,7 +71,7 @@ local function questTracking(id)
         local watched = C_QuestLog.GetQuestWatchType and C_QuestLog.GetQuestWatchType(id)
         if not watched then
             pcall(C_QuestLog.AddQuestWatch, id)
-            mine.watch = id   -- only taken back if Gear Trail added it
+            mine.watch = id   -- only taken back if Loot Trail added it
         end
     end
     mine.super = id
@@ -126,7 +126,7 @@ function GT.Track(r)
     end
 end
 
--- Takes back what Track set: the map pin and arrow (if it's still Gear Trail's),
+-- Takes back what Track set: the map pin and arrow (if it's still Loot Trail's),
 -- Forever Routes' arrow (it goes back to its own guide), TomTom, and the quest
 -- tracking it added. Anything you set yourself since is left alone.
 function GT.Untrack()
