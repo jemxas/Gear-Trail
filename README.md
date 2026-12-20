@@ -90,7 +90,7 @@ The website always has the newest list.
 | Part | Current version | Download |
 | --- | --- | --- |
 | Gear Trail add-on | 1.4.1 (The Co-op Update) | [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.1) |
-| Website | 1.2.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.2.0) |
+| Website | 1.2.1 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.2.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
@@ -108,6 +108,9 @@ Each finished update gets a post on the [Releases](https://github.com/jemxas/Gea
 - **Dungeon runs:** the current run's bosses in order with who needs each drop, a dungeon map (with the Dungeon Journal add-on) and an optional mini map.
 - **More:** a minimap button, keybinds and controller combos for every page, settings under Options > AddOns, the version shown in the window, and new commands (`/gtrail help` lists them).
 - Your codes and settings from 1.3 carry over.
+
+#### Website 1.2.1
+- **Search guides** by creator, class, spec or faction. Type more than one word to narrow it down, like "frost jemxas".
 
 #### Website 1.2.0
 - **Publish guide:** submit a finished guide straight from the website. It's checked automatically and goes live without waiting for review.
