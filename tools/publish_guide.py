@@ -111,7 +111,7 @@ def main():
         out["note"] = note
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     what = "updated" if old is not None else "published"
-    site = "https://jemxas.github.io/Gear-Trail/#/guide/" + slug
+    site = "https://jemxas.github.io/Loot-Trail/#/guide/" + slug
     done(True, [f"**Your guide is {what}!** Thank you.", "",
                 f"{cls} - {spec} ({FAC[fac]}), made by {maker}: {site}", "",
                 "It shows in the guide list in a minute or two, and comes built into Loot Trail with the next weekly update."])

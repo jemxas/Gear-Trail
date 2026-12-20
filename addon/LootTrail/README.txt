@@ -10,7 +10,7 @@ Install
 
 Use
   1. Open the quest log and pick the Loot Trail tab (or type /ltrail).
-  2. Click "Paste code", paste a guide code from jemxas.github.io/Gear-Trail,
+  2. Click "Paste code", paste a guide code from jemxas.github.io/Loot-Trail,
      and click Load. Old GT1 codes still work; GT2 codes bring the whole guide.
   3. Each piece of gear shows the next quest to pick up, who gives it, where and
      the level it needs. Click a quest to track it, right-click for Show on map.

@@ -1,7 +1,8 @@
 # Loot Trail repo: notes for Claude
 
 The add-on was called Gear Trail until 1.4.2 (renamed because another add-on on
-CurseForge already had that name). The repo and website address still say Gear-Trail.
+CurseForge already had that name). The repo is jemxas/Loot-Trail (it was Gear-Trail;
+GitHub forwards the old repo address, but not the old website address).
 
 This repo holds the Loot Trail website (index.html, app.js, style.css, tools/),
 the guides (guides/), and the Loot Trail add-on (addon/).
@@ -33,7 +34,7 @@ don't make a release on your own. When he says a version is final:
    - One release per part. If both changed, add two files.
 4. **Downloadable zip (add-on only).** The same workflow zips `addon/` and
    attaches `LootTrail-X.Y.Z.zip` (named after the add-on folder). Check the release has it.
-5. Check the release with `gh api repos/jemxas/Gear-Trail/releases/tags/<tag>`
+5. Check the release with `gh api repos/jemxas/Loot-Trail/releases/tags/<tag>`
    and tell Jemxas it's up, with its link.
 6. **CurseForge (full add-on releases only, never betas).** The same workflow
    uploads the zip to CurseForge with the notes as the changelog, once the

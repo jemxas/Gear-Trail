@@ -1288,7 +1288,7 @@ panes.path = {
             return
         elseif not hasGear then
             f.empty:SetText("Guide not available here: this code has the guide's quests and dungeon drops, but no gear slots.\n\n"
-                .. "Copy the full guide code from jemxas.github.io/Gear-Trail and paste it on the Loot Trail tab.")
+                .. "Copy the full guide code from jemxas.github.io/Loot-Trail and paste it on the Loot Trail tab.")
             return
         end
         -- Milestone tabs: Now, lit two levels early, or greyed out.
@@ -1817,7 +1817,7 @@ panes.friends = {
         f.sheetEmpty:SetShown(not gear)
         if not gear then
             f.count:SetText("")
-            f.sheetEmpty:SetText("Guide not available: " .. friendSel .. "'s guide code has no gear slots. They need a full guide code from jemxas.github.io/Gear-Trail.")
+            f.sheetEmpty:SetText("Guide not available: " .. friendSel .. "'s guide code has no gear slots. They need a full guide code from jemxas.github.io/Loot-Trail.")
             return
         end
         local bySlot, have, total = {}, 0, 0

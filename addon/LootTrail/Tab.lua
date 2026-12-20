@@ -383,7 +383,7 @@ function GT.GuideText(g, n)
     if not (g and sec) then return "" end
     if g.format ~= 2 or next(g.text or {}) == nil then
         return "This code only has the guide's quests and dungeon drops.\n\n"
-            .. "For the whole guide in game, copy its full guide code from jemxas.github.io/Gear-Trail and paste it here (Paste code)."
+            .. "For the whole guide in game, copy its full guide code from jemxas.github.io/Loot-Trail and paste it here (Paste code)."
     end
     local out = {}
     for _, key in ipairs(sec[2]) do
@@ -433,7 +433,7 @@ function GT.GuideBlocks(g, n)
     local out = {}
     if not (g and sec) then return out end
     if g.format ~= 2 or next(g.text or {}) == nil then
-        out[1] = { title = "Guide not available", text = "This code only has the guide's quests and dungeon drops. For the whole guide in game, copy its full guide code from jemxas.github.io/Gear-Trail and paste it in (Paste code)." }
+        out[1] = { title = "Guide not available", text = "This code only has the guide's quests and dungeon drops. For the whole guide in game, copy its full guide code from jemxas.github.io/Loot-Trail and paste it in (Paste code)." }
         return out
     end
     for _, key in ipairs(sec[2]) do

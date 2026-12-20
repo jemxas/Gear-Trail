@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  var REPO = 'jemxas/Gear-Trail';
+  var REPO = 'jemxas/Loot-Trail';
   var CLASSES = {
     Warrior: ['Arms', 'Fury', 'Protection'], Paladin: ['Holy', 'Protection', 'Retribution'],
     Hunter: ['Beast Mastery', 'Marksmanship', 'Survival'], Rogue: ['Assassination', 'Combat', 'Subtlety'],

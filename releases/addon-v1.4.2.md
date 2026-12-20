@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/jemxas/Gear-Trail/main/media/cover.jpg" alt="Loot Trail for WoW Forever" width="100%">
+<img src="https://raw.githubusercontent.com/jemxas/Loot-Trail/main/media/cover.jpg" alt="Loot Trail for WoW Forever" width="100%">
 
 # ⚔️ Gear Trail is now Loot Trail (1.4.2)
 

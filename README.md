@@ -6,9 +6,9 @@
 
 **Class guides for WoW Forever, ready to paste into the Loot Trail add-on.**
 
-### [👉 Open the website: jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/)
+### [👉 Open the website: jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/)
 
-[Find a guide](https://jemxas.github.io/Gear-Trail/#/find) · [Make a guide](https://jemxas.github.io/Gear-Trail/#/make) · [Submit a guide](#-share-your-guide)
+[Find a guide](https://jemxas.github.io/Loot-Trail/#/find) · [Make a guide](https://jemxas.github.io/Loot-Trail/#/make) · [Submit a guide](#-share-your-guide)
 
 </div>
 
@@ -28,7 +28,7 @@ Each guide is one **code**. This website is where you find those codes, and wher
 
 ## 🔎 Use a guide
 
-1. Open the **[website](https://jemxas.github.io/Gear-Trail/)** and pick your **class**, **spec** and **faction**.
+1. Open the **[website](https://jemxas.github.io/Loot-Trail/)** and pick your **class**, **spec** and **faction**.
 2. Press **Copy code**.
 3. In game, open your quest log, choose the **Loot Trail** tab, press **Paste code**, paste, and press **Load**.
 
@@ -40,7 +40,7 @@ If there's no guide for your pick yet, the site says **Guide not available yet**
 
 ## ✍️ Make a guide
 
-On the website, choose **[Make a guide](https://jemxas.github.io/Gear-Trail/#/make)**. There are two ways to start:
+On the website, choose **[Make a guide](https://jemxas.github.io/Loot-Trail/#/make)**. There are two ways to start:
 
 | | How it works |
 | --- | --- |
@@ -89,12 +89,15 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Loot Trail add-on | 1.4.2 (The Co-op Update) | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/addon-v1.4.2) |
-| Website | 1.3.0 | [jemxas.github.io/Gear-Trail](https://jemxas.github.io/Gear-Trail/) · [Release post](https://github.com/jemxas/Gear-Trail/releases/tag/site-v1.3.0) |
+| Loot Trail add-on | 1.4.3 (The Co-op Update) | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.4.3) |
+| Website | 1.3.1 | [jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/site-v1.3.1) |
 
-Each finished update gets a post on the [Releases](https://github.com/jemxas/Gear-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
+Each finished update gets a post on the [Releases](https://github.com/jemxas/Loot-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.4.3
+- The website moved to **jemxas.github.io/Loot-Trail**, and the add-on now points there.
 
 #### Add-on 1.4.2: Gear Trail is now Loot Trail
 - **New name:** another add-on on CurseForge was already called GearTrail, so this one is now **Loot Trail**, with a new badge. Same add-on, same features.
@@ -113,6 +116,9 @@ Each finished update gets a post on the [Releases](https://github.com/jemxas/Gea
 - **Dungeon runs:** the current run's bosses in order with who needs each drop, a dungeon map (with the Dungeon Journal add-on) and an optional mini map.
 - **More:** a minimap button, keybinds and controller combos for every page, settings under Options > AddOns, the version shown in the window, and new commands (`/gtrail help` lists them).
 - Your codes and settings from 1.3 carry over.
+
+#### Website 1.3.1
+- **New address:** jemxas.github.io/Loot-Trail (the project is now Loot-Trail on GitHub too).
 
 #### Website 1.3.0
 - **New name:** the site is now Loot Trail guides (the add-on was Gear Trail), with the new badge and cover art. The address and old links stay the same.
