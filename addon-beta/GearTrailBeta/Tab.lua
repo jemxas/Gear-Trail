@@ -1093,6 +1093,12 @@ local function BuildPage(parent)
         cancel:SetScript("OnClick", function() if guide then ShowImport(false) else importBox:SetText("") end end)
         return { box = importBox, head = head, bg = boxBg, load = load, cancel = cancel, count = count }
     end
+    -- WoW can't open a browser: this shows the website's address ready to copy.
+    local site = Button(importPanel, "Website", 80)
+    site:SetPoint("TOPRIGHT", importPanel, "TOPRIGHT", 0, 2)
+    site:SetScript("OnClick", function() GT.ShowLink(GT.WEBSITE, "Gear Trail website: guide codes") end)
+    GT.ButtonTip(site, "Website", { "Left-click: show the Gear Trail website's address to copy." }, { "Find a guide there, copy its code, and paste it here." })
+    msg:SetPoint("RIGHT", site, "LEFT", -8, 0)
     pasteBoxes[1] = MakeBox(1, msg, -8)
     pasteBoxes[2] = MakeBox(2, pasteBoxes[1].load, -14)
     importBox = pasteBoxes[1].box

@@ -565,6 +565,57 @@ function GT.Sort(guide)
     return out
 end
 
+-- A small box with a web address picked out, ready for Ctrl+C. WoW can't open
+-- a browser, so this is the way to hand someone a link.
+GT.WEBSITE = "https://jemxas.github.io/Gear-Trail/"
+local linkBox
+function GT.ShowLink(url, title)
+    if not linkBox then
+        local f = CreateFrame("Frame", "GearTrailBetaLinkBox", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        f:SetSize(380, 112)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true)
+        if f.SetBackdrop then
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            f:SetBackdropColor(0.08, 0.07, 0.06, 0.96)
+            f:SetBackdropBorderColor(0.78, 0.62, 0.32, 1)
+        end
+        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
+        f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+        f.hint:SetText("Press Ctrl+C to copy, then paste it into your web browser.")
+        local eb = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+        eb:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -50)
+        eb:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        eb:SetHeight(22)
+        eb:SetAutoFocus(false)
+        -- Keep the address as it is, and picked out, whatever is typed.
+        eb:SetScript("OnTextChanged", function(self, user) if user then self:SetText(f.url or ""); self:HighlightText() end end)
+        eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        eb:SetScript("OnEscapePressed", function() f:Hide() end)
+        eb:SetScript("OnEnterPressed", function() f:Hide() end)
+        f.edit = eb
+        local close = CreateFrame("Button", "GearTrailBetaLinkBoxClose", f, "UIPanelButtonTemplate")
+        close:SetSize(80, 22)
+        close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
+        close:SetText("Close")
+        close:SetScript("OnClick", function() f:Hide() end)
+        f:SetScript("OnHide", function() eb:ClearFocus() end)
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "GearTrailBetaLinkBox") end   -- Escape closes it
+        linkBox = f
+    end
+    linkBox.url = url
+    linkBox.title:SetText(title or "Gear Trail website")
+    linkBox:Show()
+    linkBox.edit:SetText(url)
+    linkBox.edit:SetFocus()
+    linkBox.edit:HighlightText()
+    return linkBox
+end
+
 -- Dual spec: a small eye button that peeks at the other spec's guide.
 -- btn:SetPeeking(true) lights its edge gold while the other spec's guide shows.
 function GT.EyeButton(parent, size)
