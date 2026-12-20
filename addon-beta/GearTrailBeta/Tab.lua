@@ -32,6 +32,7 @@ local SPOKEN_WAIT = 60  -- tries (seconds) to wait for Spoken Controller's tab r
 local f = CreateFrame("Frame")
 local J                  -- Daylight UI's journal frame
 local page, scroll, child, bar, title, info, importBox, importPanel, msg
+local pasteBoxes = {}   -- [1], [2]: the paste box for each spec
 local tabBtn, questsTab, spokenTab
 local guideBtn, listBtn, gPanel, gScroll, gChild, gText, gBar, gLabel   -- the Guide view
 local gPrev, gNext, gView
@@ -120,8 +121,43 @@ local function Folded(key)
     return f == true
 end
 
+-- Dual spec: each spec (talent group) has its own guide code in c.specCodes.
+-- c.code is always the code in use, so everything else reads it as before.
+-- c.slot is the spec whose guide is in use: it follows the game's active spec,
+-- and the Spec button in the quest log can switch it by hand.
+local function Call(f, ...)
+    if type(f) ~= "function" then return nil end
+    local ok, a = pcall(f, ...)
+    if ok and type(a) == "number" then return a end
+    return nil
+end
+local function ActiveSpec()
+    local n = Call(GetActiveTalentGroup) or Call(GetActiveSpecGroup)
+        or Call(C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup)
+    return (n == 2) and 2 or 1
+end
+local function SpecCount()
+    local n = Call(GetNumTalentGroups) or Call(GetNumSpecGroups)
+        or Call(C_SpecializationInfo and C_SpecializationInfo.GetNumSpecGroups)
+    return (n and n >= 2) and 2 or 1
+end
+GT.ActiveSpec, GT.SpecCount = ActiveSpec, SpecCount
+local function Slots()
+    local c = CharDB()
+    if type(c.specCodes) ~= "table" then
+        -- First run with dual spec support: the old guide belongs to the spec you're in.
+        c.specCodes = {}
+        c.slot = ActiveSpec()
+        if type(c.code) == "string" and c.code ~= "" then c.specCodes[c.slot] = c.code end
+    end
+    if c.slot ~= 1 and c.slot ~= 2 then c.slot = ActiveSpec() end
+    return c.specCodes, c
+end
+GT.SpecSlots = Slots
+
 local function LoadGuide()
     local c = CharDB()
+    Slots()
     guide = nil
     if type(c.code) == "string" and c.code ~= "" then
         guide = GT.Parse(c.code)
@@ -152,6 +188,8 @@ local function ShowRow(r)
 end
 
 local Fill   -- below
+local UpdateSpecButton   -- below (dual spec)
+local PasteHeads         -- below (dual spec)
 
 local function Row(i)
     local r = rows[i]
@@ -521,6 +559,7 @@ end
 
 Fill = function()
     if not (page and page:IsShown()) then return end
+    UpdateSpecButton()
     local width = scroll:GetWidth() or 0
     if width > 0 then child:SetWidth(width) end
     if guideBtn then
@@ -531,6 +570,7 @@ Fill = function()
         title:SetText("Gear Trail")
         info:SetText("No guide yet: paste a class guide's code.")
         importPanel:Show()
+        PasteHeads()
         scroll:Hide()
         if gPanel then gPanel:Hide() end
         return
@@ -677,41 +717,143 @@ end
 
 -- Pasting a code ----------------------------------------------------------------
 
+-- "Spec 1: Loaded Paladin - Protection (Alliance)" over each paste box.
+PasteHeads = function()
+    local codes = GT.SpecSlots()
+    local two = GT.SpecCount() > 1 or codes[2] ~= nil
+    for n = 1, 2 do
+        local pb = pasteBoxes[n]
+        if pb then
+            local g = codes[n] and GT.Parse(codes[n])
+            local label = two and ("Spec " .. n .. ": ") or ""
+            if g then
+                pb.head:SetText(label .. "|cff6fcf7fLoaded|r " .. (g.title or "a guide"))
+            else
+                pb.head:SetText(label .. "|cff9d9d9dNothing pasted yet|r")
+            end
+            pb.head:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
+            local show = (n == 1) or two
+            for _, w in ipairs({ pb.head, pb.bg, pb.load, pb.count }) do w:SetShown(show) end
+            pb.cancel:SetShown(n == 1 or not two)
+        end
+    end
+end
+
 local function ShowImport(show)
     if show then
         importPanel:Show()
-        importBox:SetText("")
-        msg:SetText("Copy the Gear Trail code from the guide tab, click the box and paste (Ctrl+V).")
+        for n = 1, 2 do if pasteBoxes[n] then pasteBoxes[n].box:SetText("") end end
+        local two = GT.SpecCount() > 1 or GT.SpecSlots()[2] ~= nil
+        msg:SetText(two and "You have dual spec: paste a guide code for each spec. Gear Trail switches when you change spec."
+            or "Copy the Gear Trail code from the guide tab, click the box and paste (Ctrl+V).")
+        PasteHeads()
         msg:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
         if guide then scroll:Hide() end
         if gPanel then gPanel:Hide() end
     else
         importPanel:Hide()
-        importBox:ClearFocus()
+        for n = 1, 2 do if pasteBoxes[n] then pasteBoxes[n].box:ClearFocus() end end
         if guideMode and gPanel then gPanel:Show() else scroll:Show() end
     end
 end
 
-local function TakeCode()
+local function TakeCode(slot)
+    slot = (slot == 2) and 2 or 1
+    local box = (pasteBoxes[slot] and pasteBoxes[slot].box) or importBox
     -- A multi-line box: drop any line breaks a paste or Enter put in.
-    local text = string.gsub(importBox:GetText() or "", "[\r\n]", "")
+    local text = string.gsub(box:GetText() or "", "[\r\n]", "")
     local g, err = GT.Parse(text)
     if not g then
         msg:SetText(err)
         msg:SetTextColor(Ink("WARN", { 1, 0.6, 0.2 }))
         return
     end
-    local c = CharDB()
-    c.code = g.code
-    guide = g
+    local codes, c = Slots()
+    codes[slot] = g.code
+    -- The guide in use changes only if this is the spec being shown.
+    if slot == c.slot then c.code = g.code; guide = g end
     GearTrailBetaDB = type(GearTrailBetaDB) == "table" and GearTrailBetaDB or {}
     GearTrailBetaDB.codes = type(GearTrailBetaDB.codes) == "table" and GearTrailBetaDB.codes or {}
     GearTrailBetaDB.codes[g.title] = g.code
     GT.ClearCache()
-    GT.Say("Loaded " .. g.title .. " (" .. #g.entries .. " quests, " .. #g.drops .. " dungeon drops).")
+    GT.Say("Loaded " .. g.title .. (SpecCount() > 1 and (" for spec " .. slot) or "") .. " (" .. #g.entries .. " quests, " .. #g.drops .. " dungeon drops).")
     if GT.DropsChanged then GT.DropsChanged() end
-    ShowImport(false)
+    box:SetText("")
+    PasteHeads()
+    -- With dual spec the panel stays open so the other spec can be pasted too.
+    local two = SpecCount() > 1 or codes[2] ~= nil
+    if not two or (codes[1] and codes[2]) then ShowImport(false) end
     Fill()
+    if importPanel:IsShown() and guide then scroll:Hide(); if gPanel then gPanel:Hide() end end
+end
+
+-- Switch to the guide for spec n (1 or 2). Called when the game's spec changes,
+-- and by the Spec button.
+local specBtn
+local function UseSlot(n, why)
+    local codes, c = Slots()
+    n = (n == 2) and 2 or 1
+    local before = c.code
+    c.slot = n
+    c.code = codes[n]
+    if c.code ~= before then
+        guide = nil
+        if c.code then LoadGuide() end
+        GT.ClearCache()
+        if GT.DropsChanged then GT.DropsChanged() end
+        if why == "spec" then
+            if guide then GT.Say("Switched to your spec " .. n .. " guide: " .. guide.title .. ".")
+            else GT.Say("Spec " .. n .. " has no guide yet. Open the Gear Trail tab and paste a code for it.") end
+        end
+    end
+    if page and page:IsShown() then
+        if not guide then ShowImport(true) end
+        Fill()
+    end
+end
+GT.UseSpecGuide = UseSlot
+
+local specWatch = CreateFrame("Frame")
+specWatch:RegisterEvent("PLAYER_LOGIN")
+for _, ev in ipairs({ "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED" }) do
+    pcall(specWatch.RegisterEvent, specWatch, ev)
+end
+specWatch:SetScript("OnEvent", function(_, ev, unit)
+    if ev == "PLAYER_SPECIALIZATION_CHANGED" and unit and unit ~= "player" then return end
+    local _, c = Slots()
+    local now = ActiveSpec()
+    if ev == "PLAYER_LOGIN" then
+        -- Logged in on the other spec: use its guide (only if it has one).
+        if now ~= c.slot and Slots()[now] then UseSlot(now) end
+        return
+    end
+    if now ~= c.slot then UseSlot(now, "spec") end
+end)
+
+-- The Spec button's label: which spec's guide is shown, and what it is.
+local function SpecName(n)
+    local code = Slots()[n]
+    if not code then return nil end
+    local g = GT.Parse(code)
+    local t = g and g.title or ""
+    -- "Paladin - Protection (Alliance)" -> "Protection"
+    return string.match(t, "%-%s*(.-)%s*%(") or (t ~= "" and t or nil)
+end
+UpdateSpecButton = function()
+    if not specBtn then return end
+    local two = SpecCount() > 1 or (Slots()[2] ~= nil)
+    specBtn:SetShown(two)
+    title:ClearAllPoints()
+    if two then
+        local _, c = Slots()
+        -- Showing the active spec's guide: offer a peek at the other. Peeking: offer the way back.
+        local other = (c.slot == 1) and 2 or 1
+        specBtn:SetText(c.slot == ActiveSpec() and ("Peek " .. other) or "Back")
+        title:SetPoint("LEFT", specBtn, "RIGHT", 8, 0)
+    else
+        title:SetPoint("TOPLEFT", page, "TOPLEFT", 12, -46)
+    end
+    title:SetPoint("RIGHT", page, "RIGHT", -12, 0)
 end
 
 -- The page (inside the journal, or in its own window) ---------------------------
@@ -743,8 +885,43 @@ local function BuildPage(parent)
     win:SetPoint("RIGHT", imp, "LEFT", -88, 0)
     win:SetScript("OnClick", function() GT.OpenWindowFromLog() end)
     header.win, header.imp = win, imp
+    -- Dual spec: shows which spec's guide is in use; click for the other spec's guide.
+    specBtn = Button(page, "Spec 1", 60)
+    specBtn:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -42)
+    specBtn:SetScript("OnClick", function()
+        local _, c = Slots()
+        UseSlot(c.slot == 1 and 2 or 1)
+    end)
+    specBtn:SetScript("OnEnter", function(self)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMRIGHT")
+        GameTooltip:SetText("Dual spec guides")
+        local _, c = Slots()
+        for n = 1, 2 do
+            local nm = SpecName(n) or "no guide yet"
+            local tag = (n == ActiveSpec()) and " (active spec)" or ""
+            local r, g, b = 0.75, 0.68, 0.55
+            if n == c.slot then r, g, b = 1, 0.82, 0.3 end
+            GameTooltip:AddLine("Spec " .. n .. tag .. ": " .. nm, r, g, b)
+        end
+        if c.slot == ActiveSpec() then
+            GameTooltip:AddLine("Left-click: peek at your other spec's guide.", 1, 1, 1)
+        else
+            GameTooltip:AddLine("Left-click: back to your active spec's guide.", 1, 1, 1)
+        end
+        GameTooltip:AddLine("Gear Trail switches guides by itself when you change spec. A peek ends when you close the quest log.", 0.75, 0.68, 0.55, true)
+        GameTooltip:Show()
+    end)
+    specBtn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    specBtn:Hide()
+    -- A peek ends when the page closes: back to the active spec's guide.
+    page:HookScript("OnHide", function()
+        local codes, c = Slots()
+        local now = ActiveSpec()
+        if c.slot ~= now and codes[now] then UseSlot(now) end
+    end)
     GT.ButtonTip(win, "Gear Trail window", { "Left-click: open the Gear Trail window." }, { "Your path, friends, group plans and settings. Closes the map." })
-    GT.ButtonTip(imp, "Paste code", { "Left-click: paste a guide code for this character." }, { "Replaces this character's guide. Your settings stay." })
+    GT.ButtonTip(imp, "Paste code", { "Left-click: paste a guide code for this character." }, { "Replaces this character's guide (with dual spec, the guide for the spec shown). Your settings stay." })
     GT.ButtonTip(guideBtn, "Guide", { "Left-click: show the guide's text." }, { "Overview, leveling tips, gear and more, in sections." })
     GT.ButtonTip(listBtn, "Gear list", { "Left-click: show the list of guide gear." }, { "Every guide item by level, with what you already have." })
 
@@ -806,89 +983,100 @@ local function BuildPage(parent)
     importPanel = CreateFrame("Frame", nil, page)
     importPanel:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -96)
     importPanel:SetPoint("TOPRIGHT", page, "TOPRIGHT", -10, -96)
-    importPanel:SetHeight(200)
+    importPanel:SetHeight(270)
     importPanel:SetFrameLevel(page:GetFrameLevel() + 5)
     importPanel:Hide()
     msg = Text(importPanel, "small")
     msg:SetPoint("TOPLEFT", importPanel, "TOPLEFT", 2, 0)
     msg:SetPoint("RIGHT", importPanel, "RIGHT", 0, 0)
     msg:SetWordWrap(true)
-    local boxBg = CreateFrame("Frame", nil, importPanel)
-    boxBg:SetPoint("TOPLEFT", importPanel, "TOPLEFT", 0, -30)
-    boxBg:SetPoint("RIGHT", importPanel, "RIGHT", 0, 0)
-    -- Five lines high with a scroll bar: a code is thousands of letters long,
-    -- so the box shows a few lines of it and scrolls for the rest, instead of
-    -- spilling the whole code down the page.
-    local LINE_H, LINES = 14, 5
-    boxBg:SetHeight(LINES * LINE_H + 10)
-    if boxBg.SetClipsChildren then boxBg:SetClipsChildren(true) end
-    local bg = boxBg:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0.5)
-    local A = API()
-    local useDaylight = A and type(A.Scroll) == "function"
-    local codeScroll = CreateFrame("ScrollFrame", "GearTrailBetaCodeScroll", boxBg,
-        (not useDaylight) and "UIPanelScrollFrameTemplate" or nil)
-    codeScroll:SetPoint("TOPLEFT", boxBg, "TOPLEFT", 6, -5)
-    codeScroll:SetPoint("BOTTOMRIGHT", boxBg, "BOTTOMRIGHT", -26, 5)
-    importBox = CreateFrame("EditBox", nil, codeScroll)
-    importBox:SetMultiLine(true)
-    importBox:SetMaxLetters(0)
-    importBox:SetAutoFocus(false)
-    importBox:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
-    importBox:SetWidth(300)
-    importBox:SetHeight(LINES * LINE_H)
-    codeScroll:SetScrollChild(importBox)
-    local codeBar
-    if useDaylight then
-        codeBar = A.Scroll(codeScroll, { x = 2, step = LINE_H * 2 })
-    elseif not codeScroll.ScrollBar then
-        codeScroll:EnableMouseWheel(true)
-        codeScroll:SetScript("OnMouseWheel", function(self, d)
-            local range = self:GetVerticalScrollRange() or 0
-            self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - d * LINE_H * 2)))
-        end)
-    end
-    -- The box is as wide as the scroll area; it grows down as the code wraps.
-    codeScroll:SetScript("OnSizeChanged", function(self, w)
-        if w and w > 0 then importBox:SetWidth(w) end
-    end)
-    -- Keep the cursor in view while typing or moving with the arrow keys.
-    importBox:SetScript("OnCursorChanged", function(self, _, y, _, h)
-        y = -(y or 0)
-        local top = codeScroll:GetVerticalScroll() or 0
-        local view = codeScroll:GetHeight() or (LINES * LINE_H)
-        if y < top then codeScroll:SetVerticalScroll(y)
-        elseif y + (h or LINE_H) > top + view then codeScroll:SetVerticalScroll(y + (h or LINE_H) - view) end
-    end)
-    importBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    -- Enter loads the code (any line break it typed is ignored by TakeCode).
-    importBox:SetScript("OnEnterPressed", function() TakeCode() end)
-    GT.codeScroll = codeScroll
-    local count = Text(importPanel, "small")
-    count:SetPoint("TOPRIGHT", boxBg, "BOTTOMRIGHT", 0, -12)
-    count:SetJustifyH("RIGHT")
-    count:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
-    importBox:SetScript("OnTextChanged", function(self)
-        local n = string.len(self:GetText() or "")
-        count:SetText(n > 0 and (n .. " characters pasted") or "")
-        -- After a paste, show the start of the code (GT1^ and the guide's name)
-        -- rather than its last letters. Typing a letter or two doesn't move it.
-        if n - (self.gtLen or 0) > 20 then
-            if self.SetCursorPosition then self:SetCursorPosition(0) end
-            if codeScroll.SetVerticalScroll then codeScroll:SetVerticalScroll(0) end
+    -- One paste box per spec. Spec 2's box only shows once the character has dual spec.
+    local function MakeBox(slot, anchor, gap)
+        local head = Text(importPanel, "small")
+        head:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, gap)
+        head:SetPoint("RIGHT", importPanel, "RIGHT", 0, 0)
+        head:SetWordWrap(false)
+        local boxBg = CreateFrame("Frame", nil, importPanel)
+        boxBg:SetPoint("TOPLEFT", head, "BOTTOMLEFT", 0, -4)
+        boxBg:SetPoint("RIGHT", importPanel, "RIGHT", 0, 0)
+        -- Three lines high with a scroll bar: a code is thousands of letters long,
+        -- so the box shows a few lines of it and scrolls for the rest, instead of
+        -- spilling the whole code down the page.
+        local LINE_H, LINES = 14, 3
+        boxBg:SetHeight(LINES * LINE_H + 10)
+        if boxBg.SetClipsChildren then boxBg:SetClipsChildren(true) end
+        local bg = boxBg:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0, 0, 0, 0.5)
+        local A = API()
+        local useDaylight = A and type(A.Scroll) == "function"
+        local codeScroll = CreateFrame("ScrollFrame", "GearTrailBetaCodeScroll" .. (slot == 1 and "" or slot), boxBg,
+            (not useDaylight) and "UIPanelScrollFrameTemplate" or nil)
+        codeScroll:SetPoint("TOPLEFT", boxBg, "TOPLEFT", 6, -5)
+        codeScroll:SetPoint("BOTTOMRIGHT", boxBg, "BOTTOMRIGHT", -26, 5)
+        local importBox = CreateFrame("EditBox", nil, codeScroll)
+        importBox:SetMultiLine(true)
+        importBox:SetMaxLetters(0)
+        importBox:SetAutoFocus(false)
+        importBox:SetFontObject(ChatFontNormal or GameFontHighlightSmall)
+        importBox:SetWidth(300)
+        importBox:SetHeight(LINES * LINE_H)
+        codeScroll:SetScrollChild(importBox)
+        local codeBar
+        if useDaylight then
+            codeBar = A.Scroll(codeScroll, { x = 2, step = LINE_H * 2 })
+        elseif not codeScroll.ScrollBar then
+            codeScroll:EnableMouseWheel(true)
+            codeScroll:SetScript("OnMouseWheel", function(self, d)
+                local range = self:GetVerticalScrollRange() or 0
+                self:SetVerticalScroll(math.max(0, math.min(range, (self:GetVerticalScroll() or 0) - d * LINE_H * 2)))
+            end)
         end
-        self.gtLen = n
-        if codeBar and codeBar.Update then pcall(codeBar.Update) end
-    end)
-    boxBg:EnableMouse(true)
-    boxBg:SetScript("OnMouseDown", function() importBox:SetFocus() end)
-    local load = Button(importPanel, "Load", 80)
-    load:SetPoint("TOPLEFT", boxBg, "BOTTOMLEFT", 0, -8)
-    load:SetScript("OnClick", TakeCode)
-    local cancel = Button(importPanel, "Cancel", 80)
-    cancel:SetPoint("LEFT", load, "RIGHT", 8, 0)
-    cancel:SetScript("OnClick", function() if guide then ShowImport(false) else importBox:SetText("") end end)
+        -- The box is as wide as the scroll area; it grows down as the code wraps.
+        codeScroll:SetScript("OnSizeChanged", function(self, w)
+            if w and w > 0 then importBox:SetWidth(w) end
+        end)
+        -- Keep the cursor in view while typing or moving with the arrow keys.
+        importBox:SetScript("OnCursorChanged", function(self, _, y, _, h)
+            y = -(y or 0)
+            local top = codeScroll:GetVerticalScroll() or 0
+            local view = codeScroll:GetHeight() or (LINES * LINE_H)
+            if y < top then codeScroll:SetVerticalScroll(y)
+            elseif y + (h or LINE_H) > top + view then codeScroll:SetVerticalScroll(y + (h or LINE_H) - view) end
+        end)
+        importBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        -- Enter loads the code (any line break it typed is ignored by TakeCode).
+        importBox:SetScript("OnEnterPressed", function() TakeCode(slot) end)
+        if slot == 1 then GT.codeScroll = codeScroll end
+        local count = Text(importPanel, "small")
+        count:SetPoint("TOPRIGHT", boxBg, "BOTTOMRIGHT", 0, -12)
+        count:SetJustifyH("RIGHT")
+        count:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
+        importBox:SetScript("OnTextChanged", function(self)
+            local n = string.len(self:GetText() or "")
+            count:SetText(n > 0 and (n .. " characters pasted") or "")
+            -- After a paste, show the start of the code (GT1^ and the guide's name)
+            -- rather than its last letters. Typing a letter or two doesn't move it.
+            if n - (self.gtLen or 0) > 20 then
+                if self.SetCursorPosition then self:SetCursorPosition(0) end
+                if codeScroll.SetVerticalScroll then codeScroll:SetVerticalScroll(0) end
+            end
+            self.gtLen = n
+            if codeBar and codeBar.Update then pcall(codeBar.Update) end
+        end)
+        boxBg:EnableMouse(true)
+        boxBg:SetScript("OnMouseDown", function() importBox:SetFocus() end)
+        local load = Button(importPanel, "Load", 80)
+        load:SetPoint("TOPLEFT", boxBg, "BOTTOMLEFT", 0, -8)
+        load:SetScript("OnClick", function() TakeCode(slot) end)
+        local cancel = Button(importPanel, "Cancel", 80)
+        cancel:SetPoint("LEFT", load, "RIGHT", 8, 0)
+        cancel:SetScript("OnClick", function() if guide then ShowImport(false) else importBox:SetText("") end end)
+        return { box = importBox, head = head, bg = boxBg, load = load, cancel = cancel, count = count }
+    end
+    pasteBoxes[1] = MakeBox(1, msg, -8)
+    pasteBoxes[2] = MakeBox(2, pasteBoxes[1].load, -14)
+    importBox = pasteBoxes[1].box
     return page
 end
 
@@ -1779,6 +1967,10 @@ PadButton("GearTrailBetaPadRight", function() StepHeader(1) end)
 PadButton("GearTrailBetaPadPrevTab", function() if blizzActive then BlizzLeave() end end)
 PadButton("GearTrailBetaPadNextTab", function() if not blizzActive then BlizzEnter() end end)
 PadButton("GearTrailBetaPadWindow", function() GT.OpenWindowFromLog() end)
+-- Dual spec: the left stick click peeks at the other spec's guide (and back).
+PadButton("GearTrailBetaPadPeek", function()
+    if specBtn and specBtn:IsShown() then specBtn:Click() end
+end)
 PadButton("GearTrailBetaPadGuide", function()
     if not guide then return end
     guideMode = not guideMode
@@ -1799,6 +1991,7 @@ local function BindKeys()
     if logOpen and blizzActive then
         want[#want + 1] = { "PAD4", "GearTrailBetaPadWindow" }
         if guide then want[#want + 1] = { "PAD3", "GearTrailBetaPadGuide" } end
+        if specBtn and specBtn:IsShown() then want[#want + 1] = { "PADLSTICK", "GearTrailBetaPadPeek" } end
         -- The triggers step through the Guide's section tabs while the Guide shows,
         -- unless the game uses that trigger as Shift / Ctrl / Alt.
         if guide and guideMode and gPanel and gPanel:IsVisible() then
@@ -2023,6 +2216,10 @@ local function LegendList()
     local list = { { "A", nil, "Select" } }
     if guide then list[#list + 1] = { "X", nil, guideMode and "Gear list" or "Guide" } end
     list[#list + 1] = { "Y", nil, "Gear Trail window" }
+    if specBtn and specBtn:IsShown() then
+        local _, c = Slots()
+        list[#list + 1] = { "LS", nil, c.slot == ActiveSpec() and "Peek other spec" or "Back to your spec" }
+    end
     list[#list + 1] = { "R", nil, "Scroll" }
     list[#list + 1] = { "B", nil, "Back" }
     -- The tabs' names, as Daylight lists them.
@@ -2204,7 +2401,8 @@ legendWatch:SetScript("OnUpdate", function(_, dt)
     legendAcc = 0
     if InCombatLockdown() or not blizz then return end
     local want = page and page:IsVisible() and blizzActive and PadNow() or false
-    local sig = want and ((guide and "g" or "") .. (guideMode and "m" or "")) or "off"
+    local sig = want and ((guide and "g" or "") .. (guideMode and "m" or "")
+        .. ((specBtn and specBtn:IsShown()) and ("s" .. tostring(GearTrailBetaCharDB and GearTrailBetaCharDB.slot)) or "")) or "off"
     if sig == legendSig then
         -- The game may bring its key back by itself: step it aside again.
         if want and hiddenFooters then StepAside(hiddenFooters) end
@@ -2311,7 +2509,9 @@ SlashCmdList.GEARTRAILBETA = function(text)
         if page and page:IsShown() then Fill() end
         return
     elseif text == "reset" then
-        CharDB().code = nil
+        local codes, c = Slots()
+        codes[c.slot] = nil
+        c.code = nil
         guide = nil
         if GT.DropsChanged then GT.DropsChanged() end
         GT.Say("This character's guide was removed. Paste a code to add one.")
