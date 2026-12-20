@@ -1,11 +1,11 @@
--- Gear Trail: the tab in the quest log.
+-- Loot Trail: the tab in the quest log.
 --
--- Daylight UI's quest log (the journal on the world map) gets a Gear Trail tab
--- in the same tab row Spoken Controller makes (Quests / Spoken / Gear Trail).
--- Without Spoken Controller, Gear Trail makes that row itself (Quests / Gear Trail),
+-- Daylight UI's quest log (the journal on the world map) gets a Loot Trail tab
+-- in the same tab row Spoken Controller makes (Quests / Spoken / Loot Trail).
+-- Without Spoken Controller, Loot Trail makes that row itself (Quests / Loot Trail),
 -- the same way, so the two never stack two rows. Without Daylight UI, the game's
 -- own quest log (beside the world map) gets the game's own tabs under it:
--- Quests / Gear Trail.
+-- Quests / Loot Trail.
 --
 -- The page:
 --   Quests available           quests you can pick up now (or already have)
@@ -35,7 +35,7 @@ local page, scroll, child, bar, title, info, importBox, importPanel, msg
 local tabBtn, questsTab, spokenTab
 local guideBtn, listBtn, gPanel, gScroll, gChild, gText, gBar, gLabel   -- the Guide view
 local gPrev, gNext, gView
-local header = {}   -- the Window and Paste code buttons, for the controller   -- gView: the Gear Trail window's guide cards (Window.lua), when it's there
+local header = {}   -- the Window and Paste code buttons, for the controller   -- gView: the Loot Trail window's guide cards (Window.lua), when it's there
 local guideMode, guideSec = false, 1
 local rows = {}
 local active = false
@@ -107,8 +107,8 @@ end
 
 local guide         -- the parsed code for this character
 local function CharDB()
-    GearTrailCharDB = type(GearTrailCharDB) == "table" and GearTrailCharDB or {}
-    local c = GearTrailCharDB
+    LootTrailCharDB = type(LootTrailCharDB) == "table" and LootTrailCharDB or {}
+    local c = LootTrailCharDB
     c.folded = type(c.folded) == "table" and c.folded or { done = true, other = true }
     return c
 end
@@ -197,7 +197,7 @@ local function Row(i)
                 GameTooltip:AddLine(d.item, 1, 0.82, 0)
             end
             GameTooltip:AddLine("Drops from " .. (d.boss ~= "" and d.boss or "?") .. " in " .. (d.dungeon ~= "" and d.dungeon or "?") .. ".", 0.8, 0.8, 0.8, true)
-            GameTooltip:AddLine("When it drops, Gear Trail marks the roll so you know to roll Need.", 0.7, 0.7, 0.7, true)
+            GameTooltip:AddLine("When it drops, Loot Trail marks the roll so you know to roll Need.", 0.7, 0.7, 0.7, true)
             GameTooltip:Show()
             return
         end
@@ -235,7 +235,7 @@ local fallbackMenu
 local function SmallMenu(owner, keys, values, onPick, atCursor)
     local m = fallbackMenu
     if not m then
-        m = CreateFrame("Frame", "GearTrailRowMenu", UIParent, "BackdropTemplate")
+        m = CreateFrame("Frame", "LootTrailRowMenu", UIParent, "BackdropTemplate")
         m:SetFrameStrata("DIALOG")
         m:SetClampedToScreen(true)
         m:EnableMouse(true)
@@ -243,7 +243,7 @@ local function SmallMenu(owner, keys, values, onPick, atCursor)
         bg:SetAllPoints()
         bg:SetColorTexture(0.05, 0.05, 0.07, 0.95)
         m.buttons = {}
-        if UISpecialFrames then table.insert(UISpecialFrames, "GearTrailRowMenu") end
+        if UISpecialFrames then table.insert(UISpecialFrames, "LootTrailRowMenu") end
         m:SetScript("OnUpdate", function(self)
             if not self:IsMouseOver(20, -20, -20, 20) and not (self.owner and self.owner.IsMouseOver and self.owner:IsMouseOver()) then
                 self.away = (self.away or 0) + 1
@@ -383,7 +383,7 @@ function GT.GuideText(g, n)
     if not (g and sec) then return "" end
     if g.format ~= 2 or next(g.text or {}) == nil then
         return "This code only has the guide's quests and dungeon drops.\n\n"
-            .. "For the whole guide in game, copy its full guide code from jemxas.github.io/Gear-Trail and paste it here (Paste code)."
+            .. "For the whole guide in game, copy its full guide code from jemxas.github.io/Loot-Trail and paste it here (Paste code)."
     end
     local out = {}
     for _, key in ipairs(sec[2]) do
@@ -416,7 +416,7 @@ function GT.GuideText(g, n)
     return table.concat(out, "\n\n")
 end
 
--- The same sections as blocks for the Gear Trail window: { title, text, head, rows, items, numbered, link }.
+-- The same sections as blocks for the Loot Trail window: { title, text, head, rows, items, numbered, link }.
 -- Lines split by " · " become table rows; other lines are a short text, or a list.
 local GUIDE_HEADS = {
     tips = { "Level", "Task", "What to do" }, specs = { "Spec", "Role", "Best for", "Key talents" },
@@ -424,7 +424,7 @@ local GUIDE_HEADS = {
     endgame = { "Talent", "Tree", "Ranks", "Why" },
     prof = { "Profession", "Why it suits the class", "Tip" }, addons = { "Add-on", "What it does" },
 }
--- Column widths for the Gear Trail window (the last column takes the rest).
+-- Column widths for the Loot Trail window (the last column takes the rest).
 local GUIDE_COLS = { tips = { 56, 220 }, specs = { 100, 90, 240 }, consumables = { 90, 240 }, talents = { 70, 190, 100, 50 },
     endgame = { 170, 100, 50 }, prof = { 120, 380 }, addons = { 150 } }
 local NUMBERED = { rotation = true, dungeons = true }
@@ -433,13 +433,13 @@ function GT.GuideBlocks(g, n)
     local out = {}
     if not (g and sec) then return out end
     if g.format ~= 2 or next(g.text or {}) == nil then
-        out[1] = { title = "Guide not available", text = "This code only has the guide's quests and dungeon drops. For the whole guide in game, copy its full guide code from jemxas.github.io/Gear-Trail and paste it in (Paste code)." }
+        out[1] = { title = "Guide not available", text = "This code only has the guide's quests and dungeon drops. For the whole guide in game, copy its full guide code from jemxas.github.io/Loot-Trail and paste it in (Paste code)." }
         return out
     end
     for _, key in ipairs(sec[2]) do
         if key == "GEAR" then
             if #(g.gear or {}) > 0 then
-                out[#out + 1] = { title = GUIDE_LABELS.GEAR, text = "The gear for levels 20, 30, 40, 50 and pre-raid best in slot lives in My Gear Trail Path, slot by slot.", link = "path", linkLabel = "Open My Gear Trail Path" }
+                out[#out + 1] = { title = GUIDE_LABELS.GEAR, text = "The gear for levels 20, 30, 40, 50 and pre-raid best in slot lives in My Loot Trail Path, slot by slot.", link = "path", linkLabel = "Open My Loot Trail Path" }
             end
         else
             local t = g.text[key]
@@ -488,7 +488,7 @@ end
 local function RenderGuide()
     if not (gPanel and guide) then return end
     guideSec = math.max(1, math.min(#GUIDE_SECTIONS, guideSec))
-    -- The same look as the Gear Trail window's Guide page: section pills and cards.
+    -- The same look as the Loot Trail window's Guide page: section pills and cards.
     if GT.GuideView then
         if not gView then
             gView = GT.GuideView(gPanel, function(i)
@@ -528,7 +528,7 @@ Fill = function()
         listBtn:SetShown(guide ~= nil and guideMode)
     end
     if not guide then
-        title:SetText("Gear Trail")
+        title:SetText("Loot Trail")
         info:SetText("No guide yet: paste a class guide's code.")
         importPanel:Show()
         scroll:Hide()
@@ -681,7 +681,7 @@ local function ShowImport(show)
     if show then
         importPanel:Show()
         importBox:SetText("")
-        msg:SetText("Copy the Gear Trail code from the guide tab, click the box and paste (Ctrl+V).")
+        msg:SetText("Copy the Loot Trail code from the guide tab, click the box and paste (Ctrl+V).")
         msg:SetTextColor(Ink("LABEL", { 0.75, 0.68, 0.55 }))
         if guide then scroll:Hide() end
         if gPanel then gPanel:Hide() end
@@ -704,9 +704,9 @@ local function TakeCode()
     local c = CharDB()
     c.code = g.code
     guide = g
-    GearTrailDB = type(GearTrailDB) == "table" and GearTrailDB or {}
-    GearTrailDB.codes = type(GearTrailDB.codes) == "table" and GearTrailDB.codes or {}
-    GearTrailDB.codes[g.title] = g.code
+    LootTrailDB = type(LootTrailDB) == "table" and LootTrailDB or {}
+    LootTrailDB.codes = type(LootTrailDB.codes) == "table" and LootTrailDB.codes or {}
+    LootTrailDB.codes[g.title] = g.code
     GT.ClearCache()
     GT.Say("Loaded " .. g.title .. " (" .. #g.entries .. " quests, " .. #g.drops .. " dungeon drops).")
     if GT.DropsChanged then GT.DropsChanged() end
@@ -738,12 +738,12 @@ local function BuildPage(parent)
     listBtn:SetPoint("RIGHT", imp, "LEFT", -6, 0)
     listBtn:SetScript("OnClick", function() guideMode = false; ShowImport(false); Fill() end)
     guideBtn:Hide(); listBtn:Hide()
-    -- Opens the full Gear Trail window (your path, friends, group plans, Config).
+    -- Opens the full Loot Trail window (your path, friends, group plans, Config).
     local win = Button(page, "Window", 80)
     win:SetPoint("RIGHT", imp, "LEFT", -88, 0)
     win:SetScript("OnClick", function() GT.OpenWindowFromLog() end)
     header.win, header.imp = win, imp
-    GT.ButtonTip(win, "Gear Trail window", { "Left-click: open the Gear Trail window." }, { "Your path, friends, group plans and settings. Closes the map." })
+    GT.ButtonTip(win, "Loot Trail window", { "Left-click: open the Loot Trail window." }, { "Your path, friends, group plans and settings. Closes the map." })
     GT.ButtonTip(imp, "Paste code", { "Left-click: paste a guide code for this character." }, { "Replaces this character's guide. Your settings stay." })
     GT.ButtonTip(guideBtn, "Guide", { "Left-click: show the guide's text." }, { "Overview, leveling tips, gear and more, in sections." })
     GT.ButtonTip(listBtn, "Gear list", { "Left-click: show the list of guide gear." }, { "Every guide item by level, with what you already have." })
@@ -827,7 +827,7 @@ local function BuildPage(parent)
     bg:SetColorTexture(0, 0, 0, 0.5)
     local A = API()
     local useDaylight = A and type(A.Scroll) == "function"
-    local codeScroll = CreateFrame("ScrollFrame", "GearTrailCodeScroll", boxBg,
+    local codeScroll = CreateFrame("ScrollFrame", "LootTrailCodeScroll", boxBg,
         (not useDaylight) and "UIPanelScrollFrameTemplate" or nil)
     codeScroll:SetPoint("TOPLEFT", boxBg, "TOPLEFT", 6, -5)
     codeScroll:SetPoint("BOTTOMRIGHT", boxBg, "BOTTOMRIGHT", -26, 5)
@@ -894,9 +894,9 @@ end
 
 -- Controller aim -----------------------------------------------------------------
 -- The controller cursor in the quest log belongs to the game (SmartNavigation).
--- When Gear Trail moved it, the game later blocked its own interact aim
--- (SetPreferredGamepadInteractTarget) and blamed Gear Trail, over and over.
--- So Gear Trail only reads where the cursor is and never moves it.
+-- When Loot Trail moved it, the game later blocked its own interact aim
+-- (SetPreferredGamepadInteractTarget) and blamed Loot Trail, over and over.
+-- So Loot Trail only reads where the cursor is and never moves it.
 local NAV_WRITE = false
 
 local function Aim(button)
@@ -926,7 +926,7 @@ local function Pick(b, on)
     if b.Pick then b.Pick(on) elseif b.text then b.text:SetAlpha(on and 1 or 0.6) end
 end
 
-local ownQuestsTab   -- only when Gear Trail made the row itself
+local ownQuestsTab   -- only when Loot Trail made the row itself
 
 -- Daylight UI's own page comes back (the list, or the quest it had open).
 local function RestoreJournal()
@@ -1018,7 +1018,7 @@ local function FindSpokenRow()
     end
 end
 
--- Opening the Gear Trail window from the quest log closes the map first, so the
+-- Opening the Loot Trail window from the quest log closes the map first, so the
 -- window gets the controller (the quest log would otherwise keep it).
 function GT.OpenWindowFromLog(key)
     if not GT.ToggleWindow then return end
@@ -1031,13 +1031,13 @@ function GT.OpenWindowFromLog(key)
     end
 end
 
--- Y on the Gear Trail page opens the Gear Trail window (listed in Daylight UI's
+-- Y on the Loot Trail page opens the Loot Trail window (listed in Daylight UI's
 -- button bar under the quest log).
-local windowKey = { key = "Y", follow = true, gearTrail = "window", label = "Gear Trail window",
+local windowKey = { key = "Y", follow = true, gearTrail = "window", label = "Loot Trail window",
     when = function() return active and true or false end,
     run = function() GT.OpenWindowFromLog() end }
 
--- X on a Gear Trail row opens its menu; anywhere else X stays Daylight UI's.
+-- X on a Loot Trail row opens its menu; anywhere else X stays Daylight UI's.
 local padKey = { key = "X", follow = true, gearTrail = true, label = "Options",
     when = function(at)
         return type(at) == "table" and type(at.gtRow) == "table" and at.gtRow.state ~= "done" and at.gtRow.state ~= "other"
@@ -1085,7 +1085,7 @@ end
 -- Next to Spoken's tabs.
 local function JoinSpoken(row, q, s)
     questsTab, spokenTab = q, s
-    tabBtn = MakeTab(row, "Gear Trail")
+    tabBtn = MakeTab(row, "Loot Trail")
     tabBtn:SetPoint("LEFT", s, "RIGHT", 14, 0)
     tabBtn:SetScript("OnClick", function() if not active then Enter() end end)
     Pick(tabBtn, false)
@@ -1095,7 +1095,7 @@ local function JoinSpoken(row, q, s)
         Pick(q, true)
     end)
     s:HookScript("OnClick", function() if active then Leave(false) end end)
-    -- LB / RB: Spoken's two tabs, then Gear Trail.
+    -- LB / RB: Spoken's two tabs, then Loot Trail.
     local spokenPad = J.padTabs
     J.padTabs = function()
         local list, at = {}, 1
@@ -1115,7 +1115,7 @@ local function JoinSpoken(row, q, s)
         out[#out + 1] = { Click = function() Enter() end }
         return out, active and #out or at
     end
-    J.padTabsLabel = "Quests / Spoken / Gear Trail"
+    J.padTabsLabel = "Quests / Spoken / Loot Trail"
 end
 
 -- Without Spoken Controller: the same row, made here.
@@ -1128,7 +1128,7 @@ local function OwnRow()
     ownQuestsTab = MakeTab(row, "Quests")
     ownQuestsTab:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 10, 2)
     ownQuestsTab:SetScript("OnClick", function() if active then Leave(true) end Pick(ownQuestsTab, true) end)
-    tabBtn = MakeTab(row, "Gear Trail")
+    tabBtn = MakeTab(row, "Loot Trail")
     tabBtn:SetPoint("LEFT", ownQuestsTab, "RIGHT", 14, 0)
     tabBtn:SetScript("OnClick", function() if not active then Enter() end end)
     Pick(ownQuestsTab, true)
@@ -1149,7 +1149,7 @@ local function OwnRow()
         return { { Click = function() Leave(true); Pick(ownQuestsTab, true) end }, { Click = Enter } },
             active and 2 or 1
     end
-    J.padTabsLabel = "Quests / Gear Trail"
+    J.padTabsLabel = "Quests / Loot Trail"
 end
 
 local tries = 0
@@ -1181,7 +1181,7 @@ end
 
 local function Standalone()
     if standalone then return standalone end
-    standalone = CreateFrame("Frame", "GearTrailFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+    standalone = CreateFrame("Frame", "LootTrailFrame", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
     standalone:SetSize(420, 520)
     standalone:SetPoint("CENTER")
     standalone:SetFrameStrata("HIGH")
@@ -1195,7 +1195,7 @@ local function Standalone()
     bg:SetColorTexture(0.05, 0.05, 0.07, 0.92)
     local close = CreateFrame("Button", nil, standalone, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", standalone, "TOPRIGHT", 2, 2)
-    tinsert(UISpecialFrames, "GearTrailFrame")
+    tinsert(UISpecialFrames, "LootTrailFrame")
     BuildPage(standalone)
     page:SetPoint("TOPLEFT", standalone, "TOPLEFT", 0, -20)
     page:SetPoint("BOTTOMRIGHT", standalone, "BOTTOMRIGHT", 0, 0)
@@ -1227,11 +1227,11 @@ local function BlizzPick(on)
     end
 end
 
--- The quest list under the page, hidden while the Gear Trail tab is picked so
+-- The quest list under the page, hidden while the Loot Trail tab is picked so
 -- the picked tab is the only one the mouse and controller can reach.
 local blizzList
 -- Just the quests and the list's scroll bar: the list's own border and
--- background stay, so the Gear Trail page sits in the same frame.
+-- background stay, so the Loot Trail page sits in the same frame.
 local function ListOf(Q)
     local sf = _G.QuestScrollFrame
     if type(sf) == "table" then
@@ -1255,7 +1255,7 @@ local function BlizzLeave()
 end
 
 -- A quest's own details page (opened from the list) sits where the list was: close
--- it first, or it shows through under the Gear Trail page.
+-- it first, or it shows through under the Loot Trail page.
 local function CloseQuestDetails()
     local d = blizz and blizz.DetailsFrame
     if not (type(d) == "table" and d.IsShown and d:IsShown()) then return end
@@ -1280,14 +1280,14 @@ local function BlizzEnter()
     LoadGuide()
     Fill()
     if not guide then ShowImport(true) else ShowImport(false) end
-    -- The controller's highlight moves onto the Gear Trail page.
+    -- The controller's highlight moves onto the Loot Trail page.
     if GT.AimTab then GT.AimTab() end
 end
 
 local function BlizzTab(parent, label, i)
     -- Tabs on top of the quest log, facing up (the game's top tab style).
-    local ok, t = pcall(CreateFrame, "Button", "GearTrailQuestLogTab" .. i, parent, "PanelTopTabButtonTemplate")
-    if not (ok and t) then ok, t = pcall(CreateFrame, "Button", "GearTrailQuestLogTab" .. i, parent, "PanelTabButtonTemplate") end
+    local ok, t = pcall(CreateFrame, "Button", "LootTrailQuestLogTab" .. i, parent, "PanelTopTabButtonTemplate")
+    if not (ok and t) then ok, t = pcall(CreateFrame, "Button", "LootTrailQuestLogTab" .. i, parent, "PanelTabButtonTemplate") end
     if ok and t then
         t.gtTemplate = true
         t:SetText(label)
@@ -1421,8 +1421,8 @@ function GT.PlacePage()
     end
 end
 
--- The game's scroll bar for the Gear Trail list, in the spot of the quest
--- list's own (which hides while the Gear Trail tab is picked).
+-- The game's scroll bar for the Loot Trail list, in the spot of the quest
+-- list's own (which hides while the Loot Trail tab is picked).
 local function GameScrollBar()
     if bar or not scroll then return end
     local sf = _G.QuestScrollFrame
@@ -1444,7 +1444,7 @@ local function GameScrollBar()
     if ok and b then b:Hide() end
 end
 
--- The game's search box filters the Gear Trail list too: rows whose quest,
+-- The game's search box filters the Loot Trail list too: rows whose quest,
 -- item or place don't have the words hide.
 local function SearchText()
     local sf = _G.QuestScrollFrame
@@ -1485,7 +1485,7 @@ local function BuildBlizzard()
     if type(Q) ~= "table" or not Q.HookScript then return false end
     blizz = Q
     BuildPage(Q)
-    -- Opening a quest (from the map, the tracker or a link) while the Gear Trail page
+    -- Opening a quest (from the map, the tracker or a link) while the Loot Trail page
     -- is up: back to the Quests tab so the quest's page shows on its own.
     if type(_G.QuestMapFrame_ShowQuestDetails) == "function" and hooksecurefunc then
         hooksecurefunc("QuestMapFrame_ShowQuestDetails", function()
@@ -1530,7 +1530,7 @@ local function BuildBlizzard()
     page:EnableMouse(true)
     page:Hide()
     -- The tabs hang under the quest log, like the character window's.
-    for i, label in ipairs({ "Quests", "Gear Trail" }) do
+    for i, label in ipairs({ "Quests", "Loot Trail" }) do
         local t = BlizzTab(Q, label, i)
         -- Side by side with a small gap, along the top of the quest log.
         if i ~= 1 then t:SetPoint("TOPLEFT", blizzTabs[1], "TOPRIGHT", 6, 0) end
@@ -1634,7 +1634,7 @@ do
     end)
 end
 
--- Controller on the Gear Trail page ------------------------------------------------
+-- Controller on the Loot Trail page ------------------------------------------------
 -- The game sends D-pad left on the quest log to the map, so the buttons along
 -- the top (Window, Guide, Paste code) couldn't be reached going left. While the
 -- controller is on Guide or Paste code, left goes to the button beside it
@@ -1710,7 +1710,7 @@ local function PadButton(name, fn)
     b:SetScript("OnClick", fn)
     return b
 end
--- From a button inside the guide's text (like "Open My Gear Trail Path" on
+-- From a button inside the guide's text (like "Open My Loot Trail Path" on
 -- Gear), left / right go up to the section tabs: the one beside the section
 -- you're reading, so you can always get back to switching sections.
 local function InGuideText(cur)
@@ -1769,17 +1769,17 @@ local function StepSection(d)
     local fn = to.GetScript and to:GetScript("OnClick")
     if fn then fn(to) end
 end
-PadButton("GearTrailPadSecPrev", function() StepSection(-1) end)
-PadButton("GearTrailPadSecNext", function() StepSection(1) end)
-PadButton("GearTrailPadTextLeft", function() StepFromText(-1) end)
-PadButton("GearTrailPadTextRight", function() StepFromText(1) end)
-PadButton("GearTrailPadLeft", function() StepHeader(-1) end)
-PadButton("GearTrailPadNone", function() end)
-PadButton("GearTrailPadRight", function() StepHeader(1) end)
-PadButton("GearTrailPadPrevTab", function() if blizzActive then BlizzLeave() end end)
-PadButton("GearTrailPadNextTab", function() if not blizzActive then BlizzEnter() end end)
-PadButton("GearTrailPadWindow", function() GT.OpenWindowFromLog() end)
-PadButton("GearTrailPadGuide", function()
+PadButton("LootTrailPadSecPrev", function() StepSection(-1) end)
+PadButton("LootTrailPadSecNext", function() StepSection(1) end)
+PadButton("LootTrailPadTextLeft", function() StepFromText(-1) end)
+PadButton("LootTrailPadTextRight", function() StepFromText(1) end)
+PadButton("LootTrailPadLeft", function() StepHeader(-1) end)
+PadButton("LootTrailPadNone", function() end)
+PadButton("LootTrailPadRight", function() StepHeader(1) end)
+PadButton("LootTrailPadPrevTab", function() if blizzActive then BlizzLeave() end end)
+PadButton("LootTrailPadNextTab", function() if not blizzActive then BlizzEnter() end end)
+PadButton("LootTrailPadWindow", function() GT.OpenWindowFromLog() end)
+PadButton("LootTrailPadGuide", function()
     if not guide then return end
     guideMode = not guideMode
     ShowImport(false)
@@ -1793,12 +1793,12 @@ local function BindKeys()
     local want = {}
     local logOpen = blizz and blizz:IsVisible()
     if logOpen and GT.Opt("padTabs") then
-        want[#want + 1] = { "PADLSHOULDER", "GearTrailPadPrevTab" }
-        want[#want + 1] = { "PADRSHOULDER", "GearTrailPadNextTab" }
+        want[#want + 1] = { "PADLSHOULDER", "LootTrailPadPrevTab" }
+        want[#want + 1] = { "PADRSHOULDER", "LootTrailPadNextTab" }
     end
     if logOpen and blizzActive then
-        want[#want + 1] = { "PAD4", "GearTrailPadWindow" }
-        if guide then want[#want + 1] = { "PAD3", "GearTrailPadGuide" } end
+        want[#want + 1] = { "PAD4", "LootTrailPadWindow" }
+        if guide then want[#want + 1] = { "PAD3", "LootTrailPadGuide" } end
         -- The triggers step through the Guide's section tabs while the Guide shows,
         -- unless the game uses that trigger as Shift / Ctrl / Alt.
         if guide and guideMode and gPanel and gPanel:IsVisible() then
@@ -1807,8 +1807,8 @@ local function BindKeys()
                 local ok, v = pcall(GetCVar, cv)
                 if ok and v then mods[v] = true end
             end
-            if not mods.PADLTRIGGER then want[#want + 1] = { "PADLTRIGGER", "GearTrailPadSecPrev" } end
-            if not mods.PADRTRIGGER then want[#want + 1] = { "PADRTRIGGER", "GearTrailPadSecNext" } end
+            if not mods.PADLTRIGGER then want[#want + 1] = { "PADLTRIGGER", "LootTrailPadSecPrev" } end
+            if not mods.PADRTRIGGER then want[#want + 1] = { "PADRTRIGGER", "LootTrailPadSecNext" } end
         end
     end
     local sig = ""
@@ -1910,7 +1910,7 @@ watch:SetScript("OnUpdate", function(_, dt)
         elseif InGuideText(cur) then
             want = "T"
         else
-            -- Anywhere else on the Gear Trail page, left doesn't go to the map
+            -- Anywhere else on the Loot Trail page, left doesn't go to the map
             -- either (the Quests tab or LB gets you back to the map's side).
             want = "L"
         end
@@ -1920,17 +1920,17 @@ watch:SetScript("OnUpdate", function(_, dt)
     if want ~= leftBound or want ~= "" then
         leftBound = want
         ClearOverrideBindings(leftOwner)
-        if NAV_WRITE and string.find(want, "L", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDLEFT", "GearTrailPadLeft") end
-        if NAV_WRITE and string.find(want, "R", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDRIGHT", "GearTrailPadRight") end
-        if string.find(want, "U", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDUP", "GearTrailPadNone") end
+        if NAV_WRITE and string.find(want, "L", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDLEFT", "LootTrailPadLeft") end
+        if NAV_WRITE and string.find(want, "R", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDRIGHT", "LootTrailPadRight") end
+        if string.find(want, "U", 1, true) then SetOverrideBindingClick(leftOwner, true, "PADDUP", "LootTrailPadNone") end
         if NAV_WRITE and want == "T" then
-            SetOverrideBindingClick(leftOwner, true, "PADDLEFT", "GearTrailPadTextLeft")
-            SetOverrideBindingClick(leftOwner, true, "PADDRIGHT", "GearTrailPadTextRight")
+            SetOverrideBindingClick(leftOwner, true, "PADDLEFT", "LootTrailPadTextLeft")
+            SetOverrideBindingClick(leftOwner, true, "PADDRIGHT", "LootTrailPadTextRight")
         end
     end
 end)
 
--- The right stick scrolls the Gear Trail list (or the guide) while the page is
+-- The right stick scrolls the Loot Trail list (or the guide) while the page is
 -- up, as the game does for its own windows; the quest list gets it back after.
 local stickOn, stickFrame
 local function StickTo(target)
@@ -1955,9 +1955,9 @@ stickWatch:SetScript("OnUpdate", function()
     end
 end)
 
--- The controller key under the map, for the Gear Trail tab: the game's
--- own key lists the quest log's buttons, so while the Gear Trail page is up a
--- key of Gear Trail's own takes its place (same spot, same look), listing what
+-- The controller key under the map, for the Loot Trail tab: the game's
+-- own key lists the quest log's buttons, so while the Loot Trail page is up a
+-- key of Loot Trail's own takes its place (same spot, same look), listing what
 -- the buttons do here. The game's comes back on the Quests tab.
 local legend, hiddenFooters
 local FACE = { A = true, B = true, X = true, Y = true }
@@ -2022,7 +2022,7 @@ end
 local function LegendList()
     local list = { { "A", nil, "Select" } }
     if guide then list[#list + 1] = { "X", nil, guideMode and "Gear list" or "Guide" } end
-    list[#list + 1] = { "Y", nil, "Gear Trail window" }
+    list[#list + 1] = { "Y", nil, "Loot Trail window" }
     list[#list + 1] = { "R", nil, "Scroll" }
     list[#list + 1] = { "B", nil, "Back" }
     -- The tabs' names, as Daylight lists them.
@@ -2034,7 +2034,7 @@ local function LegendList()
     if GT.Opt("padTabs") then
         list[#list + 1] = { "LB", "RB", #names > 1 and table.concat(names, " / ") or "Tabs" }
     end
-    if guide and guideMode and keysSig:find("GearTrailPadSec", 1, true) then
+    if guide and guideMode and keysSig:find("LootTrailPadSec", 1, true) then
         list[#list + 1] = { "LT", "RT", "Sections" }
     end
     return list
@@ -2214,7 +2214,7 @@ legendWatch:SetScript("OnUpdate", function(_, dt)
     GT.ShowQuestLogLegend(want and true or false)
 end)
 
--- /gtrail pad: what the controller is on, to sort out D-pad trouble.
+-- /ltrail pad: what the controller is on, to sort out D-pad trouble.
 function GT.PadReport()
     local nav, cur = NavHere()
     local list = HeaderList()
@@ -2234,9 +2234,10 @@ end
 
 -- Slash commands ----------------------------------------------------------------------
 
-SLASH_GEARTRAIL1 = "/gtrail"
-SLASH_GEARTRAIL2 = "/geartrail"
-SlashCmdList.GEARTRAIL = function(text)
+SLASH_LOOTTRAIL1 = "/ltrail"
+SLASH_LOOTTRAIL2 = "/loottrail"
+SLASH_LOOTTRAIL3 = "/gtrail"   -- the command from before the rename still works
+SlashCmdList.LOOTTRAIL = function(text)
     text = string.lower(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
     -- Standard commands (Standards.lua), and the list of commands for anything unknown.
     if GT.SlashStandard and GT.SlashStandard(text) then return end
@@ -2295,10 +2296,10 @@ SlashCmdList.GEARTRAIL = function(text)
     if text == "pad" then
         -- Always answers, even if something in the report goes wrong.
         local ok, err = pcall(GT.PadReport)
-        if not ok then print("|cfff2b852Gear Trail|r pad report failed: " .. tostring(err)) end
+        if not ok then print("|cfff2b852Loot Trail|r pad report failed: " .. tostring(err)) end
         return
     end
-    -- The Gear Trail window: /gtrail menu (or friends, group, config to open on that page).
+    -- The Loot Trail window: /ltrail menu (or friends, group, config to open on that page).
     local pane = ({ menu = "", window = "", friends = "friends", group = "dungeons", dungeons = "dungeons", quests = "quests", config = "config", path = "path" })[text]
     if pane and GT.ToggleWindow then
         GT.ToggleWindow(pane ~= "" and pane or nil)
@@ -2329,7 +2330,7 @@ SlashCmdList.GEARTRAIL = function(text)
             if ToggleQuestLog then pcall(ToggleQuestLog) elseif ToggleWorldMap then ToggleWorldMap() end
         end
         C_Timer.After(0.1, function()
-            if blizz:IsVisible() then BlizzEnter() else GT.Say("Open the quest log, then pick the Gear Trail tab under it.") end
+            if blizz:IsVisible() then BlizzEnter() else GT.Say("Open the quest log, then pick the Loot Trail tab under it.") end
         end)
     elseif J and J.gtrBuilt then
         -- the quest log is on the world map in Daylight UI
@@ -2337,7 +2338,7 @@ SlashCmdList.GEARTRAIL = function(text)
             if ToggleWorldMap then ToggleWorldMap() end
         end
         C_Timer.After(0.1, function()
-            if J:IsVisible() then Enter() else GT.Say("Open the quest log, then pick the Gear Trail tab.") end
+            if J:IsVisible() then Enter() else GT.Say("Open the quest log, then pick the Loot Trail tab.") end
         end)
     else
         local w = Standalone()

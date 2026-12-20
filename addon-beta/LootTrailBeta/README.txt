@@ -8,7 +8,7 @@ saved settings, so it never changes the official Loot Trail or its codes.
   * Its tab in the quest log is called "Loot Trail Beta". Its command is /ltbeta
     (/ltbeta guide opens the Guide view, /ltbeta list goes back to the gear list).
   * Paste codes into it the same way. It reads today's codes (GT1) and the new
-    full guide codes (GT2) from jemxas.github.io/Gear-Trail.
+    full guide codes (GT2) from jemxas.github.io/Loot-Trail.
 
 New in this beta:
   * Full guide codes: the whole guide comes with the code, not just its quests

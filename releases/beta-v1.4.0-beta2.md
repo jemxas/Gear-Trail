@@ -20,7 +20,7 @@ Gear Trail (Beta) installs next to the official add-on as its own folder, **Gear
 1. Download **GearTrailBeta-1.4.0-beta2.zip** below and unzip it.
 2. Put the **GearTrailBeta** folder in `World of Warcraft\_forever_\Interface\AddOns`.
 3. Turn off the official **Gear Trail**, then restart the game.
-4. Paste a full guide code from [the website](https://jemxas.github.io/Gear-Trail/) with `/gtbeta`.
+4. Paste a full guide code from [the website](https://jemxas.github.io/Loot-Trail/) with `/gtbeta`.
 
 Questie, Daylight UI, Forever Routes, TomTom and Dungeon Journal are optional: each one adds extras.
 

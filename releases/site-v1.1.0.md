@@ -1,6 +1,6 @@
 # 🗺️ Gear Trail website 1.1.0: a new look
 
-![Gear Trail for WoW Forever](https://jemxas.github.io/Gear-Trail/media/cover.jpg)
+![Gear Trail for WoW Forever](https://jemxas.github.io/Loot-Trail/media/cover.jpg)
 
 The guide website now looks like the Gear Trail window in the game.
 
@@ -12,4 +12,4 @@ The guide website now looks like the Gear Trail window in the game.
 
 Everything else works the same: find your guide, copy its full guide code, and paste it into the Gear Trail tab in your quest log.
 
-👉 [Open the website](https://jemxas.github.io/Gear-Trail/)
+👉 [Open the website](https://jemxas.github.io/Loot-Trail/)

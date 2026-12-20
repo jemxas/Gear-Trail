@@ -1,12 +1,12 @@
--- Gear Trail: dungeon drops.
+-- Loot Trail: dungeon drops.
 --
 -- The guide's dungeon drops (the D entries in its code) get marked in two places:
---   * Dungeon Journal's loot lists: a gold border and a "Gear Trail tracked item"
---     tag on the item's row. Dungeon Journal's files are never changed: Gear Trail
+--   * Dungeon Journal's loot lists: a gold border and a "Loot Trail tracked item"
+--     tag on the item's row. Dungeon Journal's files are never changed: Loot Trail
 --     follows the call it makes for every item row (the one that draws its
 --     favourite star) and draws its own mark on top.
 --   * The loot roll, when one drops in a group: a gold border and a
---     "Gear Trail tracked item" tag on the roll (Daylight UI's roll cards or the
+--     "Loot Trail tracked item" tag on the roll (Daylight UI's roll cards or the
 --     game's own popup), a line in chat, and a gold warning box where Battle.net
 --     toasts pop up (above the chat window) with a sound, so you know to roll Need.
 
@@ -14,7 +14,7 @@ local _, ns = ...
 if ns.off then return end
 local GT = ns.GT
 
-local LABEL = "Gear Trail tracked item"
+local LABEL = "Loot Trail tracked item"
 local GOLD = { 1, 0.82, 0.1 }
 
 -- A gold frame drawn over another frame --------------------------------------
@@ -175,9 +175,9 @@ local marked = {}     -- frame -> true while it carries a mark
 local ticker
 
 local function Settings()
-    GearTrailDB = type(GearTrailDB) == "table" and GearTrailDB or {}
-    if GearTrailDB.rollAlert == nil then GearTrailDB.rollAlert = true end
-    return GearTrailDB
+    LootTrailDB = type(LootTrailDB) == "table" and LootTrailDB or {}
+    if LootTrailDB.rollAlert == nil then LootTrailDB.rollAlert = true end
+    return LootTrailDB
 end
 GT.Settings = Settings
 
@@ -311,7 +311,7 @@ local alertFrame, alertToken
 function GT.ShowAlert(item, what)
     local a = alertFrame
     if not a then
-        a = CreateFrame("Frame", "GearTrailAlert", UIParent)
+        a = CreateFrame("Frame", "LootTrailAlert", UIParent)
         a:SetFrameStrata("HIGH")
         a:SetClampedToScreen(true)
         a:SetSize(340, 56)
@@ -323,7 +323,7 @@ function GT.ShowAlert(item, what)
         a.icon = a:CreateTexture(nil, "ARTWORK")
         a.icon:SetSize(36, 36)
         a.icon:SetPoint("LEFT", a, "LEFT", 10, 0)
-        a.icon:SetTexture("Interface\\AddOns\\GearTrail\\Media\\Icon")
+        a.icon:SetTexture("Interface\\AddOns\\LootTrail\\Media\\Icon")
         a.title = a:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         a.title:SetPoint("TOPLEFT", a.icon, "TOPRIGHT", 10, -1)
         a.title:SetPoint("RIGHT", a, "RIGHT", -10, 0)
@@ -342,7 +342,7 @@ function GT.ShowAlert(item, what)
     -- itself, and if none of those exist, the bottom left of the screen.
     a:ClearAllPoints()
     -- Where it goes is picked in Config: the toast spot, above chat, or a spot you dragged it to.
-    local spot, pt = GT.Opt("alertSpot"), GearTrailDB and GearTrailDB.alertPoint
+    local spot, pt = GT.Opt("alertSpot"), LootTrailDB and LootTrailDB.alertPoint
     local placed = false
     if spot == "custom" and type(pt) == "table" and pt[1] then
         placed = pcall(a.SetPoint, a, pt[1], UIParent, pt[2] or pt[1], pt[3] or 0, pt[4] or 0)
@@ -398,11 +398,11 @@ end
 
 -- Party chat: when a drop is on your gear guide (and you don't have it yet), one
 -- line in party (or instance / raid) chat says you need it, like
--- "Gear Trail: Jemxas needs [Sporid Cape]." so the whole group knows who should roll
--- Need, even people without Gear Trail (Config: Co-op). Everyone's Gear Trail only
+-- "Loot Trail: Jemxas needs [Sporid Cape]." so the whole group knows who should roll
+-- Need, even people without Loot Trail (Config: Co-op). Everyone's Loot Trail only
 -- ever speaks for its own player, so there's nothing to coordinate and no doubles:
 -- if it's on two guides, two people each post their own line.
-local CHAT_TAG = "Gear Trail:"
+local CHAT_TAG = "Loot Trail:"
 local posted = {}   -- roll id -> posted
 local function Short(n) return (tostring(n or ""):gsub("%-.*$", "")) end
 local function GroupChannel()

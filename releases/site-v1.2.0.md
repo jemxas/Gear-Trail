@@ -11,4 +11,4 @@
 
 Thanks to kaiswood for reporting the "Item not found" problem.
 
-Open the site: https://jemxas.github.io/Gear-Trail/
+Open the site: https://jemxas.github.io/Loot-Trail/

@@ -1,0 +1,23 @@
+<Bindings>
+	<Binding name="LOOTTRAIL_TOGGLE" header="LOOTTRAIL" category="ADDONS">
+		LootTrail_Toggle()
+	</Binding>
+	<Binding name="LOOTTRAIL_PATH" category="ADDONS">
+		LootTrail_Toggle("path")
+	</Binding>
+	<Binding name="LOOTTRAIL_GUIDE" category="ADDONS">
+		LootTrail_Toggle("guide")
+	</Binding>
+	<Binding name="LOOTTRAIL_FRIENDS" category="ADDONS">
+		LootTrail_Toggle("friends")
+	</Binding>
+	<Binding name="LOOTTRAIL_GROUP" category="ADDONS">
+		LootTrail_Toggle("dungeons")
+	</Binding>
+	<Binding name="LOOTTRAIL_QUESTS" category="ADDONS">
+		LootTrail_Toggle("quests")
+	</Binding>
+	<Binding name="LOOTTRAIL_CONFIG" category="ADDONS">
+		LootTrail_Toggle("config")
+	</Binding>
+</Bindings>

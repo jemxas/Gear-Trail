@@ -54,7 +54,7 @@ def main():
     except ValueError:
         done(False, ["**The pasted guide is cut off or changed, so it can't be read.** Press **Publish guide** on the website again and paste it here as it is."])
     if not isinstance(g, dict) or g.get("gearTrailGuide") != 1:
-        done(False, ["**This doesn't look like a guide from the Gear Trail website.** Use the website's **Publish guide** button."])
+        done(False, ["**This doesn't look like a guide from the Loot Trail website.** Use the website's **Publish guide** button."])
 
     cls, spec, fac = str(g.get("class", "")), str(g.get("spec", "")), str(g.get("faction", ""))
     maker = str(g.get("madeBy", "")).strip()
@@ -63,7 +63,7 @@ def main():
     note = re.sub(r"[\r\n]+", " ", str(g.get("note", "")))[:500]
 
     if cls not in CLASSES:
-        problems.append("The class isn't one Gear Trail knows.")
+        problems.append("The class isn't one Loot Trail knows.")
     elif spec not in CLASSES[cls]:
         problems.append(f"{spec or 'The spec'} isn't a {cls} spec.")
     if fac not in FAC:
@@ -111,10 +111,10 @@ def main():
         out["note"] = note
     path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     what = "updated" if old is not None else "published"
-    site = "https://jemxas.github.io/Gear-Trail/#/guide/" + slug
+    site = "https://jemxas.github.io/Loot-Trail/#/guide/" + slug
     done(True, [f"**Your guide is {what}!** Thank you.", "",
                 f"{cls} - {spec} ({FAC[fac]}), made by {maker}: {site}", "",
-                "It shows in the guide list in a minute or two, and comes built into Gear Trail with the next weekly update."])
+                "It shows in the guide list in a minute or two, and comes built into Loot Trail with the next weekly update."])
 
 
 if __name__ == "__main__":

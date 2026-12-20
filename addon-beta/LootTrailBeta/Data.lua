@@ -626,7 +626,7 @@ end
 
 -- A small box with a web address picked out, ready for Ctrl+C. WoW can't open
 -- a browser, so this is the way to hand someone a link.
-GT.WEBSITE = "https://jemxas.github.io/Gear-Trail/"
+GT.WEBSITE = "https://jemxas.github.io/Loot-Trail/"
 local linkBox
 function GT.ShowLink(url, title)
     if not linkBox then
