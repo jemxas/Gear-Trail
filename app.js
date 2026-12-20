@@ -128,10 +128,61 @@
   function clean(t) { return String(t || '').replace(/[\^~]/g, '-').replace(/\|/g, '/').replace(/\r?\n/g, ' // ').replace(/\s+/g, ' ').trim(); }
 
   // ---------------------------------------------------------------- lookups
+  // Finds an item every way it can, in this order:
+  // 1. an item ID or Wowhead link written with it ("item=12345", "/item/12345", "#12345", a bare number),
+  // 2. its exact name, 3. its name tidied up (quotes, dashes, brackets, "the", extra spaces),
+  // 4. one close match (a small typo), only when exactly one name is that close.
+  function normName(s) {
+    return String(s || '').toLowerCase()
+      .replace(/[\u2018\u2019\u02bc`´]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-')
+      .replace(/\[|\]/g, '').replace(/\s*\((heroic|normal|bop|boe|quest|drop|rare|epic)\)\s*$/i, '')
+      .replace(/^(the|a|an)\s+/, '').replace(/[^a-z0-9' -]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  var NORM = null, QNORM = null;
+  function normIndex() {
+    if (NORM || !DATA.items) return NORM;
+    NORM = {};
+    Object.keys(DATA.items).forEach(function (k) { var n = normName(k); if (!(n in NORM)) NORM[n] = k; });
+    return NORM;
+  }
+  function editDist(a, b, max) {
+    if (Math.abs(a.length - b.length) > max) return max + 1;
+    var prev = [], cur, i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      cur = [i]; var best = i;
+      for (j = 1; j <= b.length; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        if (cur[j] < best) best = cur[j];
+      }
+      if (best > max) return max + 1;
+      prev = cur;
+    }
+    return prev[b.length];
+  }
   function itemInfo(name) {
-    if (!name || !DATA.items) return null;
-    var r = DATA.items[String(name).trim().toLowerCase()];
-    return r ? { id: r[0], cl: r[1], sub: r[2] } : null;
+    if (!name) return null;
+    var raw = String(name).trim();
+    var idm = /item[=\/](\d+)/i.exec(raw) || /#(\d{2,})\b/.exec(raw) || /^(\d+)$/.exec(raw);
+    var asRow = function (k, how) { var r = DATA.items[k]; return r ? { id: r[0], cl: r[1], sub: r[2], how: how } : null; };
+    var nameOnly = raw.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/#\d+/g, '').trim();
+    if (DATA.items) {
+      var exact = asRow(nameOnly.toLowerCase(), 'name');
+      if (idm) return { id: +idm[1], cl: exact ? exact.cl : 0, sub: exact ? exact.sub : 0, how: 'link' };
+      if (exact) return exact;
+      var idx = normIndex(), n = normName(nameOnly);
+      if (n && idx[n]) return asRow(idx[n], 'tidied');
+      // One close match only: a typo of a letter or two in a longer name.
+      if (n.length >= 8) {
+        var hit = null, count = 0, max = n.length >= 16 ? 2 : 1;
+        Object.keys(idx).forEach(function (k) {
+          if (count > 1 || Math.abs(k.length - n.length) > max) return;
+          if (editDist(n, k, max) <= max) { hit = k; count++; }
+        });
+        if (count === 1) { var r = asRow(idx[hit], 'close'); if (r) { r.close = idx[hit]; return r; } }
+      }
+    } else if (idm) return { id: +idm[1], cl: 0, sub: 0, how: 'link' };
+    return null;
   }
   // An item ID from a Wowhead link (item=12345 or /item/12345) or a plain number.
   function itemIdFrom(v) {
@@ -149,6 +200,20 @@
     if (z) { nm = z[1]; zone = z[2]; }
     if (!DATA.quests) return null;
     var list = DATA.quests[nm.toLowerCase()];
+    if (!list) {
+      // Tidied name (quotes, dashes, "Quest:" in front), then a single close match for a small typo.
+      if (!QNORM) { QNORM = {}; Object.keys(DATA.quests).forEach(function (k) { var n0 = normName(k); if (!(n0 in QNORM)) QNORM[n0] = k; }); }
+      var n = normName(nm.replace(/^quest:?\s*/i, ''));
+      if (QNORM[n]) list = DATA.quests[QNORM[n]];
+      else if (n.length >= 8) {
+        var hit = null, count = 0, max = n.length >= 16 ? 2 : 1;
+        Object.keys(QNORM).forEach(function (k) {
+          if (count > 1 || Math.abs(k.length - n.length) > max) return;
+          if (editDist(n, k, max) <= max) { hit = k; count++; }
+        });
+        if (count === 1) list = DATA.quests[QNORM[hit]];
+      }
+    }
     if (!list) return null;
     // Chains often share one name: take the last step (highest level, then newest ID).
     var mine = list.filter(function (q) { return q[2] === 'B' || q[2] === faction; });
@@ -223,6 +288,7 @@
     rows.forEach(function (x) {
       var where = bracketName(x.b) + ', ' + x.slot + ': ' + x.item;
       if (x.r.src === 'Quest' && !x.qid) out.push(['warn', where + ' is a quest reward, but its quest wasn\'t found. Paste the Wowhead quest link.']);
+      if (x.info && x.info.close && !itemIdFrom(x.r.id)) out.push(['info', where + ' wasn\'t an exact name, so it was matched to "' + x.info.close + '". Check that\'s the right item.']);
       if (x.r.src === 'Dungeon' && !x.itemID) out.push(['warn', where + ' wasn\'t found in the item list. Check the spelling, or paste its Wowhead link or item ID in the box next to it.']);
       if (x.r.src === 'Dungeon' && !String(x.r.where || '').trim()) out.push(['warn', where + ' needs its dungeon.']);
       if (x.info && x.info.cl === 4 && BODY.indexOf(x.slot) >= 0 && x.info.sub >= 1 && x.info.sub <= 4) {
@@ -289,6 +355,19 @@
     if (lvl) { levels = c[0]; slot = c[1]; item = c[2]; where = c[3] || ''; }
     else { slot = c[0]; item = c[1]; where = c[2] || ''; boss = c[3] || ''; dlevel = c[5] || ''; }
     if (!item || /^(—|-|no clear pick|none)$/i.test(item)) return null;
+    // Wowhead links: keep the name to show, and the item / quest ID to find it by.
+    var itemId = 0, questId = 0;
+    var lm = /\[([^\]]+)\]\(([^)]*)\)/.exec(item);
+    if (lm) { var im = /item[=\/](\d+)/i.exec(lm[2]); if (im) itemId = +im[1]; item = lm[1]; }
+    else { var bare = /item[=\/](\d+)/i.exec(item); if (bare) { itemId = +bare[1]; item = item.replace(/https?:\/\/\S+/g, '').trim(); } }
+    var unlink = function (v) {
+      return String(v || '').replace(/\[([^\]]+)\]\(([^)]*)\)/g, function (_, t, u) {
+        var qm = /quest[=\/](\d+)/i.exec(u); if (qm && !questId) questId = +qm[1];
+        var im2 = /item[=\/](\d+)/i.exec(u); if (im2 && !itemId) itemId = +im2[1];
+        return t;
+      });
+    };
+    where = unlink(where); boss = unlink(boss);
     var w = where.trim(), lw = w.toLowerCase(), src, outWhere = w, outBoss = boss;
     if (lvl) {
       var m = /^(.*?),\s*(.*?)(\s*\(.*\))?$/.exec(w);
@@ -300,7 +379,10 @@
     else if (CRAFTS.indexOf(lw) >= 0) { src = 'Crafted'; outWhere = w; outBoss = ''; }
     else if (!w || w === '—') src = 'Other';
     else { src = 'Dungeon'; outBoss = boss.replace(/\s*\((upper|lower) spire\)\s*$/i, ''); }
-    return { slot: slot, item: item.trim(), src: src, where: outWhere, boss: outBoss, dlevel: dlevel, levels: levels };
+    var row = { slot: slot, item: item.trim(), src: src, where: outWhere, boss: outBoss, dlevel: dlevel, levels: levels };
+    if (itemId) row.id = String(itemId);
+    if (questId) row.qlink = questId;
+    return row;
   }
   function tableText(line) {
     var c = cells(line);
@@ -360,6 +442,7 @@
         if (!row) return;
         var s = slotName(row.slot, g);
         if (!s || g[s]) return;
+        if (row.qlink) { res.codeQuests[row.item.toLowerCase()] = row.qlink; delete row.qlink; }
         delete row.slot; g[s] = row;
         return;
       }
@@ -387,6 +470,7 @@
       '#### Level 20, #### Level 30, #### Level 40, #### Level 50 and ### Pre-raid best in slot, each a table: Slot | Item | Where to get it | Boss / source | Drop chance | Dungeon level | AH price.',
       '   "Where to get it" is the dungeon name, Quest, Vendor, or the crafting profession. For a quest, "Boss / source" is the quest name with its zone in brackets. One row per slot; list Finger and Trinket twice.',
       '   Only gear this class will use: ' + armor + ' armor, and weapons it can use.',
+      '   In every gear table, write each item as a Wowhead link with its item ID, like [Nacreous Shell Necklace](https://www.wowhead.com/classic/item=12345). For a quest, link the quest the same way (quest=12345). Use the exact in-game names.',
       '#### Quest rewards checklist (one line per quest: Zone: Quest name → Item (level))',
       '### Consumables and enchants (table: Type | Item | Effect)',
       '## Combat: ### Specializations (table: Spec | Role | Best for | Notes), ### Leveling talents (table: Levels | Talent | Tree | Ranks | What it does), ### Endgame build, ### Rotation (Solo: numbered list, then Dungeons: numbered list)',
@@ -426,7 +510,9 @@
       '</div>' +
       '<div id="find-result" class="list"><p class="muted">Loading guides…</p></div>' +
       '</div>' +
-      '<div class="panel"><h3>All guides</h3><div id="all-guides" class="cards"></div></div>';
+      '<div class="panel"><h3>All guides</h3>' +
+      '<label class="field">Search by creator<input id="maker-search" type="search" placeholder="Type a name, like Jemxas" value="' + esc(S.makerSearch || '') + '" autocomplete="off"></label>' +
+      '<div id="all-guides" class="cards"></div></div>';
   }
   function fillFind() {
     loadGuides().then(function (all) {
@@ -442,13 +528,19 @@
         box.innerHTML = '<div class="cards">' + mine.map(function (g) { return guideCard(g, true); }).join('') + '</div>';
         mine.forEach(function (g) { fillCard(g.slug); });
       }
+      fillAll(all);
+    });
+  }
+  // All guides, narrowed to the creators matching the search box.
+  function fillAll(all) {
       var allBox = el('all-guides');
-      if (allBox) allBox.innerHTML = all.length ? all.map(function (g) {
+      var q = String(S.makerSearch || '').trim().toLowerCase();
+      var shown = q ? all.filter(function (g) { return String(g.madeBy || '').toLowerCase().indexOf(q) >= 0; }) : all;
+      if (allBox) allBox.innerHTML = shown.length ? shown.map(function (g) {
         return '<button class="card" data-act="pick-guide" data-slug="' + esc(g.slug) + '" style="text-align:left">' +
           '<b style="color:#fff">' + esc(g.class + ' — ' + g.spec + ' (' + FAC[g.faction] + ')') + '</b>' +
           '<span class="by">Made by ' + esc(g.madeBy) + ' · updated ' + esc(g.updated) + '</span></button>';
-      }).join('') : '<p class="muted">No guides yet.</p>';
-    });
+      }).join('') : '<p class="muted">' + (q ? 'No guides by a creator matching "' + esc(S.makerSearch.trim()) + '".' : 'No guides yet.') + '</p>';
   }
   function guideCard(g, full) {
     var hi = S.focus === g.slug ? ' hi' : '';
@@ -743,6 +835,7 @@
       if (!!S.pasted.trim() !== hadText || S.pasted.length - (t._last || 0) > 50) { t._last = S.pasted.length; renderKeepPaste(); }
     }
     else if (t.id === 'submit-note') { S.note = t.value; }
+    else if (t.id === 'maker-search') { S.makerSearch = t.value; loadGuides().then(fillAll); }
   });
   // Re-draw the import panel after a paste, keeping the cursor in the paste box.
   function renderKeepPaste() {
