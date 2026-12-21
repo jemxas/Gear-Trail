@@ -690,6 +690,11 @@ end
 Refresh = function()
     if not (win and win:IsShown() and current) then return end
     nav = {}
+    -- The peek eye in the title bar (dual spec): lit while you look at your other spec.
+    if win.eye then
+        local _, c = GT.SpecSlots()
+        win.eye:SetPeeking(c.slot ~= GT.ActiveSpec()); Nav(win.eye)
+    end
     -- The sidebar comes first for the D-pad. Main / Config are LB / RB only,
     -- like the quest log's tabs: the D-pad never lands on them.
     for _, b in ipairs(sideBtns) do if b:IsShown() then Nav(b) end end
@@ -1328,13 +1333,6 @@ panes.path = {
                 lastX = x
             end)
         end
-        -- Dual spec: the eye peeks at the other spec's gear path (and back).
-        f.eye = GT.EyeButton(well, 26)
-        f.eye:SetPoint("TOPRIGHT", well, "TOPRIGHT", -6, -6)
-        if f.model and f.eye.SetFrameLevel then f.eye:SetFrameLevel((f.model:GetFrameLevel() or 1) + 5) end
-        f.eye:SetScript("OnClick", function() if GT.PeekOtherSpec() then Refresh() end end)
-        GT.ButtonTip(f.eye, "Peek other specialization", { "Left-click: show your other spec's gear, or go back." },
-            { "Loot Trail switches guides by itself when you change spec." })
         -- The turn buttons sit above the model so they always take the click,
         -- and the controller can land on them (A turns it).
         f.turn = {}
@@ -1448,11 +1446,7 @@ panes.path = {
         -- The middle card.
         local _, class = UnitClass and UnitClass("player")
         f.who:SetText(Me())
-        f.whoLine:SetText(GT.PeekTag() .. "Level " .. level .. " " .. ClassName(class))
-        if f.eye then
-            local _, c = GT.SpecSlots()
-            f.eye:SetPeeking(c.slot ~= GT.ActiveSpec()); Nav(f.eye)
-        end
+        f.whoLine:SetText("Level " .. level .. " " .. ClassName(class))
         f.count:SetText(have .. " / " .. total)
         f.countLine:SetText("guide pieces collected for " .. BracketLabel(pathBracket))
         f.bar.Set(total > 0 and have / total or 0, C.good)
@@ -1608,12 +1602,6 @@ panes.guide = {
         f.by = Txt(f.head, "small", CW - 200); f.by:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2)
         f.paste = Btn(f.head, "Paste a new code", 140, 30); f.paste:SetPoint("RIGHT", f.head, "RIGHT", -14, 0)
         f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.LOOTTRAILBETA("") end)
-        -- Dual spec: the eye peeks at the other spec's guide (and back).
-        f.eye = GT.EyeButton(f.head, 30)
-        f.eye:SetPoint("RIGHT", f.paste, "LEFT", -8, 0)
-        f.eye:SetScript("OnClick", function() if GT.PeekOtherSpec() then Refresh() end end)
-        GT.ButtonTip(f.eye, "Peek other specialization", { "Left-click: show your other spec's guide, or go back." },
-            { "Loot Trail switches guides by itself when you change spec." })
         f.tabs = {}
         local x = 0
         for i, sec in ipairs(GT.GUIDE_SECTIONS) do
@@ -1632,10 +1620,7 @@ panes.guide = {
     end,
     refresh = function(f)
         local g = Guide()
-        f.title:SetText(g and (GT.PeekTag() .. g.title) or "Guide")
-        local codes, c = GT.SpecSlots()
-        local two = GT.SpecCount() > 1 or codes[2] ~= nil
-        f.eye:SetPeeking(two and c.slot ~= GT.ActiveSpec()); Nav(f.eye)
+        f.title:SetText(g and g.title or "Guide")
         local by = {}
         if g and (g.madeBy or "") ~= "" then by[#by + 1] = "Made by " .. g.madeBy end
         if g and (g.updated or "") ~= "" then by[#by + 1] = "updated " .. g.updated end
@@ -2938,7 +2923,7 @@ SetSubtitle = function()
     local parts = { Me() }
     parts[#parts + 1] = g and g.title or ClassName(class)
     parts[#parts + 1] = "Level " .. (UnitLevel and UnitLevel("player") or "?")
-    win.sub:SetText(table.concat(parts, "  ·  "))
+    win.sub:SetText(GT.PeekTag() .. table.concat(parts, "  ·  "))
 end
 
 local function Build()
@@ -2981,6 +2966,13 @@ local function Build()
     tagText:SetText("v" .. ((okV and ver) or "?"))
     tag:SetSize(math.max(44, (tagText:GetStringWidth() or 0) + 16), 18)
     win.sub = Txt(head, "small"); win.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    -- Dual spec: one eye for the whole window. It peeks at your other spec's guide
+    -- in every tab (and back). The quest log keeps its own eye.
+    win.eye = GT.EyeButton(head, 26)
+    win.eye:SetPoint("LEFT", tag, "RIGHT", 8, 0)
+    win.eye:SetScript("OnClick", function() if GT.PeekOtherSpec() then Refresh() end end)
+    GT.ButtonTip(win.eye, "Peek other specialization", { "Left-click: show your other spec's guide and gear in every tab, or go back." },
+        { "Loot Trail switches guides by itself when you change spec." })
     local close = Btn(head, "X", 30, 30); close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
     close:SetScript("OnClick", function() win:Hide() end)
 
