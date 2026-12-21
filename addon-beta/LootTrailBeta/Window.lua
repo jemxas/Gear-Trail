@@ -1328,6 +1328,13 @@ panes.path = {
                 lastX = x
             end)
         end
+        -- Dual spec: the eye peeks at the other spec's gear path (and back).
+        f.eye = GT.EyeButton(well, 26)
+        f.eye:SetPoint("TOPRIGHT", well, "TOPRIGHT", -6, -6)
+        if f.model and f.eye.SetFrameLevel then f.eye:SetFrameLevel((f.model:GetFrameLevel() or 1) + 5) end
+        f.eye:SetScript("OnClick", function() if GT.PeekOtherSpec() then Refresh() end end)
+        GT.ButtonTip(f.eye, "Peek other specialization", { "Left-click: show your other spec's gear, or go back." },
+            { "Loot Trail switches guides by itself when you change spec." })
         -- The turn buttons sit above the model so they always take the click,
         -- and the controller can land on them (A turns it).
         f.turn = {}
@@ -1441,7 +1448,11 @@ panes.path = {
         -- The middle card.
         local _, class = UnitClass and UnitClass("player")
         f.who:SetText(Me())
-        f.whoLine:SetText("Level " .. level .. " " .. ClassName(class))
+        f.whoLine:SetText(GT.PeekTag() .. "Level " .. level .. " " .. ClassName(class))
+        if f.eye then
+            local _, c = GT.SpecSlots()
+            f.eye:SetPeeking(c.slot ~= GT.ActiveSpec()); Nav(f.eye)
+        end
         f.count:SetText(have .. " / " .. total)
         f.countLine:SetText("guide pieces collected for " .. BracketLabel(pathBracket))
         f.bar.Set(total > 0 and have / total or 0, C.good)
