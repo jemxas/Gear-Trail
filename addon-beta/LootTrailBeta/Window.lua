@@ -106,16 +106,24 @@ end
 -- showing empty boxes.
 local CYR_FONT = "Fonts\\FRIZQT___CYR.TTF"
 local wide = {}
-local function WideFont(kind, cyr)
+-- Game fonts to try for each alphabet (Script below), first one the game has wins.
+wide.FONTS = {   -- in the wide table: Window.lua is at Lua's 200-local limit
+    C = { CYR_FONT },                                                     -- Cyrillic
+    K = { "Fonts\\2002.TTF", "Fonts\\2002B.TTF" },                        -- Korean
+    H = { "Fonts\\ARKai_T.ttf", "Fonts\\ARHei.ttf", "Fonts\\bLEI00D.ttf", "Fonts\\bHEI01B.TTF" },  -- Chinese
+    O = { "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf" },
+}
+local function WideFont(kind, script)
     kind = FONT_SPEC[kind] and kind or "body"
-    local key = kind .. (cyr and "C" or "O")
+    script = wide.FONTS[script] and script or "O"
+    local key = kind .. script
     if wide[key] ~= nil then return wide[key] end
     wide[key] = false
     if type(CreateFont) == "function" then
         local f = CreateFont("LootTrailBetaFontWide_" .. key)
         local size = FONT_SPEC[kind][2] - 1
         local ok, res = false, false
-        local tries = cyr and { CYR_FONT } or { "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf", "Fonts\\blei00d.TTF" }
+        local tries = wide.FONTS[script]
         for _, file in ipairs(tries) do
             ok, res = pcall(f.SetFont, f, file, size, "")
             if ok and res ~= false and (not f.GetFont or f:GetFont()) then break end
@@ -132,6 +140,9 @@ end
 local function Script(s)
     if type(s) ~= "string" or (issecretvalue and issecretvalue(s)) then return nil end
     if string.find(s, "[\208-\212][\128-\191]") then return "C" end
+    -- Chinese characters (U+4E00-9FFF: lead bytes E4-E9), then Korean Hangul (EA-ED).
+    if string.find(s, "[\228-\233][\128-\191][\128-\191]") then return "H" end
+    if string.find(s, "[\234-\237][\128-\191][\128-\191]") then return "K" end
     if string.find(s, "[\213-\225\227-\244]") then return "O" end
     return nil
 end
@@ -149,7 +160,7 @@ local function Txt(parent, kind, width)
             local want = Script(text)
             if want == "C" then text = string.gsub(text, "\194\183", "-") end
             if want ~= on then
-                local wf = want and WideFont(kind, want == "C") or f
+                local wf = want and WideFont(kind, want) or f
                 local r, g, b, a = self:GetTextColor()
                 if wf then pcall(self.SetFontObject, self, wf) end
                 if r then self:SetTextColor(r, g, b, a) end
@@ -174,7 +185,7 @@ function GT.FontTest()
     local f = _G.LootTrailBetaFontTest
     if not f then
         f = CreateFrame("Frame", "LootTrailBetaFontTest", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
-        f:SetSize(420, 236)
+        f:SetSize(420, 262)
         f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
         f:SetFrameStrata("DIALOG")
         f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
@@ -190,7 +201,8 @@ function GT.FontTest()
             { "body", "Кайсвуд  (Russian / Cyrillic)" },
             { "body", "Пашатвистер · Ёлка · Щит  (more Cyrillic)" },
             { "body", "Zoë · Ångström  (accents, Barlow)" },
-            { "body", "김철수 · 小明  (Korean / Chinese)" },
+            { "body", "김철수 · 이영희  (Korean)" },
+            { "body", "小明 · 王伟  (Chinese)" },
             { "small", "Every line should show real letters. Empty boxes or ? mean that alphabet isn't drawing." },
         }
         local y = -14
