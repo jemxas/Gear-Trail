@@ -101,11 +101,74 @@ local function Font(kind)
     return fonts[kind]
 end
 
+-- Barlow only has Latin letters. Text with other letters (a Cyrillic player name,
+-- say) is drawn in one of the game's fonts that has them, same size, instead of
+-- showing empty boxes.
+local CYR_FONT = "Fonts\\FRIZQT___CYR.TTF"
+local wide = {}
+-- Game fonts to try for each alphabet (Script below), first one the game has wins.
+wide.FONTS = {   -- in the wide table: Window.lua is at Lua's 200-local limit
+    C = { CYR_FONT },                                                     -- Cyrillic
+    K = { "Fonts\\2002.TTF", "Fonts\\2002B.TTF" },                        -- Korean
+    H = { "Fonts\\ARKai_T.ttf", "Fonts\\ARHei.ttf", "Fonts\\bLEI00D.ttf", "Fonts\\bHEI01B.TTF" },  -- Chinese
+    O = { "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf" },
+}
+local function WideFont(kind, script)
+    kind = FONT_SPEC[kind] and kind or "body"
+    script = wide.FONTS[script] and script or "O"
+    local key = kind .. script
+    if wide[key] ~= nil then return wide[key] end
+    wide[key] = false
+    if type(CreateFont) == "function" then
+        local f = CreateFont("LootTrailFontWide_" .. key)
+        local size = FONT_SPEC[kind][2] - 1
+        local ok, res = false, false
+        local tries = wide.FONTS[script]
+        for _, file in ipairs(tries) do
+            ok, res = pcall(f.SetFont, f, file, size, "")
+            if ok and res ~= false and (not f.GetFont or f:GetFont()) then break end
+            ok = false
+        end
+        if not ok then pcall(f.SetFont, f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "") end
+        wide[key] = f
+    end
+    return wide[key]
+end
+-- "C" for Cyrillic (UTF-8 lead bytes D0-D4), "O" for other non-Latin scripts
+-- (lead bytes D5 and up, except E2: dashes, quotes and symbols, which Barlow has),
+-- nil when Barlow can draw it all.
+local function Script(s)
+    if type(s) ~= "string" or (issecretvalue and issecretvalue(s)) then return nil end
+    if string.find(s, "[\208-\212][\128-\191]") then return "C" end
+    -- Chinese characters (U+4E00-9FFF: lead bytes E4-E9), then Korean Hangul (EA-ED).
+    if string.find(s, "[\228-\233][\128-\191][\128-\191]") then return "H" end
+    if string.find(s, "[\234-\237][\128-\191][\128-\191]") then return "K" end
+    if string.find(s, "[\213-\225\227-\244]") then return "O" end
+    return nil
+end
+GT.TextScript = Script
+
 -- kind: "title", "tab", "head", "body", "small", "dim", "big"
 local function Txt(parent, kind, width)
     local t = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     local f = Font(kind)
     if f and t.SetFontObject then t:SetFontObject(f) end
+    -- Swap to a font with the letters the text needs, and back for Latin text.
+    if f and t.SetFontObject and t.SetText then
+        local setText, on = t.SetText, nil
+        t.SetText = function(self, text, ...)
+            local want = Script(text)
+            if want == "C" then text = string.gsub(text, "\194\183", "-") end
+            if want ~= on then
+                local wf = want and WideFont(kind, want) or f
+                local r, g, b, a = self:GetTextColor()
+                if wf then pcall(self.SetFontObject, self, wf) end
+                if r then self:SetTextColor(r, g, b, a) end
+                on = want
+            end
+            return setText(self, text, ...)
+        end
+    end
     local c = FONT_COLOR[kind or "body"] or C.ink
     t:SetTextColor(c[1], c[2], c[3])
     t:SetJustifyH("LEFT")
@@ -114,6 +177,48 @@ local function Txt(parent, kind, width)
         if t.SetWordWrap then t:SetWordWrap(false) end   -- long names end in "..."
     end
     return t
+end
+
+-- /ltrail fonttest: a small box showing names in the window's own text style,
+-- to check that Cyrillic and other letters draw (not empty boxes).
+function GT.FontTest()
+    local f = _G.LootTrailFontTest
+    if not f then
+        f = CreateFrame("Frame", "LootTrailFontTest", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        f:SetSize(420, 262)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        if f.SetBackdrop then
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            f:SetBackdropColor(0.08, 0.07, 0.06, 0.96); f:SetBackdropBorderColor(0.78, 0.62, 0.32, 1)
+        end
+        local rows = {
+            { "head", "Loot Trail font test" },
+            { "body", "Jemxas  (English, Barlow)" },
+            { "body", "Кайсвуд  (Russian / Cyrillic)" },
+            { "body", "Пашатвистер · Ёлка · Щит  (more Cyrillic)" },
+            { "body", "Zoë · Ångström  (accents, Barlow)" },
+            { "body", "김철수 · 이영희  (Korean)" },
+            { "body", "小明 · 王伟  (Chinese)" },
+            { "small", "Every line should show real letters. Empty boxes or ? mean that alphabet isn't drawing." },
+        }
+        local y = -14
+        for _, r in ipairs(rows) do
+            local t = Txt(f, r[1], 390)
+            t:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y)
+            t:SetText(r[2])
+            y = y - ((r[1] == "small") and 34 or 26)
+        end
+        local close = CreateFrame("Button", "LootTrailFontTestClose", f, "UIPanelButtonTemplate")
+        close:SetSize(80, 22); close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
+        close:SetText("Close"); close:SetScript("OnClick", function() f:Hide() end)
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "LootTrailFontTest") end
+    end
+    f:Show()
+    return f
 end
 
 -- A box with a background and a 1 px edge. f.Paint(bg, edge, noBottom) colours it.
@@ -585,6 +690,11 @@ end
 Refresh = function()
     if not (win and win:IsShown() and current) then return end
     nav = {}
+    -- The peek eye in the title bar (dual spec): lit while you look at your other spec.
+    if win.eye then
+        local _, c = GT.SpecSlots()
+        win.eye:SetPeeking(c.slot ~= GT.ActiveSpec()); Nav(win.eye)
+    end
     -- The sidebar comes first for the D-pad. Main / Config are LB / RB only,
     -- like the quest log's tabs: the D-pad never lands on them.
     for _, b in ipairs(sideBtns) do if b:IsShown() then Nav(b) end end
@@ -975,7 +1085,7 @@ local function PartyChips(f, y, maxW)
         local members = GT.PartyMembers()
         for _, m in ipairs(members) do names[#names + 1] = m.name end
         local room = maxW or CW
-        -- Fill in, with the long note for groupmates without Loot Trail 1.4.
+        -- Fill in, with the long note for groupmates without Gear Trail 1.4.
         local function Fill(short)
             for i = 1, 5 do
                 local c, p = chips[i], byName[names[i] or ""]
@@ -2813,7 +2923,7 @@ SetSubtitle = function()
     local parts = { Me() }
     parts[#parts + 1] = g and g.title or ClassName(class)
     parts[#parts + 1] = "Level " .. (UnitLevel and UnitLevel("player") or "?")
-    win.sub:SetText(table.concat(parts, "  ·  "))
+    win.sub:SetText(GT.PeekTag() .. table.concat(parts, "  ·  "))
 end
 
 local function Build()
@@ -2856,6 +2966,13 @@ local function Build()
     tagText:SetText("v" .. ((okV and ver) or "?"))
     tag:SetSize(math.max(44, (tagText:GetStringWidth() or 0) + 16), 18)
     win.sub = Txt(head, "small"); win.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    -- Dual spec: one eye for the whole window. It peeks at your other spec's guide
+    -- in every tab (and back). The quest log keeps its own eye.
+    win.eye = GT.EyeButton(head, 26)
+    win.eye:SetPoint("LEFT", tag, "RIGHT", 8, 0)
+    win.eye:SetScript("OnClick", function() if GT.PeekOtherSpec() then Refresh() end end)
+    GT.ButtonTip(win.eye, "Peek other specialization", { "Left-click: show your other spec's guide and gear in every tab, or go back." },
+        { "Loot Trail switches guides by itself when you change spec." })
     local close = Btn(head, "X", 30, 30); close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
     close:SetScript("OnClick", function() win:Hide() end)
 
@@ -2998,6 +3115,12 @@ local function Build()
         Show(current or "path")
     end)
     win:SetScript("OnHide", function(self)
+        -- A peek at the other spec's guide ends when the window closes.
+        if GT.SpecSlots and GT.UseSpecGuide then
+            local codes, c = GT.SpecSlots()
+            local now = GT.ActiveSpec()
+            if c.slot ~= now and codes[now] then GT.UseSpecGuide(now) end
+        end
         HoverTo(nil)   -- the tooltip goes with the window
         if self.EnableGamePadButton then pcall(self.EnableGamePadButton, self, false) end
         if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end

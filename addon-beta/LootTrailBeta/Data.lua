@@ -1,4 +1,4 @@
--- Gear Trail: the guide code and the quest data.
+-- Loot Trail: the guide code and the quest data.
 --
 -- A guide code is one line of text made from a class tab's quest rewards checklist:
 --   GT1^<guide title>^<faction A, H or B>~<entry>~<entry>...
@@ -9,16 +9,25 @@
 --
 -- Quest data comes from QuestieDB's public globals (QuestDB, NpcDB, ObjectDB,
 -- ItemDB), the library Questie itself reads. Every read is wrapped, so a QuestieDB
--- update that changes something makes Gear Trail fall back to the code's own text
+-- update that changes something makes Loot Trail fall back to the code's own text
 -- instead of throwing errors.
 
-local _, ns = ...
+local ADDON_NAME, ns = ...
 
--- The beta stays switched off while the official Gear Trail is on, so the two
+-- The beta stays switched off while the official Loot Trail is on, so the two
 -- never draw two tabs, two tooltip banners or two loot warnings.
 do
     local isLoaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
-    local ok, on = pcall(function() return isLoaded and isLoaded("GearTrail") end)
+    -- The official add-on is "LootTrail" now ("GearTrail" before the rename; another
+    -- author's add-on is also called GearTrail, so only count ours).
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local function Ours(name)
+        local okA, who = pcall(function() return meta and meta(name, "Author") end)
+        return okA and who == "Devlin"
+    end
+    local ok, on = pcall(function()
+        return isLoaded and (isLoaded("LootTrail") or (isLoaded("GearTrail") and Ours("GearTrail")))
+    end)
     if ok and on then
         ns.off = true
         local f = CreateFrame and CreateFrame("Frame")
@@ -26,7 +35,7 @@ do
             f:RegisterEvent("PLAYER_LOGIN")
             f:SetScript("OnEvent", function()
                 if DEFAULT_CHAT_FRAME then
-                    DEFAULT_CHAT_FRAME:AddMessage("|cff7fd1ffGear Trail (Beta):|r the official Gear Trail is on, so the beta is staying off. Turn one of them off in the AddOns menu and /reload.")
+                    DEFAULT_CHAT_FRAME:AddMessage("|cff7fd1ffLoot Trail (Beta):|r the official Loot Trail is on, so the beta is staying off. Turn one of them off in the AddOns menu and /reload.")
                 end
             end)
         end
@@ -48,16 +57,66 @@ function GT.IsSecret(v)
     end
     return false
 end
--- A plain string Gear Trail may use, or nil for a hidden one.
+-- A plain string Loot Trail may use, or nil for a hidden one.
 function GT.Plain(v)
     if GT.IsSecret(v) or type(v) ~= "string" then return nil end
     local ok, copy = pcall(string.format, "%s", v)   -- fails on anything still protected
     if not ok or type(copy) ~= "string" then return nil end
     return copy
 end
-_G.GearTrailBeta = GT
+_G.LootTrailBeta = GT
 
--- Settings (the window's Config tab). Stored in GearTrailBetaDB.opts; anything
+-- Gear Trail is now Loot Trail. WoW keeps saved data per add-on folder, so the
+-- old folder's codes and settings only reach us while the old add-on is still
+-- installed. The first time Loot Trail loads next to it, it copies them over and
+-- turns the old one off (it's gone after the next /reload).
+GT.OLD_ADDON, GT.OLD_DB, GT.OLD_CHARDB = "GearTrailBeta", "GearTrailBetaDB", "GearTrailBetaCharDB"
+local function OldIsOurs()
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, who = pcall(function() return meta and meta(GT.OLD_ADDON, "Author") end)
+    return ok and who == "Devlin"   -- another author's add-on is also called GearTrail
+end
+local function Copy(t)
+    if type(t) ~= "table" then return t end
+    local out = {}
+    for k, v in pairs(t) do out[k] = Copy(v) end
+    return out
+end
+local function Empty(t) return type(t) ~= "table" or next(t) == nil end
+function GT.MoveOldSaves()
+    local oldDB, oldChar = _G[GT.OLD_DB], _G[GT.OLD_CHARDB]
+    if type(oldDB) ~= "table" and type(oldChar) ~= "table" then return false end
+    if not OldIsOurs() then return false end
+    local moved = false
+    if type(oldDB) == "table" and Empty(LootTrailBetaDB) then LootTrailBetaDB = Copy(oldDB); moved = true end
+    if type(oldChar) == "table" and Empty(LootTrailBetaCharDB) then LootTrailBetaCharDB = Copy(oldChar); moved = true end
+    local disable = (C_AddOns and C_AddOns.DisableAddOn) or DisableAddOn
+    if disable then pcall(disable, GT.OLD_ADDON) end
+    if moved then
+        GT.moveNote = "Gear Trail is now called Loot Trail. Your codes and settings came over, and the old Gear Trail is turned off. Type /reload, then you can delete its folder."
+    else
+        GT.moveNote = "The old Gear Trail is turned off now (Loot Trail replaces it). Type /reload, then you can delete its folder."
+    end
+    return moved
+end
+do
+    local f = CreateFrame and CreateFrame("Frame")
+    if f then
+        f:RegisterEvent("ADDON_LOADED")
+        f:RegisterEvent("PLAYER_LOGIN")
+        f:SetScript("OnEvent", function(self, ev, name)
+            if ev == "ADDON_LOADED" and name == ADDON_NAME then pcall(GT.MoveOldSaves)
+            elseif ev == "PLAYER_LOGIN" then
+                if GT.moveNote and DEFAULT_CHAT_FRAME then
+                    DEFAULT_CHAT_FRAME:AddMessage("|cff7fd1ffLoot Trail:|r " .. GT.moveNote)
+                end
+                self:UnregisterAllEvents()
+            end
+        end)
+    end
+end
+
+-- Settings (the window's Config tab). Stored in LootTrailBetaDB.opts; anything
 -- not set yet uses its default, so "Reset to default" just empties the table.
 GT.OPT_DEFAULTS = {
     -- Display
@@ -69,10 +128,10 @@ GT.OPT_DEFAULTS = {
 }
 GT.TAG_COLORS = { gold = { 1, 0.84, 0.1 }, blue = { 0.35, 0.7, 1 }, purple = { 0.75, 0.5, 1 } }
 local function Opts()
-    GearTrailBetaDB = type(GearTrailBetaDB) == "table" and GearTrailBetaDB or {}
-    local db = GearTrailBetaDB
+    LootTrailBetaDB = type(LootTrailBetaDB) == "table" and LootTrailBetaDB or {}
+    local db = LootTrailBetaDB
     db.opts = type(db.opts) == "table" and db.opts or {}
-    -- The loot warning switch used to live at the top level (/gtbeta alerts).
+    -- The loot warning switch used to live at the top level (/ltbeta alerts).
     if db.rollAlert ~= nil and db.opts.alert == nil then db.opts.alert = db.rollAlert end
     return db.opts
 end
@@ -83,14 +142,14 @@ function GT.Opt(key)
 end
 function GT.SetOpt(key, value)
     Opts()[key] = value
-    if key == "alert" then GearTrailBetaDB.rollAlert = value end
+    if key == "alert" then LootTrailBetaDB.rollAlert = value end
     if GT.OnOptChanged then pcall(GT.OnOptChanged, key, value) end
 end
 function GT.ResetOpts()
-    GearTrailBetaDB = type(GearTrailBetaDB) == "table" and GearTrailBetaDB or {}
-    GearTrailBetaDB.opts = {}
-    GearTrailBetaDB.rollAlert = nil
-    GearTrailBetaDB.alertPoint = nil
+    LootTrailBetaDB = type(LootTrailBetaDB) == "table" and LootTrailBetaDB or {}
+    LootTrailBetaDB.opts = {}
+    LootTrailBetaDB.rollAlert = nil
+    LootTrailBetaDB.alertPoint = nil
     if GT.OnOptChanged then pcall(GT.OnOptChanged, "reset") end
 end
 -- The tag colour picked in Config, as r, g, b.
@@ -125,7 +184,7 @@ local function trim(s) return (string.gsub(s or "", "^%s+", ""):gsub("%s+$", "")
 
 -- Returns the guide table, or nil and a message to show.
 function GT.Parse(code)
-    if type(code) ~= "string" then return nil, "Paste a Gear Trail code first." end
+    if type(code) ~= "string" then return nil, "Paste a Loot Trail code first." end
     -- WoW edit boxes double a pasted "|"; line breaks can come along from a doc.
     code = string.gsub(code, "||", "|")
     code = string.gsub(code, "[\r\n\t]", "")
@@ -133,14 +192,14 @@ function GT.Parse(code)
     -- the game can't open them, and a dungeon's name has to match the dungeon.
     code = string.gsub(code, "%[([^%[%]]-)%]%(%a+://[^%)%s]*%)", "%1")
     code = trim(code)
-    if code == "" then return nil, "Paste a Gear Trail code first." end
+    if code == "" then return nil, "Paste a Loot Trail code first." end
     local parts = split(code, "~")
     local head = split(parts[1], "^")
     if head[1] ~= "GT1" and head[1] ~= "GT2" then
-        return nil, "That isn't a Gear Trail code. It should start with GT1^ or GT2^"
+        return nil, "That isn't a Loot Trail code. It should start with GT1^ or GT2^"
     end
     local guide = {
-        title = trim(head[2]) ~= "" and trim(head[2]) or "Gear Trail guide",
+        title = trim(head[2]) ~= "" and trim(head[2]) or "Loot Trail guide",
         faction = (head[3] == "A" or head[3] == "H") and head[3] or "B",
         entries = {},
         drops = {},
@@ -565,7 +624,91 @@ function GT.Sort(guide)
     return out
 end
 
--- A tooltip for a button Gear Trail adds (Add-on Build Standards, Tooltips): a
+-- A small box with a web address picked out, ready for Ctrl+C. WoW can't open
+-- a browser, so this is the way to hand someone a link.
+GT.WEBSITE = "https://jemxas.github.io/Loot-Trail/"
+local linkBox
+function GT.ShowLink(url, title)
+    if not linkBox then
+        local f = CreateFrame("Frame", "LootTrailBetaLinkBox", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        f:SetSize(380, 112)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true)
+        if f.SetBackdrop then
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            f:SetBackdropColor(0.08, 0.07, 0.06, 0.96)
+            f:SetBackdropBorderColor(0.78, 0.62, 0.32, 1)
+        end
+        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
+        f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+        f.hint:SetText("Press Ctrl+C to copy, then paste it into your web browser.")
+        local eb = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+        eb:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -50)
+        eb:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        eb:SetHeight(22)
+        eb:SetAutoFocus(false)
+        -- Keep the address as it is, and picked out, whatever is typed.
+        eb:SetScript("OnTextChanged", function(self, user) if user then self:SetText(f.url or ""); self:HighlightText() end end)
+        eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        eb:SetScript("OnEscapePressed", function() f:Hide() end)
+        eb:SetScript("OnEnterPressed", function() f:Hide() end)
+        f.edit = eb
+        local close = CreateFrame("Button", "LootTrailBetaLinkBoxClose", f, "UIPanelButtonTemplate")
+        close:SetSize(80, 22)
+        close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
+        close:SetText("Close")
+        close:SetScript("OnClick", function() f:Hide() end)
+        f:SetScript("OnHide", function() eb:ClearFocus() end)
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "LootTrailBetaLinkBox") end   -- Escape closes it
+        linkBox = f
+    end
+    linkBox.url = url
+    linkBox.title:SetText(title or "Loot Trail website")
+    linkBox:Show()
+    linkBox.edit:SetText(url)
+    linkBox.edit:SetFocus()
+    linkBox.edit:HighlightText()
+    return linkBox
+end
+
+-- Dual spec: a small eye button that peeks at the other spec's guide.
+-- btn:SetPeeking(true) lights its edge gold while the other spec's guide shows.
+function GT.EyeButton(parent, size)
+    size = size or 24
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.55)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2); icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Eye_01")
+    if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    local edges = {}
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local e = b:CreateTexture(nil, "OVERLAY")
+        e:SetPoint(pts[1], b, pts[1]); e:SetPoint(pts[2], b, pts[2])
+        if i <= 2 then e:SetHeight(1) else e:SetWidth(1) end
+        edges[i] = e
+    end
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
+    function b.SetPeeking(self, on)
+        for _, e in ipairs(edges) do
+            if on then e:SetColorTexture(1, 0.82, 0.3, 1) else e:SetColorTexture(0.45, 0.42, 0.36, 1) end
+        end
+        if icon.SetDesaturated then icon:SetDesaturated(not on) end
+        if icon.SetAlpha then icon:SetAlpha(on and 1 or 0.85) end
+        self.peeking = on and true or false
+    end
+    b:SetPeeking(false)
+    return b
+end
+
+-- A tooltip for a button Loot Trail adds (Add-on Build Standards, Tooltips): a
 -- gold title, then white lines for what it does ("Left-click: ..."), then grey
 -- details. It sits beside the button, on the side with more room, and goes
 -- as soon as the mouse or the controller leaves. Never replaces a script the

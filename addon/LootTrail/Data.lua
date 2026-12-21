@@ -595,6 +595,90 @@ function GT.Sort(guide)
     return out
 end
 
+-- A small box with a web address picked out, ready for Ctrl+C. WoW can't open
+-- a browser, so this is the way to hand someone a link.
+GT.WEBSITE = "https://jemxas.github.io/Loot-Trail/"
+local linkBox
+function GT.ShowLink(url, title)
+    if not linkBox then
+        local f = CreateFrame("Frame", "LootTrailLinkBox", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        f:SetSize(380, 112)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true)
+        if f.SetBackdrop then
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            f:SetBackdropColor(0.08, 0.07, 0.06, 0.96)
+            f:SetBackdropBorderColor(0.78, 0.62, 0.32, 1)
+        end
+        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
+        f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
+        f.hint:SetText("Press Ctrl+C to copy, then paste it into your web browser.")
+        local eb = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+        eb:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -50)
+        eb:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+        eb:SetHeight(22)
+        eb:SetAutoFocus(false)
+        -- Keep the address as it is, and picked out, whatever is typed.
+        eb:SetScript("OnTextChanged", function(self, user) if user then self:SetText(f.url or ""); self:HighlightText() end end)
+        eb:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        eb:SetScript("OnEscapePressed", function() f:Hide() end)
+        eb:SetScript("OnEnterPressed", function() f:Hide() end)
+        f.edit = eb
+        local close = CreateFrame("Button", "LootTrailLinkBoxClose", f, "UIPanelButtonTemplate")
+        close:SetSize(80, 22)
+        close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
+        close:SetText("Close")
+        close:SetScript("OnClick", function() f:Hide() end)
+        f:SetScript("OnHide", function() eb:ClearFocus() end)
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "LootTrailLinkBox") end   -- Escape closes it
+        linkBox = f
+    end
+    linkBox.url = url
+    linkBox.title:SetText(title or "Loot Trail website")
+    linkBox:Show()
+    linkBox.edit:SetText(url)
+    linkBox.edit:SetFocus()
+    linkBox.edit:HighlightText()
+    return linkBox
+end
+
+-- Dual spec: a small eye button that peeks at the other spec's guide.
+-- btn:SetPeeking(true) lights its edge gold while the other spec's guide shows.
+function GT.EyeButton(parent, size)
+    size = size or 24
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(); bg:SetColorTexture(0, 0, 0, 0.55)
+    local icon = b:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2); icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    icon:SetTexture("Interface\\Icons\\INV_Misc_Eye_01")
+    if icon.SetTexCoord then icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
+    local edges = {}
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local e = b:CreateTexture(nil, "OVERLAY")
+        e:SetPoint(pts[1], b, pts[1]); e:SetPoint(pts[2], b, pts[2])
+        if i <= 2 then e:SetHeight(1) else e:SetWidth(1) end
+        edges[i] = e
+    end
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(); hl:SetColorTexture(1, 1, 1, 0.15)
+    function b.SetPeeking(self, on)
+        for _, e in ipairs(edges) do
+            if on then e:SetColorTexture(1, 0.82, 0.3, 1) else e:SetColorTexture(0.45, 0.42, 0.36, 1) end
+        end
+        if icon.SetDesaturated then icon:SetDesaturated(not on) end
+        if icon.SetAlpha then icon:SetAlpha(on and 1 or 0.85) end
+        self.peeking = on and true or false
+    end
+    b:SetPeeking(false)
+    return b
+end
+
 -- A tooltip for a button Loot Trail adds (Add-on Build Standards, Tooltips): a
 -- gold title, then white lines for what it does ("Left-click: ..."), then grey
 -- details. It sits beside the button, on the side with more room, and goes

@@ -1,17 +1,17 @@
--- Gear Trail: the reward to pick.
+-- Loot Trail: the reward to pick.
 --
 -- When a quest from your guide asks you to choose a reward, the item the guide
--- names gets a gold border and a "Gear Trail tracked item" tag on its button.
+-- names gets a gold border and a "Loot Trail tracked item" tag on its button.
 -- For a pick-one quest that lists several (Trolls of a Feather), each of them does.
 -- Any item from your guide (quest reward or dungeon drop) also gets a
--- "Gear Trail Tracked Item" banner under its name and a gold border and glow on
+-- "Loot Trail Tracked Item" banner under its name and a gold border and glow on
 -- its tooltip, so it shows however the window is styled.
 
 local _, ns = ...
 if ns.off then return end
 local GT = ns.GT
 
-local LABEL = "Gear Trail tracked item"
+local LABEL = "Loot Trail tracked item"
 local tags = {}
 
 -- "Robes of Servitude, Abyss Shard or Soul Harvester" -> the three names.
@@ -150,7 +150,7 @@ end
 GT.ItemIDOf = idOf
 
 -- A tracked item: in the guide, for this class, and not yours yet. Once it's in
--- your bags, bank or worn, Gear Trail stops tagging it anywhere.
+-- your bags, bank or worn, Loot Trail stops tagging it anywhere.
 function GT.IsGuideItem(itemID, name)
     local listed = GT.GuideDrop(itemID, name) ~= nil
         or (type(name) == "string" and GT.GuideItems()[string.lower(name)] == true)
@@ -430,13 +430,13 @@ local function hookDaylight()
 end
 GT.HookDaylightRewards = hookDaylight
 
--- Tooltips: any item from the guide gets a "Gear Trail Tracked Item" banner just
+-- Tooltips: any item from the guide gets a "Loot Trail Tracked Item" banner just
 -- under the item's name (a gear icon, bigger bright gold text and a thin gold
 -- line under it), a thick gold border and a soft gold glow round the tooltip.
 -- It's all frames of ours laid over the tooltip, so whatever skin the tooltip
 -- has stays. The name gets one empty line under it to make room for the banner.
-local TIP_LABEL = "Gear Trail Tracked Item"
-local TIP_ICON = "Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall"   -- the Gear Trail badge
+local TIP_LABEL = "Loot Trail Tracked Item"
+local TIP_ICON = "Interface\\AddOns\\LootTrailBeta\\Media\\IconSmall"   -- the Loot Trail badge
 local GOLD = { 1, 0.84, 0.1 }
 local BORDER, GLOW = 3, 10
 local tipMarks = setmetatable({}, { __mode = "k" })
@@ -527,7 +527,7 @@ local function markOf(tip)
 end
 GT.TooltipMark = markOf
 
--- /gtbeta tipcheck: the next item tooltip says, in chat, each step of the
+-- /ltbeta tipcheck: the next item tooltip says, in chat, each step of the
 -- check, so a tag that doesn't show can be traced.
 local function tipCheck(tip, name, id)
     if not GT.tipCheck then return end

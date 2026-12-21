@@ -89,12 +89,18 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Loot Trail add-on | 1.4.3 (The Co-op Update) | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.4.3) |
+| Loot Trail add-on | 1.5.0 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.0) |
 | Website | 1.3.1 | [jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/site-v1.3.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Loot-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.5.0
+- **Dual spec guides:** a paste box for Spec 1 and one for Spec 2 in the quest log's Loot Trail tab. Loot Trail switches guides by itself when you change spec. You can paste your Spec 2 guide before you learn dual spec.
+- **Peek at your other spec:** one eye at the top left of the Loot Trail window shows your other spec in every tab; the quest log has its own eye (LS on a controller).
+- **Cyrillic, Korean and Chinese names** now show properly. `/ltrail fonttest` shows a sample.
+- **Website button** in the paste panel shows the website's address to copy.
 
 #### Add-on 1.4.3
 - The website moved to **jemxas.github.io/Loot-Trail**, and the add-on now points there.
