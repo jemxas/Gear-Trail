@@ -1,7 +1,7 @@
--- Gear Trail (Beta): the Gear Trail window.
+-- Loot Trail (Beta): the Loot Trail window.
 --
 --   Main                          Config
---   My Gear Trail Path            Display / Behavior / Co-op, Reset to default
+--   My Loot Trail Path            Display / Behavior / Co-op, Reset to default
 --     Friends
 --   Guide
 --   Current group
@@ -11,7 +11,7 @@
 -- It has a look of its own (the mockup's): dark panels, gold for what's picked,
 -- Barlow fonts (in Media, under the SIL Open Font License). It looks the same
 -- with or without Daylight UI.
--- Opens with /gtbeta menu, the Window button on the Gear Trail tab, the add-on
+-- Opens with /ltbeta menu, the Window button on the Loot Trail tab, the add-on
 -- menu by the minimap, a data broker launcher, or a key you bind
 -- (Key Bindings > AddOns, unset to start with; a controller combo works there too).
 --
@@ -74,7 +74,7 @@ local function Hex(name, fb)
 end
 
 -- Fonts: Barlow Condensed for titles and tabs, Barlow Semi Condensed for the rest.
-local MEDIA = "Interface\\AddOns\\" .. (ADDON or "GearTrailBeta") .. "\\Media\\"
+local MEDIA = "Interface\\AddOns\\" .. (ADDON or "LootTrailBeta") .. "\\Media\\"
 local FONT_SPEC = {
     title = { "BarlowCondensed-Bold.ttf", 22 }, tab = { "BarlowCondensed-SemiBold.ttf", 16 },
     head = { "BarlowSemiCondensed-SemiBold.ttf", 14 }, body = { "BarlowSemiCondensed-Medium.ttf", 14 },
@@ -90,7 +90,7 @@ local function Font(kind)
     if fonts[kind] ~= nil then return fonts[kind] end
     fonts[kind] = false
     if type(CreateFont) == "function" then
-        local f = CreateFont("GearTrailBetaFont_" .. kind)
+        local f = CreateFont("LootTrailBetaFont_" .. kind)
         local spec = FONT_SPEC[kind]
         local ok, res = pcall(f.SetFont, f, MEDIA .. spec[1], spec[2], "")
         if not ok or res == false then
@@ -101,11 +101,74 @@ local function Font(kind)
     return fonts[kind]
 end
 
+-- Barlow only has Latin letters. Text with other letters (a Cyrillic player name,
+-- say) is drawn in one of the game's fonts that has them, same size, instead of
+-- showing empty boxes.
+local CYR_FONT = "Fonts\\FRIZQT___CYR.TTF"
+local wide = {}
+-- Game fonts to try for each alphabet (Script below), first one the game has wins.
+wide.FONTS = {   -- in the wide table: Window.lua is at Lua's 200-local limit
+    C = { CYR_FONT },                                                     -- Cyrillic
+    K = { "Fonts\\2002.TTF", "Fonts\\2002B.TTF" },                        -- Korean
+    H = { "Fonts\\ARKai_T.ttf", "Fonts\\ARHei.ttf", "Fonts\\bLEI00D.ttf", "Fonts\\bHEI01B.TTF" },  -- Chinese
+    O = { "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf" },
+}
+local function WideFont(kind, script)
+    kind = FONT_SPEC[kind] and kind or "body"
+    script = wide.FONTS[script] and script or "O"
+    local key = kind .. script
+    if wide[key] ~= nil then return wide[key] end
+    wide[key] = false
+    if type(CreateFont) == "function" then
+        local f = CreateFont("LootTrailBetaFontWide_" .. key)
+        local size = FONT_SPEC[kind][2] - 1
+        local ok, res = false, false
+        local tries = wide.FONTS[script]
+        for _, file in ipairs(tries) do
+            ok, res = pcall(f.SetFont, f, file, size, "")
+            if ok and res ~= false and (not f.GetFont or f:GetFont()) then break end
+            ok = false
+        end
+        if not ok then pcall(f.SetFont, f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "") end
+        wide[key] = f
+    end
+    return wide[key]
+end
+-- "C" for Cyrillic (UTF-8 lead bytes D0-D4), "O" for other non-Latin scripts
+-- (lead bytes D5 and up, except E2: dashes, quotes and symbols, which Barlow has),
+-- nil when Barlow can draw it all.
+local function Script(s)
+    if type(s) ~= "string" or (issecretvalue and issecretvalue(s)) then return nil end
+    if string.find(s, "[\208-\212][\128-\191]") then return "C" end
+    -- Chinese characters (U+4E00-9FFF: lead bytes E4-E9), then Korean Hangul (EA-ED).
+    if string.find(s, "[\228-\233][\128-\191][\128-\191]") then return "H" end
+    if string.find(s, "[\234-\237][\128-\191][\128-\191]") then return "K" end
+    if string.find(s, "[\213-\225\227-\244]") then return "O" end
+    return nil
+end
+GT.TextScript = Script
+
 -- kind: "title", "tab", "head", "body", "small", "dim", "big"
 local function Txt(parent, kind, width)
     local t = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     local f = Font(kind)
     if f and t.SetFontObject then t:SetFontObject(f) end
+    -- Swap to a font with the letters the text needs, and back for Latin text.
+    if f and t.SetFontObject and t.SetText then
+        local setText, on = t.SetText, nil
+        t.SetText = function(self, text, ...)
+            local want = Script(text)
+            if want == "C" then text = string.gsub(text, "\194\183", "-") end
+            if want ~= on then
+                local wf = want and WideFont(kind, want) or f
+                local r, g, b, a = self:GetTextColor()
+                if wf then pcall(self.SetFontObject, self, wf) end
+                if r then self:SetTextColor(r, g, b, a) end
+                on = want
+            end
+            return setText(self, text, ...)
+        end
+    end
     local c = FONT_COLOR[kind or "body"] or C.ink
     t:SetTextColor(c[1], c[2], c[3])
     t:SetJustifyH("LEFT")
@@ -114,6 +177,48 @@ local function Txt(parent, kind, width)
         if t.SetWordWrap then t:SetWordWrap(false) end   -- long names end in "..."
     end
     return t
+end
+
+-- /ltbeta fonttest: a small box showing names in the window's own text style,
+-- to check that Cyrillic and other letters draw (not empty boxes).
+function GT.FontTest()
+    local f = _G.LootTrailBetaFontTest
+    if not f then
+        f = CreateFrame("Frame", "LootTrailBetaFontTest", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        f:SetSize(420, 262)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        if f.SetBackdrop then
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            f:SetBackdropColor(0.08, 0.07, 0.06, 0.96); f:SetBackdropBorderColor(0.78, 0.62, 0.32, 1)
+        end
+        local rows = {
+            { "head", "Loot Trail font test" },
+            { "body", "Jemxas  (English, Barlow)" },
+            { "body", "Кайсвуд  (Russian / Cyrillic)" },
+            { "body", "Пашатвистер · Ёлка · Щит  (more Cyrillic)" },
+            { "body", "Zoë · Ångström  (accents, Barlow)" },
+            { "body", "김철수 · 이영희  (Korean)" },
+            { "body", "小明 · 王伟  (Chinese)" },
+            { "small", "Every line should show real letters. Empty boxes or ? mean that alphabet isn't drawing." },
+        }
+        local y = -14
+        for _, r in ipairs(rows) do
+            local t = Txt(f, r[1], 390)
+            t:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y)
+            t:SetText(r[2])
+            y = y - ((r[1] == "small") and 34 or 26)
+        end
+        local close = CreateFrame("Button", "LootTrailBetaFontTestClose", f, "UIPanelButtonTemplate")
+        close:SetSize(80, 22); close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
+        close:SetText("Close"); close:SetScript("OnClick", function() f:Hide() end)
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "LootTrailBetaFontTest") end
+    end
+    f:Show()
+    return f
 end
 
 -- A box with a background and a 1 px edge. f.Paint(bg, edge, noBottom) colours it.
@@ -399,7 +504,7 @@ GT.PadOn = PadOn
 local function Nav(b) if b then nav[#nav + 1] = b end; return b end
 -- The game's own controller navigation for windows (its yellow arrow, A to
 -- click, B to close), when its gamepad UI is on. The window joins it like the
--- game's own windows; Gear Trail then only adds the shoulders, triggers, X and Y.
+-- game's own windows; Loot Trail then only adds the shoulders, triggers, X and Y.
 local function Manager()
     if type(InputUtil) ~= "table" or type(InputUtil.IsGamepadUIEnabled) ~= "function" then return nil end
     local ok, on = pcall(InputUtil.IsGamepadUIEnabled)
@@ -414,7 +519,7 @@ local USE_GAME_NAV = false
 local managed = false
 
 -- The controller's box counts as hovering: the button it's on gets its OnEnter
--- (an item's tooltip, with Gear Trail's highlight) and the one it left its OnLeave.
+-- (an item's tooltip, with Loot Trail's highlight) and the one it left its OnLeave.
 local padHover
 local function HoverTo(b)
     if b == padHover then return end
@@ -512,7 +617,7 @@ function GT.WindowFocused() return nav[navAt] end
 -- The sidebar: Main's pages, or Config's sections.
 local SIDEBAR = {
     main = {
-        { key = "path", label = "My Gear Trail Path" },
+        { key = "path", label = "My Loot Trail Path" },
         { key = "guide", label = "Guide" },
         { key = "friends", label = "Friends" },
         { key = "group", label = "Current group" },
@@ -585,6 +690,11 @@ end
 Refresh = function()
     if not (win and win:IsShown() and current) then return end
     nav = {}
+    -- The peek eye in the title bar (dual spec): lit while you look at your other spec.
+    if win.eye then
+        local _, c = GT.SpecSlots()
+        win.eye:SetPeeking(c.slot ~= GT.ActiveSpec()); Nav(win.eye)
+    end
     -- The sidebar comes first for the D-pad. Main / Config are LB / RB only,
     -- like the quest log's tabs: the D-pad never lands on them.
     for _, b in ipairs(sideBtns) do if b:IsShown() then Nav(b) end end
@@ -730,7 +840,7 @@ local function InstanceName()
 end
 GT.InstanceName = InstanceName
 
--- /gtbeta runcheck: what the game says about where you are, and which plan dungeon matches.
+-- /ltbeta runcheck: what the game says about where you are, and which plan dungeon matches.
 function GT.RunReport(people)
     local n, k, d = "?", "?", "?"
     if GetInstanceInfo then
@@ -745,7 +855,7 @@ function GT.RunReport(people)
     local zone = GetRealZoneText and GetRealZoneText() or "?"
     GT.Say("Run check: instance \"" .. n .. "\" type " .. k .. " (difficulty " .. d .. "), in instance " .. inInst .. " (" .. ik .. "), zone \"" .. zone .. "\".")
     local inside = InstanceName()
-    if not inside then GT.Say("Run check: Gear Trail doesn't count this as a dungeon.") return end
+    if not inside then GT.Say("Run check: Loot Trail doesn't count this as a dungeon.") return end
     if GT.MapReport then pcall(GT.MapReport, inside) end
     local names = {}
     for _, D in ipairs(GT.PlanDungeons(people or {})) do
@@ -986,11 +1096,11 @@ local function PartyChips(f, y, maxW)
                     c.cls:SetText(short and tostring(p.level or "?") or (ClassName(p.class) .. " " .. (p.level or "?")))
                     c.cls:SetTextColor(unpack(C.label))
                 else
-                    -- Open spots, and groupmates without Gear Trail (Beta): the same
+                    -- Open spots, and groupmates without Loot Trail (Beta): the same
                     -- grey-brown as the empty gear slots, a shade lighter.
                     c.Paint({ 0.165, 0.145, 0.122 }, { 0.337, 0.302, 0.263 })
                     c.name:SetText(names[i] or "Empty"); c.name:SetTextColor(unpack(K.emptyInk))
-                    c.cls:SetText(names[i] and (short and "(no beta)" or "(no Gear Trail beta yet)") or "")
+                    c.cls:SetText(names[i] and (short and "(no beta)" or "(no Loot Trail beta yet)") or "")
                     c.cls:SetTextColor(unpack(K.emptyInk))
                 end
                 c.wName, c.wCls = Measure(c.name), (c.cls:GetText() ~= "" and Measure(c.cls) or 0)
@@ -1076,7 +1186,7 @@ local function Chips(parent, onPick)
     return chips
 end
 
--- My Gear Trail Path -----------------------------------------------------------------------
+-- My Loot Trail Path -----------------------------------------------------------------------
 
 local LEFT_SLOTS = { "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Main Hand", "Off Hand", "Ranged" }
 local RIGHT_SLOTS = { "Hands", "Waist", "Legs", "Feet", "Finger 1", "Finger 2", "Trinket 1", "Trinket 2" }
@@ -1269,7 +1379,7 @@ panes.path = {
         f.empty = Txt(f, "body", CW - 40); f.empty:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -60); f.empty:SetTextColor(unpack(PAPER_TEXT))
         if f.empty.SetWordWrap then f.empty:SetWordWrap(true) end
         f.paste = Btn(f, "Paste code", 110, 28); f.paste:SetPoint("TOPLEFT", f.empty, "BOTTOMLEFT", 0, -12)
-        f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.GEARTRAILBETA("") end)
+        f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.LOOTTRAILBETA("") end)
         f:SetScript("OnShow", function() if f.model and f.model.SetUnit then pcall(f.model.SetUnit, f.model, "player") end end)
     end,
     refresh = function(f)
@@ -1288,7 +1398,7 @@ panes.path = {
             return
         elseif not hasGear then
             f.empty:SetText("Guide not available here: this code has the guide's quests and dungeon drops, but no gear slots.\n\n"
-                .. "Copy the full guide code from jemxas.github.io/Gear-Trail and paste it on the Gear Trail tab.")
+                .. "Copy the full guide code from jemxas.github.io/Loot-Trail and paste it on the Loot Trail tab.")
             return
         end
         -- Milestone tabs: Now, lit two levels early, or greyed out.
@@ -1482,7 +1592,7 @@ local function LinkPool(child)
 end
 
 local function GuideBlocksOf(g, sec)
-    return g and GT.GuideBlocks(g, sec) or { { title = "Guide not available", text = "Paste a guide code on the Gear Trail tab first." } }
+    return g and GT.GuideBlocks(g, sec) or { { title = "Guide not available", text = "Paste a guide code on the Loot Trail tab first." } }
 end
 
 panes.guide = {
@@ -1491,7 +1601,7 @@ panes.guide = {
         f.title = Txt(f.head, "title", CW - 200); f.title:SetPoint("TOPLEFT", f.head, "TOPLEFT", 16, -10)
         f.by = Txt(f.head, "small", CW - 200); f.by:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -2)
         f.paste = Btn(f.head, "Paste a new code", 140, 30); f.paste:SetPoint("RIGHT", f.head, "RIGHT", -14, 0)
-        f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.GEARTRAILBETA("") end)
+        f.paste:SetScript("OnClick", function() win:Hide(); SlashCmdList.LOOTTRAILBETA("") end)
         f.tabs = {}
         local x = 0
         for i, sec in ipairs(GT.GUIDE_SECTIONS) do
@@ -1524,7 +1634,7 @@ panes.guide = {
     end,
 }
 
--- The same guide view for the Gear Trail tab in the quest log: section pills that
+-- The same guide view for the Loot Trail tab in the quest log: section pills that
 -- wrap onto two rows when it's narrow, and the same cards. Sized from its parent.
 function GT.GuideView(parent, onSection)
     local v = CreateFrame("Frame", nil, parent)
@@ -1696,10 +1806,10 @@ panes.friends = {
         end)
         -- Friends list.
         local LY = -24 - (FEED_H + 2 * FEED_PAD + 11) - 18
-        local lh = Txt(f, "tab"); lh:SetPoint("TOPLEFT", f, "TOPLEFT", 0, LY); lh:SetText("Friends with Gear Trail"); lh:SetTextColor(unpack(PAPER_TITLE))
+        local lh = Txt(f, "tab"); lh:SetPoint("TOPLEFT", f, "TOPLEFT", 0, LY); lh:SetText("Friends with Loot Trail"); lh:SetTextColor(unpack(PAPER_TITLE))
         f.listEmpty = Txt(f, "small", 300); f.listEmpty:SetPoint("TOPLEFT", lh, "BOTTOMLEFT", 0, -10); f.listEmpty:SetTextColor(unpack(PAPER_TEXT))
         if f.listEmpty.SetWordWrap then f.listEmpty:SetWordWrap(true) end
-        f.listEmpty:SetText("No friends with Gear Trail yet. Friends show up here once they have Gear Trail (Beta) too and are online.")
+        f.listEmpty:SetText("No friends with Loot Trail yet. Friends show up here once they have Loot Trail (Beta) too and are online.")
         f.list = Pool(function()
             local b = Fancy(Box(CreateFrame("Button", nil, f)))
             b:SetSize(300, 62)
@@ -1817,7 +1927,7 @@ panes.friends = {
         f.sheetEmpty:SetShown(not gear)
         if not gear then
             f.count:SetText("")
-            f.sheetEmpty:SetText("Guide not available: " .. friendSel .. "'s guide code has no gear slots. They need a full guide code from jemxas.github.io/Gear-Trail.")
+            f.sheetEmpty:SetText("Guide not available: " .. friendSel .. "'s guide code has no gear slots. They need a full guide code from jemxas.github.io/Loot-Trail.")
             return
         end
         local bySlot, have, total = {}, 0, 0
@@ -1942,9 +2052,9 @@ end
 -- Bosses killed this run. Saved, so a /reload or a corpse run keeps them; leaving
 -- the instance (alive) or going into another dungeon starts clean.
 local function RunKills()
-    GearTrailBetaDB = GearTrailBetaDB or {}
-    GearTrailBetaDB.runKills = GearTrailBetaDB.runKills or { bosses = {} }
-    return GearTrailBetaDB.runKills
+    LootTrailBetaDB = LootTrailBetaDB or {}
+    LootTrailBetaDB.runKills = LootTrailBetaDB.runKills or { bosses = {} }
+    return LootTrailBetaDB.runKills
 end
 function GT.BossDone(dname, boss)
     local k = RunKills()
@@ -2561,31 +2671,31 @@ local CHOICES = {
     ownedShow = { { true, "Show as Have it" }, { false, "Hide" } },
 }
 local CONFIG = {
-    display = { blurb = "How Gear Trail looks in the game.", rows = {
-        { "tipBanner", "Tooltip banner", 'The "Gear Trail Tracked Item" banner, icon and divider on item tooltips.' },
+    display = { blurb = "How Loot Trail looks in the game.", rows = {
+        { "tipBanner", "Tooltip banner", 'The "Loot Trail Tracked Item" banner, icon and divider on item tooltips.' },
         { "tipGlow", "Tooltip border and glow", "The thick border and glow around tracked item tooltips." },
         { "journalTags", "Dungeon Journal tags", 'The border and tag on guide items in the Dungeon Journal, and green "Have it" on owned ones.' },
-        { "tagColor", "Tag colour", "The colour used for every Gear Trail highlight.", "choice" },
+        { "tagColor", "Tag colour", "The colour used for every Loot Trail highlight.", "choice" },
         { "alertSpot", "Loot alert position", "Where the loot warning box shows up. Custom lets you drag it where you want it.", "choice" },
         { "padHints", "Controller button hints", "The button prompts along the bottom of this window in gamepad mode." },
         { "runMap", "Dungeon map in Current run", "The dungeon's map with boss head shots beside the boss list. Needs the Dungeon Journal add-on on WoW Forever." },
-        { "miniMapAsk", "Ask to open a dungeon mini map", "Going into a dungeon, Gear Trail asks whether to open a small square map of it that you can move anywhere." },
+        { "miniMapAsk", "Ask to open a dungeon mini map", "Going into a dungeon, Loot Trail asks whether to open a small square map of it that you can move anywhere." },
     } },
-    behavior = { blurb = "What Gear Trail does on its own.", rows = {
+    behavior = { blurb = "What Loot Trail does on its own.", rows = {
         { "alert", "Loot roll warning", "The warning box when a tracked item drops." },
         { "sound", "Warning sound", "Play a sound with the warning box." },
         { "alertTime", "Warning stays up for", "How long the box stays before it fades.", "choice" },
         { "chatLines", "Chat messages", '"Roll Need!", "You can\'t Need it" and "You already own it" lines in chat.' },
         { "arrow", "Track arrow", "Which arrow Track uses to point at a quest giver.", "choice" },
         { "ownedShow", "Owned items in lists", 'Keep owned items as "Have it", or hide them.', "choice" },
-        { "padTabs", "Bumpers switch quest log tabs", "LB and RB move between Quests and Gear Trail Beta under the game's quest log (without Daylight UI)." },
+        { "padTabs", "Bumpers switch quest log tabs", "LB and RB move between Quests and Loot Trail Beta under the game's quest log (without Daylight UI)." },
     } },
-    coop = { blurb = "What you share and see with other Gear Trail players. Only players who also have Gear Trail (Beta) show up.", rows = {
+    coop = { blurb = "What you share and see with other Loot Trail players. Only players who also have Loot Trail (Beta) show up.", rows = {
         { "shareGroup", "Share with my group", "Send your needed drops and tracked quests to your party." },
-        { "shareFriends", "Share with friends", "Let friends with Gear Trail see your gear and recent drops." },
+        { "shareFriends", "Share with friends", "Let friends with Loot Trail see your gear and recent drops." },
         { "clashWarn", "Need clash warnings", "Warn when two people in your group want the same item." },
         { "whoNeeds", "Who needs this on rolls", "Say which groupmates need an item when it drops." },
-        { "partyLoot", "Say in party chat when you need a drop", "When a drop is on your guide, a line in party chat says you need it (\"Gear Trail: Jemxas needs [item].\"), so everyone knows who should roll Need. Each person's Gear Trail only speaks for them." },
+        { "partyLoot", "Say in party chat when you need a drop", "When a drop is on your guide, a line in party chat says you need it (\"Loot Trail: Jemxas needs [item].\"), so everyone knows who should roll Need. Each person's Loot Trail only speaks for them." },
         { "friendsFeed", "Friends feed", "Show friends' recent gear on the Friends page." },
     } },
 }
@@ -2602,7 +2712,7 @@ local function PlaceAlert()
     a:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local p, _, rp, x, y = self:GetPoint(1)
-        GearTrailBetaDB.alertPoint = { p, rp, x, y }
+        LootTrailBetaDB.alertPoint = { p, rp, x, y }
         GT.SetOpt("alertSpot", "custom")
         self:EnableMouse(false)
         GT.Say("Loot warnings will show here.")
@@ -2693,7 +2803,7 @@ panes.config = {
         if not f.sections[cfgSec] then cfgSec = "display" end
         for sec, holder in pairs(f.sections) do holder:SetShown(sec == cfgSec) end
         if cfgSec == "keybinds" then
-            f.blurb:SetText("Keys and controller buttons that open Gear Trail's pages. Each action can have one key and one controller button or combo of up to three buttons.")
+            f.blurb:SetText("Keys and controller buttons that open Loot Trail's pages. Each action can have one key and one controller button or combo of up to three buttons.")
             local busy = GT.BindBusy and GT.BindBusy()
             for _, it in ipairs(f.sections.keybinds.binds) do
                 if not busy then it.d:SetText(GT.BindText and GT.BindText(it.action) or "") end
@@ -2813,13 +2923,13 @@ SetSubtitle = function()
     local parts = { Me() }
     parts[#parts + 1] = g and g.title or ClassName(class)
     parts[#parts + 1] = "Level " .. (UnitLevel and UnitLevel("player") or "?")
-    win.sub:SetText(table.concat(parts, "  ·  "))
+    win.sub:SetText(GT.PeekTag() .. table.concat(parts, "  ·  "))
 end
 
 local function Build()
     if win then return win end
     -- A gold border all the way round.
-    win = Box(CreateFrame("Frame", "GearTrailBetaWindow", UIParent), 2)
+    win = Box(CreateFrame("Frame", "LootTrailBetaWindow", UIParent), 2)
     -- The gold scroll-work on the window's corners and a second gold line inside
     -- its border, on a layer above everything in it.
     local deco = CreateFrame("Frame", nil, win)
@@ -2837,16 +2947,16 @@ local function Build()
     win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
     win:Hide()
-    if UISpecialFrames then table.insert(UISpecialFrames, "GearTrailBetaWindow") end
+    if UISpecialFrames then table.insert(UISpecialFrames, "LootTrailBetaWindow") end
 
-    -- Title bar: icon, "Gear Trail", you, and the close button.
+    -- Title bar: icon, "Loot Trail", you, and the close button.
     local head = CreateFrame("Frame", nil, win)
     head:SetPoint("TOPLEFT", win, "TOPLEFT", 2, -2); head:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -2)
     head:SetHeight(HEAD_H)
     local hbg = head:CreateTexture(nil, "BACKGROUND"); hbg:SetAllPoints(); hbg:SetColorTexture(unpack(C.top))
     local icon = head:CreateTexture(nil, "ARTWORK"); icon:SetSize(32, 32); icon:SetPoint("LEFT", head, "LEFT", 16, 0)
-    icon:SetTexture("Interface\\AddOns\\GearTrailBeta\\Media\\Icon")   -- the Gear Trail badge
-    local title = Txt(head, "title"); title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 2); title:SetText("Gear Trail")
+    icon:SetTexture("Interface\\AddOns\\LootTrailBeta\\Media\\Icon")   -- the Loot Trail badge
+    local title = Txt(head, "title"); title:SetPoint("TOPLEFT", icon, "TOPRIGHT", 12, 2); title:SetText("Loot Trail")
     -- The version, from the .toc (e.g. 1.4.0, or 1.4.0-beta23 in the beta), in a small box after the title.
     local tag = Box(CreateFrame("Frame", nil, head)); tag.Paint(C.none, C.line)
     tag:SetPoint("LEFT", title, "RIGHT", 8, 0)
@@ -2856,6 +2966,13 @@ local function Build()
     tagText:SetText("v" .. ((okV and ver) or "?"))
     tag:SetSize(math.max(44, (tagText:GetStringWidth() or 0) + 16), 18)
     win.sub = Txt(head, "small"); win.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
+    -- Dual spec: one eye for the whole window. It peeks at your other spec's guide
+    -- in every tab (and back). The quest log keeps its own eye.
+    win.eye = GT.EyeButton(head, 26)
+    win.eye:SetPoint("LEFT", tag, "RIGHT", 8, 0)
+    win.eye:SetScript("OnClick", function() if GT.PeekOtherSpec() then Refresh() end end)
+    GT.ButtonTip(win.eye, "Peek other specialization", { "Left-click: show your other spec's guide and gear in every tab, or go back." },
+        { "Loot Trail switches guides by itself when you change spec." })
     local close = Btn(head, "X", 30, 30); close:SetPoint("RIGHT", head, "RIGHT", -12, 0)
     close:SetScript("OnClick", function() win:Hide() end)
 
@@ -2980,7 +3097,7 @@ local function Build()
         local m = USE_GAME_NAV and Manager() or nil
         managed = m ~= nil and not InCombatLockdown()
         if managed then
-            -- The game drives the D-pad, A and B; Gear Trail binds the rest.
+            -- The game drives the D-pad, A and B; Loot Trail binds the rest.
             if self.EnableGamePadButton then pcall(self.EnableGamePadButton, self, false) end
             if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end
             C_Timer.After(0, function()
@@ -2998,6 +3115,12 @@ local function Build()
         Show(current or "path")
     end)
     win:SetScript("OnHide", function(self)
+        -- A peek at the other spec's guide ends when the window closes.
+        if GT.SpecSlots and GT.UseSpecGuide then
+            local codes, c = GT.SpecSlots()
+            local now = GT.ActiveSpec()
+            if c.slot ~= now and codes[now] then GT.UseSpecGuide(now) end
+        end
         HoverTo(nil)   -- the tooltip goes with the window
         if self.EnableGamePadButton then pcall(self.EnableGamePadButton, self, false) end
         if self.EnableGamePadStick then pcall(self.EnableGamePadStick, self, false) end
@@ -3014,11 +3137,11 @@ local function Build()
 end
 
 -- With the game driving the D-pad: the shoulders, triggers, X and Y on keys of
--- Gear Trail's own while the window is open (out of a fight).
+-- Loot Trail's own while the window is open (out of a fight).
 local winKeys = CreateFrame("Frame")
 local WIN_KEYS = { PADLSHOULDER = "LB", PADRSHOULDER = "RB", PADLTRIGGER = "LT", PADRTRIGGER = "RT", PAD3 = "X", PAD4 = "Y" }
 for key, short in pairs(WIN_KEYS) do
-    local b = CreateFrame("Button", "GearTrailBetaWin" .. short, UIParent)
+    local b = CreateFrame("Button", "LootTrailBetaWin" .. short, UIParent)
     b:SetScript("OnClick", function() GT.WindowPad(key) end)
 end
 local winBound = false
@@ -3027,7 +3150,7 @@ function GT.WindowBindKeys(on)
     ClearOverrideBindings(winKeys)
     winBound = on and true or false
     if not on then return end
-    for key, short in pairs(WIN_KEYS) do SetOverrideBindingClick(winKeys, true, key, "GearTrailBetaWin" .. short) end
+    for key, short in pairs(WIN_KEYS) do SetOverrideBindingClick(winKeys, true, key, "LootTrailBetaWin" .. short) end
 end
 
 -- What each controller button does in the window. Exported for tests.
@@ -3109,35 +3232,35 @@ function GT.RefreshWindow() if win and win:IsShown() and Refresh then Refresh() 
 function GT.WindowHintShown() return hint ~= nil and hint:IsShown() and true or false end
 
 -- Key Bindings > AddOns (unset to start with) and the add-on menu by the minimap.
-BINDING_HEADER_GEARTRAILBETA = "Gear Trail (Beta)"
-BINDING_NAME_GEARTRAILBETA_TOGGLE = "Open or close the Gear Trail window"
-BINDING_NAME_GEARTRAILBETA_PATH = "Open My Gear Trail Path"
-BINDING_NAME_GEARTRAILBETA_GUIDE = "Open the Guide"
-BINDING_NAME_GEARTRAILBETA_FRIENDS = "Open Friends"
-BINDING_NAME_GEARTRAILBETA_GROUP = "Open Dungeons"
-BINDING_NAME_GEARTRAILBETA_QUESTS = "Open Quests"
-BINDING_NAME_GEARTRAILBETA_CONFIG = "Open Config"
-function GearTrailBeta_Toggle(key) GT.ToggleWindow(key) end
-function GearTrailBeta_OnAddonCompartmentClick() GT.ToggleWindow() end
-function GearTrailBeta_OnAddonCompartmentEnter(_, button)
+BINDING_HEADER_LOOTTRAILBETA = "Loot Trail (Beta)"
+BINDING_NAME_LOOTTRAILBETA_TOGGLE = "Open or close the Loot Trail window"
+BINDING_NAME_LOOTTRAILBETA_PATH = "Open My Loot Trail Path"
+BINDING_NAME_LOOTTRAILBETA_GUIDE = "Open the Guide"
+BINDING_NAME_LOOTTRAILBETA_FRIENDS = "Open Friends"
+BINDING_NAME_LOOTTRAILBETA_GROUP = "Open Dungeons"
+BINDING_NAME_LOOTTRAILBETA_QUESTS = "Open Quests"
+BINDING_NAME_LOOTTRAILBETA_CONFIG = "Open Config"
+function LootTrailBeta_Toggle(key) GT.ToggleWindow(key) end
+function LootTrailBeta_OnAddonCompartmentClick() GT.ToggleWindow() end
+function LootTrailBeta_OnAddonCompartmentEnter(_, button)
     if not GameTooltip then return end
     GameTooltip:SetOwner(button or UIParent, "ANCHOR_LEFT")
-    GameTooltip:SetText("Gear Trail (Beta)")
+    GameTooltip:SetText("Loot Trail (Beta)")
     GameTooltip:AddLine("Click to open your path, friends and group plans.", 1, 1, 1)
     GameTooltip:Show()
 end
-function GearTrailBeta_OnAddonCompartmentLeave() if GameTooltip then GameTooltip:Hide() end end
+function LootTrailBeta_OnAddonCompartmentLeave() if GameTooltip then GameTooltip:Hide() end end
 
 -- Events ------------------------------------------------------------------------------------
 
 -- The dungeon mini map: a small square map of the dungeon you're in, with the
--- bosses, who needs what, the route and what's done. Gear Trail asks whether you
+-- bosses, who needs what, the route and what's done. Loot Trail asks whether you
 -- want it when you go into a dungeon it has a map for. Drag it anywhere; the X
 -- closes it until the next dungeon. Click the map to open Current run.
 local MINI_MIN, MINI_MAX, MINI_DEFAULT = 140, 520, 220
 -- Its size (the square map's side), saved; drag the corner to change it.
 local function MiniSize()
-    local n = GearTrailBetaDB and tonumber(GearTrailBetaDB.miniSize) or MINI_DEFAULT
+    local n = LootTrailBetaDB and tonumber(LootTrailBetaDB.miniSize) or MINI_DEFAULT
     return math.max(MINI_MIN, math.min(MINI_MAX, n))
 end
 local miniFrame, miniFor, miniAsked
@@ -3147,7 +3270,7 @@ local function MiniPlan(inside)
 end
 local function BuildMini()
     if miniFrame then return miniFrame end
-    local f = Fancy(Box(CreateFrame("Frame", "GearTrailBetaMiniMap", UIParent)))
+    local f = Fancy(Box(CreateFrame("Frame", "LootTrailBetaMiniMap", UIParent)))
     local MINI = MiniSize()
     f:SetSize(MINI, MINI + 24)
     f:SetFrameStrata("MEDIUM")
@@ -3155,7 +3278,7 @@ local function BuildMini()
     f.Paint(C.panel, C.line)
     f:SetMovable(true)
     f:EnableMouse(true)
-    local pos = GearTrailBetaDB and GearTrailBetaDB.miniPos
+    local pos = LootTrailBetaDB and LootTrailBetaDB.miniPos
     if type(pos) == "table" and pos[1] then
         f:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
     else
@@ -3163,8 +3286,8 @@ local function BuildMini()
     end
     local function SavePos()
         local a, _, b, x, y = f:GetPoint(1)
-        GearTrailBetaDB = GearTrailBetaDB or {}
-        GearTrailBetaDB.miniPos = { a, b, x, y }
+        LootTrailBetaDB = LootTrailBetaDB or {}
+        LootTrailBetaDB.miniPos = { a, b, x, y }
     end
     -- Moving it: drag the title bar or the map.
     local function DragOn(frame)
@@ -3174,7 +3297,7 @@ local function BuildMini()
     end
     DragOn(f)
     f.icon = f:CreateTexture(nil, "OVERLAY"); f.icon:SetSize(16, 16); f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -5)
-    f.icon:SetTexture("Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall")
+    f.icon:SetTexture("Interface\\AddOns\\LootTrailBeta\\Media\\IconSmall")
     f.title = Txt(f, "small", MINI - 80); f.title:SetPoint("LEFT", f.icon, "RIGHT", 5, 0); f.title:SetTextColor(unpack(C.ink))
     f.close = CreateFrame("Button", nil, f)
     f.close:SetSize(18, 18); f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -4)
@@ -3226,8 +3349,8 @@ local function BuildMini()
         f:StopMovingOrSizing()
         local w, h = f:GetWidth() or f.side, (f:GetHeight() or (f.side + 24)) - 24
         f.SetSide(math.max(w, h), true)
-        GearTrailBetaDB = GearTrailBetaDB or {}
-        GearTrailBetaDB.miniSize = f.side
+        LootTrailBetaDB = LootTrailBetaDB or {}
+        LootTrailBetaDB.miniSize = f.side
         SavePos()
     end)
     -- While dragging: keep it square and the map filling it.
@@ -3246,7 +3369,7 @@ local function BuildMini()
         if f.moved then return end
         GT.WindowOpen("dungeon", nil, true)
     end)
-    if GT.ButtonTip then GT.ButtonTip(f.view, "Dungeon mini map", { "Click: open Current run in the Gear Trail window.", "Drag: move the mini map." }) end
+    if GT.ButtonTip then GT.ButtonTip(f.view, "Dungeon mini map", { "Click: open Current run in the Loot Trail window.", "Drag: move the mini map." }) end
     f.art = CreateFrame("Frame", nil, f.view)
     f.tiles, f.dots = {}, {}
     f.pins = Pool(function()
@@ -3390,7 +3513,7 @@ end
 GT.UpdateMiniMap = function() if UpdateMini then UpdateMini() end end
 GT.MiniMapFrame = function() return miniFrame end
 
--- The question itself: Gear Trail's own small box (not the game's pop-up, which the
+-- The question itself: Loot Trail's own small box (not the game's pop-up, which the
 -- game blocks add-ons from answering with the controller). A opens the map, B says
 -- not now; those two buttons are only taken over while the box shows, and given back
 -- the moment it closes (or a fight starts). It closes by itself after 30 seconds.
@@ -3402,7 +3525,7 @@ local function AskDone()
 end
 local function BuildAsk()
     if askFrame then return askFrame end
-    local f = Fancy(Box(CreateFrame("Frame", "GearTrailBetaMiniAsk", UIParent)))
+    local f = Fancy(Box(CreateFrame("Frame", "LootTrailBetaMiniAsk", UIParent)))
     f:SetSize(380, 92)
     f:SetFrameStrata("DIALOG")
     f:SetPoint("TOP", UIParent, "TOP", 0, -170)
@@ -3410,7 +3533,7 @@ local function BuildAsk()
     f.Paint(C.panel, C.line)
     f:EnableMouse(true)
     f.icon = f:CreateTexture(nil, "OVERLAY"); f.icon:SetSize(34, 34); f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -12)
-    f.icon:SetTexture("Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall")
+    f.icon:SetTexture("Interface\\AddOns\\LootTrailBeta\\Media\\IconSmall")
     f.text = Txt(f, "head", 310); f.text:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -2)
     if f.text.SetWordWrap then f.text:SetWordWrap(true) end
     f.yes = Btn(f, "Open map", 130, 28)
@@ -3419,8 +3542,8 @@ local function BuildAsk()
     f.no = Btn(f, "Not now", 130, 28)
     f.no:SetPoint("BOTTOMLEFT", f, "BOTTOM", 6, 12)
     -- Named buttons the controller's A and B are pointed at while the box shows.
-    f.padYes = CreateFrame("Button", "GearTrailBetaMiniAskYes", f)
-    f.padNo = CreateFrame("Button", "GearTrailBetaMiniAskNo", f)
+    f.padYes = CreateFrame("Button", "LootTrailBetaMiniAskYes", f)
+    f.padNo = CreateFrame("Button", "LootTrailBetaMiniAskNo", f)
     local function Yes() local d = f.dungeon; AskDone(); if d then OpenMini(d) end end
     local function No() AskDone() end
     f.yes:SetScript("OnClick", Yes); f.padYes:SetScript("OnClick", Yes)
@@ -3435,7 +3558,7 @@ end
 function GT.ShowMiniAsk(inside)
     local f = BuildAsk()
     f.dungeon = inside
-    f.text:SetText("Open a Gear Trail mini map for " .. inside .. "?")
+    f.text:SetText("Open a Loot Trail mini map for " .. inside .. "?")
     local pad = padActive or (GuessPad and GuessPad())
     f.yes:SetText(pad and "(A)  Open map" or "Open map")
     f.no:SetText(pad and "(B)  Not now" or "Not now")
@@ -3443,8 +3566,8 @@ function GT.ShowMiniAsk(inside)
     f:Show()
     if not (InCombatLockdown and InCombatLockdown()) and SetOverrideBindingClick then
         if ClearOverrideBindings then ClearOverrideBindings(askOwner) end
-        SetOverrideBindingClick(askOwner, true, "PAD1", "GearTrailBetaMiniAskYes")
-        SetOverrideBindingClick(askOwner, true, "PAD2", "GearTrailBetaMiniAskNo")
+        SetOverrideBindingClick(askOwner, true, "PAD1", "LootTrailBetaMiniAskYes")
+        SetOverrideBindingClick(askOwner, true, "PAD2", "LootTrailBetaMiniAskNo")
     end
 end
 GT.MiniAskFrame = function() return askFrame end
@@ -3455,7 +3578,7 @@ askOwner:SetScript("OnEvent", function()
     if askFrame then askFrame:Hide() end
 end)
 
--- Going into a dungeon Gear Trail has a map for: ask once per visit whether to open
+-- Going into a dungeon Loot Trail has a map for: ask once per visit whether to open
 -- the mini map (Config: Display). Yes opens it; No leaves it closed for this visit.
 OpenMini = function(inside)
     miniFor = inside
@@ -3496,7 +3619,7 @@ end
 GT.AskMiniMap = AskMini
 
 -- Bosses dying. Not from the combat log: WoW Forever's game client forbids add-ons
--- from reading it (that's what "GearTrailBeta has been blocked from an action only
+-- from reading it (that's what "LootTrailBeta has been blocked from an action only
 -- available to the Blizzard UI" was on the way into dungeons). Instead:
 --   * the game's own boss kill and encounter end events, where a boss has them;
 --   * a boss you can see (your target, focus, mouse-over or a nameplate) dying.
@@ -3602,10 +3725,10 @@ ev:SetScript("OnEvent", function(_, event, arg1)
         local LS = _G.LibStub
         local ldb = type(LS) == "table" and LS.GetLibrary and select(2, pcall(LS.GetLibrary, LS, "LibDataBroker-1.1", true))
         if type(ldb) == "table" and ldb.NewDataObject then
-            pcall(ldb.NewDataObject, ldb, "Gear Trail (Beta)", {
-                type = "launcher", label = "Gear Trail (Beta)", icon = "Interface\\AddOns\\GearTrailBeta\\Media\\IconSmall",
+            pcall(ldb.NewDataObject, ldb, "Loot Trail (Beta)", {
+                type = "launcher", label = "Loot Trail (Beta)", icon = "Interface\\AddOns\\LootTrailBeta\\Media\\IconSmall",
                 OnClick = function() GT.ToggleWindow() end,
-                OnTooltipShow = function(tt) tt:AddLine("Gear Trail (Beta)"); tt:AddLine("Click to open the Gear Trail window.", 1, 1, 1) end,
+                OnTooltipShow = function(tt) tt:AddLine("Loot Trail (Beta)"); tt:AddLine("Click to open the Loot Trail window.", 1, 1, 1) end,
             })
         end
         return
