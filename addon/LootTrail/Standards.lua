@@ -680,7 +680,7 @@ end
 GT.OpenSettings = OpenSettings
 
 -- Slash commands -------------------------------------------------------------------
-local KNOWN = { [""] = true, alerts = true, partycheck = true, checkgroup = true, sync = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
+local KNOWN = { [""] = true, fonttest = true, alerts = true, partycheck = true, checkgroup = true, sync = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
     guide = true, list = true }
 local HELP = {
