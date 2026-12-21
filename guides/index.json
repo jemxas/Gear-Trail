@@ -24,6 +24,14 @@
   "updated": "2026-12-13"
  },
  {
+  "slug": "paladin-retribution-alliance-jemxas",
+  "class": "Paladin",
+  "spec": "Retribution",
+  "faction": "A",
+  "madeBy": "Jemxas",
+  "updated": "2026-12-21"
+ },
+ {
   "slug": "priest-holy-alliance-uncle-salty",
   "class": "Priest",
   "spec": "Holy",
