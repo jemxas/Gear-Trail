@@ -2,7 +2,7 @@
 
 # ⚔️ Loot Trail 1.5.0
 
-Hey all! First real update is here and it's one that was requested by **kaiswood**! Thank you all so much for the now 30 downloads and I hope this is something you all will enjoy. Take a look at the features added cause there is a handful here I'm happy are a part of Loot Trail! :)
+Hey all! First real update is here and it's one that was requested by kaiswood! Thank you all so much for the now 30 downloads and I hope this is something you all will continue to enjoy. Take a look at the features added cause there is good amount of new feature here that I'm happy are a part of Loot Trail! :) - Jemxas
 
 ## ✨ What's new
 
