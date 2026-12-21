@@ -162,6 +162,47 @@ local function Txt(parent, kind, width)
     return t
 end
 
+-- /ltbeta fonttest: a small box showing names in the window's own text style,
+-- to check that Cyrillic and other letters draw (not empty boxes).
+function GT.FontTest()
+    local f = _G.LootTrailBetaFontTest
+    if not f then
+        f = CreateFrame("Frame", "LootTrailBetaFontTest", UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+        f:SetSize(420, 236)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 80)
+        f:SetFrameStrata("DIALOG")
+        f:EnableMouse(true); f:SetMovable(true); f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving); f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        if f.SetBackdrop then
+            f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14,
+                insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+            f:SetBackdropColor(0.08, 0.07, 0.06, 0.96); f:SetBackdropBorderColor(0.78, 0.62, 0.32, 1)
+        end
+        local rows = {
+            { "head", "Loot Trail font test" },
+            { "body", "Jemxas  (English, Barlow)" },
+            { "body", "Кайсвуд  (Russian / Cyrillic)" },
+            { "body", "Пашатвистер · Ёлка · Щит  (more Cyrillic)" },
+            { "body", "Zoë · Ångström  (accents, Barlow)" },
+            { "body", "김철수 · 小明  (Korean / Chinese)" },
+            { "small", "Every line should show real letters. Empty boxes or ? mean that alphabet isn't drawing." },
+        }
+        local y = -14
+        for _, r in ipairs(rows) do
+            local t = Txt(f, r[1], 390)
+            t:SetPoint("TOPLEFT", f, "TOPLEFT", 14, y)
+            t:SetText(r[2])
+            y = y - ((r[1] == "small") and 34 or 26)
+        end
+        local close = CreateFrame("Button", "LootTrailBetaFontTestClose", f, "UIPanelButtonTemplate")
+        close:SetSize(80, 22); close:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -12, 10)
+        close:SetText("Close"); close:SetScript("OnClick", function() f:Hide() end)
+        if type(UISpecialFrames) == "table" then table.insert(UISpecialFrames, "LootTrailBetaFontTest") end
+    end
+    f:Show()
+    return f
+end
+
 -- A box with a background and a 1 px edge. f.Paint(bg, edge, noBottom) colours it.
 local function Box(f, thick)
     local bg = f:CreateTexture(nil, "BACKGROUND")

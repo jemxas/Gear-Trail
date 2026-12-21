@@ -2490,6 +2490,10 @@ SlashCmdList.LOOTTRAILBETA = function(text)
         if not ok then GT.Say("Map check failed: " .. tostring(err)) end
         return
     end
+    if text == "fonttest" then
+        GT.FontTest()
+        return
+    end
     if text == "runcheck" then
         local ok, err = pcall(GT.RunReport, GT.People and GT.People() or {})
         if not ok then GT.Say("Run check failed: " .. tostring(err)) end
