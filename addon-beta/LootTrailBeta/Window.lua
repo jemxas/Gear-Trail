@@ -115,8 +115,13 @@ local function WideFont(kind, cyr)
         local f = CreateFont("LootTrailBetaFontWide_" .. key)
         local size = FONT_SPEC[kind][2] - 1
         local ok, res = false, false
-        if cyr then ok, res = pcall(f.SetFont, f, CYR_FONT, size, "") end
-        if not ok or res == false then pcall(f.SetFont, f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "") end
+        local tries = cyr and { CYR_FONT } or { "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf", "Fonts\\blei00d.TTF" }
+        for _, file in ipairs(tries) do
+            ok, res = pcall(f.SetFont, f, file, size, "")
+            if ok and res ~= false and (not f.GetFont or f:GetFont()) then break end
+            ok = false
+        end
+        if not ok then pcall(f.SetFont, f, STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "") end
         wide[key] = f
     end
     return wide[key]
@@ -142,6 +147,7 @@ local function Txt(parent, kind, width)
         local setText, on = t.SetText, nil
         t.SetText = function(self, text, ...)
             local want = Script(text)
+            if want == "C" then text = string.gsub(text, "\194\183", "-") end
             if want ~= on then
                 local wf = want and WideFont(kind, want == "C") or f
                 local r, g, b, a = self:GetTextColor()
