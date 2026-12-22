@@ -682,11 +682,13 @@ GT.OpenSettings = OpenSettings
 -- Slash commands -------------------------------------------------------------------
 local KNOWN = { [""] = true, fonttest = true, alerts = true, partycheck = true, checkgroup = true, sync = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
-    guide = true, list = true }
+    guide = true, list = true, sounds = true, talentcheck = true, crafting = true }
 local HELP = {
     { "", "paste a guide code, or open the Loot Trail tab" },
     { " menu", "open the Loot Trail window" },
-    { " friends / group / quests / path", "open that page of the window" },
+    { " friends / group / quests / path / crafting", "open that page of the window" },
+    { " sounds", "play the milestone complete sounds, to pick one in Config" },
+    { " talentcheck", "say which talent your guide wants next" },
     { " config", "open the window's settings" },
     { " guide / list", "show the guide, or the gear list" },
     { " minimap", "show or hide the minimap button" },

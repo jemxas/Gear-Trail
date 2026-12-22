@@ -308,7 +308,7 @@ function GT.PlaceLikeToast(a)
     return nil
 end
 local alertFrame, alertToken
-function GT.ShowAlert(item, what)
+function GT.ShowAlert(item, what, title)
     local a = alertFrame
     if not a then
         a = CreateFrame("Frame", "LootTrailBetaAlert", UIParent)
@@ -353,7 +353,7 @@ function GT.ShowAlert(item, what)
         a:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 20, 260)
     end
     Paint(a)
-    a.title:SetText(LABEL .. " - " .. (what or "Roll Need!"))
+    a.title:SetText(title or (LABEL .. " - " .. (what or "Roll Need!")))
     a.text:SetText(item or "")
     if a.SetAlpha then a:SetAlpha(1) end
     a:Show()

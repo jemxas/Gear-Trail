@@ -123,6 +123,7 @@ GT.OPT_DEFAULTS = {
     tipBanner = true, tipGlow = true, journalTags = true, tagColor = "gold", alertSpot = "toast", padHints = true, runMap = true, runRoute = true, miniMapAsk = true, partyLoot = true,
     -- Behavior
     alert = true, sound = true, alertTime = 8, chatLines = true, arrow = "routes", ownedShow = true,
+    gearUnlocked = true, crownAlert = true, victorySound = 1, zoneLine = true, talentGlow = true,
     -- Co-op
     shareGroup = true, shareFriends = true, clashWarn = true, whoNeeds = true, friendsFeed = true, padTabs = true,
 }
