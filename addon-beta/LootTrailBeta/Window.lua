@@ -1216,20 +1216,18 @@ local function SlotCard(parent, w)
     b.icon = b.iconBox:CreateTexture(nil, "ARTWORK"); b.icon:SetPoint("TOPLEFT", 2, -2); b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
     if b.icon.SetTexCoord then b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
     b.abbr = Txt(b.iconBox, "small"); b.abbr:SetPoint("CENTER", b.iconBox, "CENTER", 0, 0); b.abbr:SetJustifyH("CENTER")
-    local tw = w - 38 - 8 - 12 - 118
+    local tw = w - 38 - 8 - 12 - 96
     b.slot = Txt(b, "tiny", tw); b.slot:SetPoint("TOPLEFT", b.iconBox, "TOPRIGHT", 10, 1)
     b.name = Txt(b, "head", tw); b.name:SetPoint("TOPLEFT", b.slot, "BOTTOMLEFT", 0, -1)
     b.src = Txt(b, "small", tw); b.src:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -1)
     b.chip = ChipFrame(b); b.chip:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, -7)
     b.check = b.chip:CreateTexture(nil, "OVERLAY"); b.check:SetSize(12, 12)
     b.check:SetTexture("Interface\\RAIDFRAME\\ReadyCheck-Ready"); b.check:SetPoint("RIGHT", b.chip.text, "LEFT", -2, 0)
-    b.next = Txt(b, "tiny", 118); b.next:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 7); b.next:SetJustifyH("RIGHT")
-    b.next:SetTextColor(unpack(C.off)); b.next:SetAlpha(0.75)
-    -- 1.6: the level you need (purple), Bind on Equip (AH, green), and a gold NEW over the icon.
-    b.lv = ChipFrame(b); b.lv:SetPoint("RIGHT", b.chip, "LEFT", -4, 0)
-    b.ah = ChipFrame(b); b.ah:SetPoint("RIGHT", b.lv, "LEFT", -4, 0)
-    b.new = ChipFrame(b); b.new:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -2)
-    if b.new.SetFrameLevel then b.new:SetFrameLevel((b.iconBox:GetFrameLevel() or 1) + 3) end
+    -- 1.6, laid out like the mockup: a gold NEW at the top right (where Have it shows
+    -- once you own it), and the level (purple) with AH (green) to its left at the bottom right.
+    b.new = ChipFrame(b); b.new:SetPoint("TOPRIGHT", b, "TOPRIGHT", -8, -5)
+    b.lv = ChipFrame(b); b.lv:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 5)
+    b.ah = ChipFrame(b); b.ah:SetPoint("RIGHT", b.lv, "LEFT", -6, 0)
     b:SetScript("OnEnter", function(self)
         Tip(self)
         -- Hovering a NEW piece dims its tag; it's gone the next time the window opens.
@@ -1237,22 +1235,14 @@ local function SlotCard(parent, w)
     end)
     b:SetScript("OnLeave", Untip)
     function b.Bubbles(r)
-        local B, row = GT.BADGE, 0
+        local B = GT.BADGE
         local req = r and GT.ReqLevel and GT.ReqLevel(r) or 0
-        local chipW = (r and b.chip:GetWidth()) or 0
-        if r and req > 0 then
-            b.lv.Set("Lv " .. req, B.purpleInk, B.purpleBg, B.purple); b.lv:Show(); row = row + (b.lv:GetWidth() or 40) + 4
-        else b.lv:Hide() end
+        if r and req > 0 then b.lv.Set("Lv " .. req, B.purpleInk, B.purpleBg, B.purple); b.lv:Show() else b.lv:Hide() end
         b.ah:ClearAllPoints()
-        if b.lv:IsShown() then b.ah:SetPoint("RIGHT", b.lv, "LEFT", -4, 0) else b.ah:SetPoint("RIGHT", b.chip, "LEFT", -4, 0) end
-        if r and not r.have and GT.IsBoE and GT.IsBoE(r) then
-            b.ah.Set("AH", B.green, B.greenBg, B.green); b.ah:Show(); row = row + (b.ah:GetWidth() or 30) + 4
-        else b.ah:Hide() end
+        if b.lv:IsShown() then b.ah:SetPoint("RIGHT", b.lv, "LEFT", -6, 0) else b.ah:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -8, 5) end
+        if r and not r.have and GT.IsBoE and GT.IsBoE(r) then b.ah.Set("AH", B.green, B.greenBg, B.green); b.ah:Show() else b.ah:Hide() end
         local tag = r and not r.have and GT.NewTag and GT.NewTag(r.name)
         if tag then b.new.Set("NEW", B.gold, B.goldBg, B.gold); b.new:SetAlpha(tag == 1 and 1 or 0.4); b.new:Show() else b.new:Hide() end
-        -- The name and slot make room for the bubbles.
-        local tw = math.max(90, w - 38 - 8 - 12 - math.max(118, chipW + row + 12))
-        b.slot:SetWidth(tw); b.name:SetWidth(tw)
         -- Gear you can't wear yet stays faded, with its level on it.
         if r and not r.have and req > (UnitLevel and UnitLevel("player") or 1) then b:SetAlpha(0.6) end
     end
@@ -1270,12 +1260,12 @@ local function SlotCard(parent, w)
             b.abbr:SetTextColor(c[1], c[2], c[3])
             b.name:SetText(r.name or ""); b.name:SetTextColor(c[1], c[2], c[3])
             b.src:SetText(FromLine(r))
+            -- Have it sits at the top right; unowned gear leaves that spot for NEW.
             if r.have then
-                b.chip.Set("  Have it", C.good, K.haveChip); b.check:Show()
+                b.chip.Set("  Have it", C.good, K.haveChip); b.check:Show(); b.chip:Show()
             else
-                b.chip.Set("Need", C.gold, K.needChip); b.check:Hide()
+                b.chip:Hide(); b.check:Hide()
             end
-            b.chip:Show()
             b:SetAlpha(1)
             b.itemID, b.itemName = r.itemID, r.name
         else
@@ -1289,7 +1279,6 @@ local function SlotCard(parent, w)
             b:SetAlpha(0.8)
             b.itemID, b.itemName = nil, SlotLabel(slot)
         end
-        b.next:SetText(nxt and ("Next: " .. nxt.name) or "")
         b.Bubbles(r)
     end
     return b
