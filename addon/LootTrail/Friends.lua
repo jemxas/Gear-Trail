@@ -71,6 +71,26 @@ local function Short(name)
 end
 GT.FullName = function(n) return fullName[n] or n end
 GT.ShortName = Short
+-- WoW Forever characters have a first name and a surname. The friends lists give both
+-- ("Clem Kaelius"), while UnitName and the name inside our messages are the first
+-- name alone ("Clem"). Friends are kept under the name in the friends list, and
+-- FriendKey finds that name for whoever sent a message.
+local function First(name) return string.match(name or "", "^(%S+)") or "" end
+-- list: the friends list. label: the game's sender label. first: the first name.
+local function FriendKey(list, label, first)
+    local full = Short(label)
+    if list[full] then return full end
+    if string.find(full, " ", 1, true) then return nil end   -- a full name that isn't on the list: someone else
+    if not first or first == "" then first = full end
+    if list[first] then return first end
+    -- Only a first name to go by: the friend with that first name, the one online if there are more.
+    local found
+    for name, f in pairs(list) do
+        if First(name) == first and (not found or (f.online and not list[found].online)) then found = name end
+    end
+    return found
+end
+GT.FriendKey = FriendKey
 local function Clean(t) return (string.gsub(tostring(t or ""), "[%^~;,|]", " ")) end
 -- A short fingerprint of a guide state, so the group can tell whether the copy
 -- it holds is still current without sending the whole guide again.
@@ -136,8 +156,12 @@ local function PartyMembers()
     for i = 1, 4 do
         local unit = "party" .. i
         if UnitExists and UnitExists(unit) then
-            local n = GT.Plain(UnitName(unit))   -- nil if the game hides it
-            if n and n ~= "" then out[#out + 1] = { name = Short(n), unit = unit } end
+            local n, sur = UnitName(unit)
+            n, sur = GT.Plain(n), GT.Plain(sur)   -- nil if the game hides it
+            if n and n ~= "" then
+                n = Short(n)
+                out[#out + 1] = { name = n, unit = unit, full = sur and sur ~= "" and (n .. " " .. sur) or n }
+            end
         end
     end
     return out
@@ -603,7 +627,7 @@ local function SayHello(to)
         end
     else
         local h = HeldHash(to)
-        if h then held[1] = to .. ":" .. h end
+        if h then held[1] = First(to) .. ":" .. h end   -- they know themselves by first name
     end
     Send(to, "H^" .. VERSION .. "^" .. table.concat(held, ";"))
 end
@@ -781,13 +805,16 @@ local function OnMessage(prefix, text, channel, sender)
     if not who then who = ByLabel(sender) end
     if not who and tagged and tagged ~= "" then who = Short(tagged) end
     if not who then who = Short(sender) end
-    if not fullName[who] then fullName[who] = sender end
-    heard[who] = { at = Now(), channel = channel, kind = string.sub(text, 1, 1), sender = sender }
-    if who == Me() then return end
     local fromParty = channel == "PARTY" or channel == "INSTANCE_CHAT"
+    local friends = FriendsList()
+    local friend = FriendKey(friends, sender, tagged and Short(tagged) or who)   -- their name in the friends list
+    if not fromParty and friend then who = friend end
+    -- Where to whisper back, unless it would lose a friend's surname.
+    if not fullName[who] and (string.find(sender, " ", 1, true) or not string.find(who, " ", 1, true)) then fullName[who] = sender end
+    heard[who] = { at = Now(), channel = channel, kind = string.sub(text, 1, 1), sender = sender }
     if fromParty then
-        if not InParty(who) then return end
-    elseif not FriendsList()[who] then
+        if who == Me() or not InParty(who) then return end
+    elseif not friend then
         return                              -- whispers only from friends
     end
     local kind = string.sub(text, 1, 2)
@@ -834,8 +861,8 @@ local function OnMessage(prefix, text, channel, sender)
         if st then
             st.seen = Now(); st.fresh = true; st.hash = st.canon or Hash(whole)
             if fromParty then party[who] = st end
-            local fl = FriendsList()[who]
-            if fl then st.bnet = fl.bnet; DB().friends[who] = st end
+            local fl = friend and friends[friend]
+            if fl then st.bnet = fl.bnet; DB().friends[friend] = st end
             Redraw()
         end
     elseif kind == "V^" and fromParty then
@@ -858,13 +885,12 @@ local function OnMessage(prefix, text, channel, sender)
         local where, lvl = string.match(rest or "", "^([^%^]*)%^?(%d*)$")
         if id then
             id = tonumber(id)
-            local isFriend = FriendsList()[who] ~= nil
-            if isFriend and GT.Opt("friendsFeed") then
+            if friend and GT.Opt("friendsFeed") then
                 -- One pickup can arrive twice (by whisper and in the group).
                 local top = DB().feed[1]
-                if not (top and top.who == who and top.id == id and Now() - (top.at or 0) < 10) then AddFeed(who, id, name, where, lvl) end
+                if not (top and top.who == friend and top.id == id and Now() - (top.at or 0) < 10) then AddFeed(friend, id, name, where, lvl) end
             end
-            for _, st in pairs({ DB().friends[who], party[who] }) do
+            for _, st in pairs({ friend and DB().friends[friend] or nil, party[who] }) do
                 for _, r in ipairs(st.rows or {}) do if r.itemID == id then r.have = true end end
                 for _, d in ipairs(st.drops or {}) do if d.itemID == id then d.have = true end end
             end
@@ -877,16 +903,23 @@ GT.FriendsOnMessage = OnMessage
 -- What a groupmate sent, by name (nil if they haven't, or don't have Loot Trail).
 -- A groupmate's guide: what they sent the group, or, for a friend, what they
 -- last sent you directly (the group's copy can lag or be off in settings).
+local function PartyFriend(name)
+    for _, m in ipairs(PartyMembers()) do
+        if m.name == name then return DB().friends[m.full] or DB().friends[name] end
+    end
+    return nil
+end
 function GT.PartyState(name)
     if party[name] then return party[name] end
-    if not InParty(name) then return nil end
-    local f = DB().friends[name]
+    local f = PartyFriend(name)
     if f and f.fresh then return f end
     return nil
 end
+-- Whether we've heard from this groupmate's Loot Trail at all (their guide may still be on its way).
+function GT.HasLootTrail(name) return heard[name] ~= nil or party[name] ~= nil end
 function GT.ClearParty() party = {} end
 HeldHash = function(name)
-    local st = party[name] or DB().friends[name]
+    local st = party[name] or DB().friends[name] or PartyFriend(name)
     return st and st.hash or nil
 end
 
@@ -898,7 +931,7 @@ function GT.PartyReport()
         local h = heard[m.name]
         GT.Say(string.format("Party check: %s - %s, %s.", m.name,
             h and string.format("heard %ds ago on %s (%s from %s)", math.floor(Now() - h.at), tostring(h.channel), tostring(h.kind), tostring(h.sender)) or "nothing heard yet",
-            party[m.name] and "group guide received" or (DB().friends[m.name] and "friend guide only" or "no guide")))
+            party[m.name] and "group guide received" or (PartyFriend(m.name) and "friend guide only" or "no guide")))
         local pcs = pieces[m.name .. "@party"]
         local pc
         for _, x in pairs(pcs or {}) do if not pc or (x.at or 0) > (pc.at or 0) then pc = x end end

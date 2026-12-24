@@ -89,12 +89,19 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Loot Trail add-on | 1.5.1 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.1) |
+| Loot Trail add-on | 1.5.2 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.2) |
 | Website | 1.3.1 | [jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/site-v1.3.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Loot-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.5.2
+- **Fix:** the Friends page shows your friends again. Messages from friends were ignored because the game gives surnames in the friends list but not in the message. Your friends need 1.5.2 too.
+- **Fix:** a groupmate whose guide is still on its way now shows "(syncing)" instead of "(needs 1.4)". Someone without Loot Trail shows the version to get.
+- **Fix:** guide items are now marked in the game's controller roll window, and their tooltips glow in loot windows and rolls.
+- **New:** guide items get a gold border and glow in the loot window of a mob or chest.
+- **Fix:** Current run lists bosses in the order you meet them, matching the numbers on the map when there is one.
 
 #### Add-on 1.5.1
 - **Fix:** your class is now sent to friends and groupmates, so it shows on the Friends page and next to your name on the Dungeons and Quests pages. You see a friend's class once they update too.

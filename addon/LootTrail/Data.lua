@@ -37,6 +37,13 @@ function GT.Plain(v)
 end
 _G.LootTrail = GT
 
+-- This add-on's version, from the .toc.
+function GT.Version()
+    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    local ok, v = pcall(function() return meta and meta(ADDON_NAME, "Version") end)
+    return ok and type(v) == "string" and v or "?"
+end
+
 -- Gear Trail is now Loot Trail. WoW keeps saved data per add-on folder, so the
 -- old folder's codes and settings only reach us while the old add-on is still
 -- installed. The first time Loot Trail loads next to it, it copies them over and

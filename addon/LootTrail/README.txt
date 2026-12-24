@@ -1,4 +1,4 @@
-Loot Trail 1.4.0 - The Co-op Update (WoW Forever 1.60.1)
+Loot Trail 1.5.2 (WoW Forever 1.60.1)
 
 Install
   Put the LootTrail folder in
@@ -29,14 +29,14 @@ or a key you set)
   The Sync button asks your group for their guides right now.
 
 Co-op
-  Friends and groupmates with Loot Trail 1.4 share their guides and progress.
+  Friends and groupmates with Loot Trail share their guides and progress.
   Every guide from the website is built in, so a group on the same guides syncs
   almost instantly. Both can be turned off in Config > Co-op.
 
 Rewards and dungeon drops
   Guide items you don't own yet get a gold "Loot Trail Tracked Item" tag in
-  tooltips, quest rewards, the Dungeon Journal and on loot rolls, and a warning
-  pops up when one drops. Only your class's armor type and usable weapons count.
+  tooltips, quest rewards, the Dungeon Journal, loot windows and on loot rolls,
+  and a warning pops up when one drops. Only your class's armor type and usable weapons count.
   Once an item is yours, its tags go away.
 
 Commands

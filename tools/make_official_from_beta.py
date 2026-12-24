@@ -28,13 +28,14 @@ NOTES = ("Turns a class guide's gear list into a to-do list in your quest log, w
          "(your gear path, friends, your group's dungeon and quest plans) and co-op sharing with "
          "your group. Every guide from the website is built in.")
 
-# Exact edits first (file, old, new), then the general renames.
+# Exact edits first (file, old, new), then the general renames. Text that isn't in
+# the beta any more is skipped; the check at the end still finds leftover "beta" words.
 EXACT = [
 
     ("Window.lua", '(short and "(no beta)" or "(no Loot Trail beta yet)")',
-                   '(short and "(needs 1.4)" or "(needs Loot Trail 1.4)")'),
+                   '"(needs Loot Trail)"'),
     ("Window.lua", "with the long note for groupmates without the beta",
-                   "with the long note for groupmates without Gear Trail 1.4"),
+                   "with the long note for groupmates without Loot Trail"),
 ]
 RENAMES = [
     # The old add-on's saves that Loot Trail copies over: the official ones.
@@ -58,8 +59,6 @@ GUARD = re.compile(r"-- The beta stays switched off while the official Loot Trai
 def convert(text, name):
     for f, old, new in EXACT:
         if f == name:
-            if old not in text:
-                sys.exit(f"{name}: expected text not found: {old}")
             text = text.replace(old, new)
     if name == "Data.lua":
         text, n = GUARD.subn("", text)
@@ -116,7 +115,7 @@ def main():
         if p.suffix not in (".lua", ".xml", ".toc") or p.name == "Guides.lua":
             continue
         for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            if re.search(r"LootTrailBeta|GearTrailBeta|GTrailBeta|ltbeta|LOOTTRAILBETA|\(Beta\)", line):
+            if re.search(r"LootTrailBeta|GearTrailBeta|GTrailBeta|ltbeta|LOOTTRAILBETA|\(Beta\)|\(no beta\)", line):
                 left.append(f"{p.name}:{i}: {line.strip()}")
     if left:
         print("Beta names still in the official add-on:\n" + "\n".join(left))

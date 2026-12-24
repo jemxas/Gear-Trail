@@ -546,11 +546,37 @@ local function tipCheck(tip, name, id)
         GT.Opt("tipBanner") and "on" or "OFF", GT.Opt("tipGlow") and "on" or "OFF", card and "found" or "not found"))
 end
 
-local function onItem(tip)
-    if not (tip and tip.GetItem) then return end
-    local ok, name, link = pcall(tip.GetItem, tip)
-    if not ok or type(name) ~= "string" then hideMark(tip); return end
-    local id = type(link) == "string" and tonumber(string.match(link, "item:(%d+)")) or nil
+-- The item a tooltip shows: its name and ID. For an item that isn't yours yet (in a
+-- loot window or a loot roll) the game's own GetItem can come back empty, because it
+-- looks the item up by its unique ID among the items you hold. The tooltip's data
+-- still has the item's ID and link.
+local function tipItem(tip, data)
+    local name, link, id
+    if tip.GetItem then
+        local ok, n, l = pcall(tip.GetItem, tip)
+        if ok then name, link = GT.Plain(n), GT.Plain(l) end
+    end
+    if type(data) ~= "table" and tip.GetPrimaryTooltipData then
+        local ok, d = pcall(tip.GetPrimaryTooltipData, tip)
+        data = ok and d or nil
+    end
+    id = link and tonumber(string.match(link, "item:(%d+)")) or nil
+    if not id and type(data) == "table" then
+        link = GT.Plain(data.hyperlink)
+        id = link and tonumber(string.match(link, "item:(%d+)")) or nil
+        if not id and not GT.IsSecret(data.id) then id = tonumber(data.id) end
+    end
+    if id and not name and C_Item and C_Item.GetItemNameByID then
+        local ok, n = pcall(C_Item.GetItemNameByID, id)
+        name = ok and GT.Plain(n) or nil
+    end
+    return name, id
+end
+
+local function onItem(tip, data)
+    if not tip then return end
+    local name, id = tipItem(tip, data)
+    if not name and not id then hideMark(tip); return end
     if GT.tipCheck then pcall(tipCheck, tip, name, id) end
     if not GT.IsGuideItem(id, name) then hideMark(tip); return end
     local banner, glow = GT.Opt("tipBanner"), GT.Opt("tipGlow")
@@ -635,8 +661,8 @@ function GT.TooltipCard(tip, mine)
 end
 
 -- Daylight UI shows its card a moment after the item is set: look again then.
-local function onItemLate(tip)
-    onItem(tip)
+local function onItemLate(tip, data)
+    onItem(tip, data)
     if C_Timer and C_Timer.After then C_Timer.After(0, function() if tip:IsShown() then pcall(onItem, tip) end end) end
 end
 
@@ -665,8 +691,8 @@ f:SetScript("OnEvent", function(_, event)
         if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
             TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, onItemLate)
         elseif GameTooltip and GameTooltip.HookScript then
-            GameTooltip:HookScript("OnTooltipSetItem", onItem)
-            if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", onItem) end
+            GameTooltip:HookScript("OnTooltipSetItem", function(tip) onItem(tip) end)
+            if ItemRefTooltip then ItemRefTooltip:HookScript("OnTooltipSetItem", function(tip) onItem(tip) end) end
         end
     elseif event == "QUEST_COMPLETE" or event == "QUEST_DETAIL" then
         C_Timer.After(0, function() pcall(GT.MarkRewards) end)

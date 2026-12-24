@@ -1,6 +1,6 @@
 -- Loot Trail: dungeon drops.
 --
--- The guide's dungeon drops (the D entries in its code) get marked in two places:
+-- The guide's dungeon drops (the D entries in its code) get marked in three places:
 --   * Dungeon Journal's loot lists: a gold border and a "Loot Trail tracked item"
 --     tag on the item's row. Dungeon Journal's files are never changed: Loot Trail
 --     follows the call it makes for every item row (the one that draws its
@@ -9,6 +9,7 @@
 --     "Loot Trail tracked item" tag on the roll (Daylight UI's roll cards or the
 --     game's own popup), a line in chat, and a gold warning box where Battle.net
 --     toasts pop up (above the chat window) with a sound, so you know to roll Need.
+--   * The loot window of a mob or chest: a gold border and glow on the item's row.
 
 local _, ns = ...
 if ns.off then return end
@@ -33,6 +34,30 @@ local function Edges(f, size)
     e[4]:SetPoint("TOPRIGHT"); e[4]:SetPoint("BOTTOMRIGHT"); e[4]:SetWidth(size)
 end
 
+-- A soft glow just outside the frame, fading out.
+local GLOW = 7
+local function PaintGlow(m)
+    if not m.glow then return end
+    local function fade(t, dir, a1, a2)
+        t:SetColorTexture(1, 1, 1, 1)
+        local ok = CreateColor and pcall(t.SetGradient, t, dir,
+            CreateColor(GOLD[1], GOLD[2], GOLD[3], a1), CreateColor(GOLD[1], GOLD[2], GOLD[3], a2))
+        if not ok then t:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], (a1 + a2) / 2) end
+    end
+    local g = m.glow
+    fade(g[1], "VERTICAL", 0.5, 0); fade(g[2], "VERTICAL", 0, 0.5)
+    fade(g[3], "HORIZONTAL", 0, 0.5); fade(g[4], "HORIZONTAL", 0.5, 0)
+end
+local function Glow(m)
+    local g = {}
+    for i = 1, 4 do g[i] = m:CreateTexture(nil, "BACKGROUND") end
+    g[1]:SetPoint("BOTTOMLEFT", m, "TOPLEFT"); g[1]:SetPoint("BOTTOMRIGHT", m, "TOPRIGHT"); g[1]:SetHeight(GLOW)
+    g[2]:SetPoint("TOPLEFT", m, "BOTTOMLEFT"); g[2]:SetPoint("TOPRIGHT", m, "BOTTOMRIGHT"); g[2]:SetHeight(GLOW)
+    g[3]:SetPoint("TOPRIGHT", m, "TOPLEFT"); g[3]:SetPoint("BOTTOMRIGHT", m, "BOTTOMLEFT"); g[3]:SetWidth(GLOW)
+    g[4]:SetPoint("TOPLEFT", m, "TOPRIGHT"); g[4]:SetPoint("BOTTOMLEFT", m, "BOTTOMRIGHT"); g[4]:SetWidth(GLOW)
+    m.glow = g
+end
+
 -- Recolours a mark in the tag colour picked in Config.
 local function Paint(m)
     GOLD[1], GOLD[2], GOLD[3] = GT.TagRGB()
@@ -41,6 +66,7 @@ local function Paint(m)
     if m.tag and m.tag.gtEdges then for _, e in ipairs(m.tag.gtEdges) do e:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.95) end end
     if m.text then m.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
     if m.title then m.title:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    PaintGlow(m)
 end
 GT.PaintMark = Paint
 
@@ -56,11 +82,13 @@ local function Mark(host, kind)
     m.gtFillA = kind == "row" and 0.10 or 0.06
     m.fill:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], m.gtFillA)
     Edges(m, 2)
-    if kind == "roll" then
-        -- A tag sitting on the roll's top edge.
+    if kind ~= "row" then Glow(m) end
+    if kind == "roll" or kind == "pad" then
+        -- A tag sitting on the roll's top edge (a little lower in the controller's
+        -- roll list, which cuts off anything above its first roll).
         m.tag = CreateFrame("Frame", nil, m)
         m.tag:SetFrameLevel(m:GetFrameLevel() + 2)
-        m.tag:SetPoint("CENTER", m, "TOP", 0, 0)
+        m.tag:SetPoint("CENTER", m, "TOP", 0, kind == "pad" and -3 or 0)
         m.tag.bg = m.tag:CreateTexture(nil, "BACKGROUND")
         m.tag.bg:SetAllPoints()
         m.tag.bg:SetColorTexture(0.12, 0.08, 0.02, 0.95)
@@ -71,7 +99,7 @@ local function Mark(host, kind)
         m.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         local w = (m.text.GetStringWidth and m.text:GetStringWidth()) or 130
         m.tag:SetSize(math.max(120, w + 14), 16)
-    else
+    elseif kind == "row" then
         m.text = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         m.text:SetText(LABEL)
         m.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
@@ -202,14 +230,24 @@ local function ExtraRollFrames()
     return extra
 end
 
+-- The rows a scrolling list is showing right now.
+local function Rows(list)
+    local out = {}
+    local box = type(list) == "table" and list.ScrollBox
+    if type(box) == "table" and box.ForEachFrame then
+        pcall(box.ForEachFrame, box, function(row) out[#out + 1] = row end)
+    end
+    return out
+end
+
 local function RollFrames()
     local out = {}
     local seen = {}
-    local function add(f, id)
+    local function add(f, id, kind)
         if type(f) == "table" and f.GetObjectType and not seen[f] then
             if not (f.IsForbidden and f:IsForbidden()) then
                 seen[f] = true
-                out[#out + 1] = { f, id }
+                out[#out + 1] = { f, id, kind or "roll" }
             end
         end
     end
@@ -230,8 +268,9 @@ local function RollFrames()
     if type(c) == "table" and type(rawget(c, "rollFrames")) == "table" then
         for _, f in pairs(c.rollFrames) do add(f, rawget(f, "rollID")) end
     end
-    -- With the game's own controller mode on, it rolls in a window of its own.
-    -- Any shown frame near the top of the screen that carries a roll ID counts.
+    -- With the game's own controller mode on, it rolls in a list of its own.
+    for _, f in ipairs(Rows(_G.GamepadGroupLootRollFrame)) do add(f, rawget(f, "rollID"), "pad") end
+    -- Any other shown frame near the top of the screen that carries a roll ID counts.
     for _, f in ipairs(ExtraRollFrames()) do add(f, rawget(f, "rollID")) end
     return out
 end
@@ -253,7 +292,7 @@ function GT.MarkRolls()
     for _, pair in ipairs(RollFrames()) do
         local f, id = pair[1], pair[2]
         if type(id) == "number" and rolls[id] and Seen(f) then
-            Mark(f, "roll"):Show()
+            Mark(f, pair[3]):Show()
             now[f] = true
             count = count + 1
         end
@@ -275,6 +314,43 @@ local function StartTicker()
         local ok = pcall(GT.MarkRolls)
         if not ok or (not next(rolls) and not next(marked)) then StopTicker() end
     end)
+end
+
+-- The loot window ----------------------------------------------------------------
+
+-- Marks the guide items in the game's loot window; returns how many it marked. Its
+-- rows are reused as it scrolls, so it's looked at again while the window is open.
+local lootMarked = {}
+function GT.MarkLoot()
+    local now, count = {}, 0
+    if LootFrame and LootFrame.IsShown and LootFrame:IsShown() then
+        for _, row in ipairs(Rows(LootFrame)) do
+            local ok, slot = pcall(row.GetSlotIndex, row)
+            local okL, link = pcall(GetLootSlotLink, ok and slot or 0)
+            link = okL and GT.Plain(link) or nil
+            local id = link and tonumber(string.match(link, "item:(%d+)"))
+            if id and row:IsShown() and GT.IsGuideItem(id, string.match(link, "%[(.-)%]")) then
+                Mark(row, "loot"):Show()
+                now[row] = true
+                count = count + 1
+            end
+        end
+    end
+    for row in pairs(lootMarked) do
+        if not now[row] and row.gtMark then row.gtMark:Hide() end
+    end
+    lootMarked = now
+    return count
+end
+local lootTicker
+local function StopLoot()
+    if lootTicker then lootTicker:Cancel(); lootTicker = nil end
+    pcall(GT.MarkLoot)
+end
+local function StartLoot()
+    pcall(GT.MarkLoot)
+    if lootTicker or not (C_Timer and C_Timer.NewTicker) then return end
+    lootTicker = C_Timer.NewTicker(0.1, function() pcall(GT.MarkLoot) end)
 end
 
 -- The loot warning: a gold box where the game's Battle.net toasts pop up (just
@@ -428,11 +504,11 @@ GT.PostLoot = PostLoot
 function GT.OnLootRoll(rollID)
     rollID = tonumber(rollID)
     if not rollID then return false end
-    local link = GetLootRollItemLink and GetLootRollItemLink(rollID)
+    local link = GT.Plain(GetLootRollItemLink and GetLootRollItemLink(rollID))
     local name, canNeed
     if GetLootRollItemInfo then
         local info = { GetLootRollItemInfo(rollID) }
-        name, canNeed = info[2], info[6]
+        name, canNeed = GT.Plain(info[2]), info[6]
     end
     local itemID = type(link) == "string" and tonumber(string.match(link, "item:(%d+)")) or nil
     if type(name) ~= "string" and type(link) == "string" then name = string.match(link, "%[(.-)%]") end
@@ -471,9 +547,15 @@ f:RegisterEvent("CANCEL_LOOT_ROLL")
 f:RegisterEvent("BAG_UPDATE_DELAYED")
 f:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 f:RegisterEvent("LOOT_ROLLS_COMPLETE")
+f:RegisterEvent("LOOT_OPENED")
+f:RegisterEvent("LOOT_CLOSED")
 f:SetScript("OnEvent", function(_, event, a)
     if event == "PLAYER_LOGIN" or event == "ADDON_LOADED" then
         if HookJournal() then f:UnregisterEvent("ADDON_LOADED") end
+    elseif event == "LOOT_OPENED" then
+        StartLoot()
+    elseif event == "LOOT_CLOSED" then
+        StopLoot()
     elseif event == "START_LOOT_ROLL" then
         pcall(GT.OnLootRoll, a)
     elseif event == "BAG_UPDATE_DELAYED" or event == "PLAYER_EQUIPMENT_CHANGED" then

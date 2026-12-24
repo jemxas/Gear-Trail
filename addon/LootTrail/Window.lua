@@ -741,6 +741,90 @@ local function Norm(s)
     return (string.gsub(s, "[^%a]", ""))
 end
 
+-- Bosses in the order you meet them. Guides list drops by gear slot and level, so
+-- their own order says nothing about the run. Dungeons with wings are one list.
+-- (In a block of its own: this file is near Lua's limit of 200 local names.)
+do
+local RUN_ORDER = {
+    ["Hall of Thanes"] = { "Faldrim Anvilmar", "Magmatus", "Plunder", "Durgen Dirgehammer" },
+    ["Ragefire Chasm"] = { "Oggleflint", "Taragaman the Hungerer", "Jergosh the Invoker", "Bazzalan" },
+    ["Ruins of Lordaeron"] = { "Witherfang", "The Baron", "Viktor the Vile", "The Abandoned", "Bjork", "Rath'mael", "Lordaeron Captain" },
+    ["The Deadmines"] = { "Rhahk'Zor", "Miner Johnson", "Sneed's Shredder", "Sneed", "Gilnid", "Mr. Smite", "Captain Greenskin", "Edwin VanCleef", "Cookie" },
+    ["Wailing Caverns"] = { "Lady Anacondra", "Druid of the Fang", "Kresh", "Lord Cobrahn", "Lord Pythas", "Skum", "Deviate Faerie Dragon", "Lord Serpentis", "Verdan the Everliving", "Mutanus the Devourer" },
+    ["Shadowfang Keep"] = { "Rethilgore", "Fel Steed", "Razorclaw the Butcher", "Baron Silverlaine", "Commander Springvale", "Deathsworn Captain", "Odo the Blindwatcher", "Fenrus the Devourer", "Arugal's Voidwalker", "Wolf Master Nandos", "Archmage Arugal" },
+    ["Blackfathom Deeps"] = { "Ghamoo-ra", "Lady Sarevess", "Gelihast", "Lorgus Jett", "Baron Aquanis", "Old Serra'kis", "Twilight Lord Kelris", "Aku'mai" },
+    ["The Stockade"] = { "Targorr the Dread", "Kam Deepfury", "Hamhock", "Bazil Thredd", "Dextren Ward", "Bruegal Ironknuckle" },
+    ["Gnomeregan"] = { "Grubbis", "Viscous Fallout", "Electrocutioner 6000", "Crowd Pummeler 9-60", "Dark Iron Ambassador", "Mekgineer Thermaplugg" },
+    ["Razorfen Kraul"] = { "Roogug", "Aggem Thorncurse", "Death Speaker Jargba", "Earthcaller Halmgar", "Overlord Ramtusk", "Agathelos the Raging", "Blind Hunter", "Charlga Razorflank" },
+    ["Excavation Site: Wetlands"] = { "Saltspine", "Shadetooth", "Relic Guardian", "Highland Horror" },
+    ["City of Dalaran"] = { "Atrexis the Grave Knight", "Lyn the Ignored", "Mana Devourer", "Fel Ancient", "Unstable Sentinel", "Arcanic Enigma", "Arcane Anomaly", "Shade of the Archmage" },
+    ["Scarlet Monastery"] = { "Interrogator Vishas", "Azshir the Sleepless", "Fallen Champion", "Ironspine", "Bloodmage Thalnos", "Houndmaster Loksey", "Arcanist Doan", "Herod", "High Inquisitor Fairbanks", "Scarlet Commander Mograine", "High Inquisitor Whitemane" },
+    ["Razorfen Downs"] = { "Tuten'kash", "Mordresh Fire Eye", "Glutton", "Plaguemaw the Rotting", "Ragglesnout", "Amnennar the Coldbringer" },
+    ["The Drowned City"] = { "Zul'Alai", "Umbra", "\"Pyromancer\" Braxton", "Var'Taka", "Captain Dreadrise", "Deathless Marrow", "Min'loth the Serpent", "Gill", "Primeval Elemental" },
+    ["Uldaman"] = { "The Lost Dwarves", "Baelog", "Eric \"The Swift\"", "Olaf", "Revelosh", "Ironaya", "Obsidian Sentinel", "Ancient Stone Keeper", "Galgann Firehammer", "Grimlok", "Archaedas" },
+    ["Krol'dok Stronghold"] = { "Slavecrusher Grox", "Twilight Commander Zarmok", "War Handler Ashka", "Nar'gurk", "Bossman Toof", "Overlord Mugg", "Kroog", "Tunk", "Zalfan Moonshadow" },
+    ["Zul'Farrak"] = { "Antu'sul", "Theka the Martyr", "Witch Doctor Zum'rah", "Nekrum Gutchewer", "Shadowpriest Sezz'ziz", "Sergeant Bly", "Hydromancer Velratha", "Gahz'rilla", "Zerillis", "Sandarr Dunereaver", "Dustwraith", "Ruuzlu", "Chief Ukorz Sandscalp" },
+    ["Maraudon"] = { "Noxxion", "Razorlash", "Lord Vyletongue", "Meshlok the Harvester", "Celebras the Cursed", "Landslide", "Tinkerer Gizlock", "Rotgrip", "Princess Theradras" },
+    ["Alcaz Prison"] = { "Overseer Wrex", "The Questioner", "Tidemistress Ca'zass", "Katerina the Cleaner", "Blazeroar" },
+    ["Sunken Temple"] = { "Atal'alarion", "Avatar of Hakkar", "Shade of Hakkar", "Jammal'an the Prophet", "Ogom the Wretched", "Dreamscythe", "Weaver", "Morphaz", "Hazzas", "Shade of Eranikus" },
+    ["Blackrock Depths"] = { "High Interrogator Gerstahn", "Lord Roccor", "Houndmaster Grebmar", "Gorosh the Dervish", "Grizzle", "Eviscerator", "Ok'thor the Breaker", "Anub'shiah", "Hedrum the Creeper", "Theldren", "Pyromancer Loregrain", "Warder Stilgiss", "Bael'Gar", "Lord Incendius", "Fineous Darkvire", "General Angerforge", "Golem Lord Argelmach", "Hurley Blackbreath", "Ribbly Screwspigot", "Plugger Spazzring", "Phalanx", "Ambassador Flamelash", "Panzor the Invincible", "The Seven", "Magmus", "Princess Moira Bronzebeard", "Emperor Dagran Thaurissan" },
+    ["Dire Maul"] = { "Pusillin", "Lethtendris", "Zevrim Thornhoof", "Hydrospawn", "Alzzin the Wildshaper", "Isalien", "Tendris Warpwood", "Illyanna Ravenoak", "Magister Kalendris", "Tsu'zee", "Immol'thar", "Lord Hel'nurath", "Prince Tortheldrin", "Guard Mol'dar", "Stomper Kreeg", "Guard Fengus", "Guard Slip'kik", "Captain Kromcrush", "Cho'Rush the Observer", "King Gordok" },
+    ["Blackrock Spire"] = { "Spirestone Butcher", "Spirestone Battle Lord", "Spirestone Lord Magus", "Highlord Omokk", "Shadow Hunter Vosh'gajin", "War Master Voone", "Mor Grayhoof", "Mother Smolderweb", "Crystal Fang", "Urok Doomhowl", "Bannok Grimaxe", "Burning Felguard", "Quartermaster Zigris", "Halycon", "Gizrul the Slavener", "Ghok Bashguud", "Overlord Wyrmthalak", "Pyroguard Emberseer", "Solakar Flamewreath", "Jed Runewatcher", "Goraluk Anvilcrack", "Gyth", "Warchief Rend Blackhand", "The Beast", "Lord Valthalak", "General Drakkisath" },
+    ["Scholomance"] = { "Kirtonos the Herald", "Jandice Barov", "Rattlegore", "Marduk Blackpool", "Vectus", "Ras Frostwhisper", "Instructor Malicia", "Doctor Theolen Krastinov", "Lorekeeper Polkelt", "The Ravenian", "Lord Alexei Barov", "Lady Illucia Barov", "Darkmaster Gandling" },
+    ["Stratholme"] = { "Skul", "Hearthsinger Forresten", "The Unforgiven", "Timmy the Cruel", "Ezra Grimm", "Postmaster Malown", "Malor the Zealous", "Crimson Hammersmith", "Cannon Master Willey", "Archivist Galford", "Grand Crusader Dathrohan", "Balnazzar", "Magistrate Barthilas", "Stonespine", "Nerub'enkan", "Baroness Anastari", "Black Guard Swordsmith", "Maleki the Pallid", "Ramstein the Gorger", "Baron Rivendare" },
+    ["The Shaper's Terrace"] = { "Titanosaur", "Cinder", "Vitrix", "Izha'Rel and Tor'Rel", "Direhorn Matriarch", "Thunderhoof", "Bolt", "Venomridge", "Snowtalon", "Nanaya" },
+}
+RUN_ORDER["The Temple of Atal'Hakkar"] = RUN_ORDER["Sunken Temple"]
+
+-- A boss's place in a list of names: its exact name, else one inside the other
+-- ("Sneed" isn't "Sneed's Shredder" when both are there). nil when it's not in the list.
+local function PlaceOf(names, boss)
+    local b = Norm(boss)
+    if b == "" then return nil end
+    for i, n in ipairs(names) do if Norm(n) == b then return i end end
+    for i, n in ipairs(names) do
+        local x = Norm(n)
+        if x ~= "" and (string.find(b, x, 1, true) or string.find(x, b, 1, true)) then return i end
+    end
+    return nil
+end
+-- Sorts a dungeon's bosses by a list of names; the ones not in it (trash and other
+-- drops) keep their order at the end.
+local function SortBosses(D, names)
+    local rank = {}
+    for i, bn in ipairs(D.bossOrder) do rank[bn] = (PlaceOf(names, bn) or 1000) * 1000 + i end
+    table.sort(D.bossOrder, function(a, b) return rank[a] < rank[b] end)
+end
+function GT.RunOrder(D)
+    if D.key == "" then return end
+    for name, names in pairs(RUN_ORDER) do
+        local k = Norm(name)
+        if k == D.key or string.find(D.key, k, 1, true) or string.find(k, D.key, 1, true) then
+            D.known = names
+            SortBosses(D, names)
+            return
+        end
+    end
+end
+-- With a map: the same order as the numbers on it. A boss the map doesn't have
+-- goes after the last one before it in the built-in order; trash goes at the end.
+function GT.MapOrder(D, data)
+    local names = {}
+    for _, fl in ipairs(data and data.floors or {}) do
+        for _, bo in ipairs(fl.bosses) do names[#names + 1] = bo.name end
+    end
+    if #names == 0 then return end
+    local rank, last = {}, 0
+    for i, bn in ipairs(D.bossOrder) do
+        local at = PlaceOf(names, bn)
+        if not at then at = D.known and PlaceOf(D.known, bn) and last or 1000 end
+        if at < 1000 then last = at end
+        rank[bn] = at * 1000 + i
+    end
+    table.sort(D.bossOrder, function(a, b) return rank[a] < rank[b] end)
+end
+end
+
 -- Dungeons from everyone's guides: who still needs what, boss by boss, and who's the right level.
 function GT.PlanDungeons(people)
     local byKey, list = {}, {}
@@ -777,7 +861,7 @@ function GT.PlanDungeons(people)
                 if not D.level or (p.level or 0) >= D.level - 2 then D.ready[#D.ready + 1] = p else D.under[#D.under + 1] = p end
             end
         end
-        if D.drops > 0 then out[#out + 1] = D end
+        if D.drops > 0 then GT.RunOrder(D); out[#out + 1] = D end
     end
     -- Most people who need gear and are the right level first, then fewest under level, then most drops.
     table.sort(out, function(a, b)
@@ -1085,7 +1169,12 @@ local function PartyChips(f, y, maxW)
         local members = GT.PartyMembers()
         for _, m in ipairs(members) do names[#names + 1] = m.name end
         local room = maxW or CW
-        -- Fill in, with the long note for groupmates without Gear Trail 1.4.
+        -- Fill in, with the long note for groupmates whose guide isn't here: still
+        -- arriving, or no Loot Trail (the version they'd get is this one, from the .toc).
+        local function Missing(name, short)
+            if GT.HasLootTrail(name) then return short and "(syncing)" or "(syncing guide)" end
+            return (short and "(needs " or "(needs Loot Trail ") .. GT.Version() .. ")"
+        end
         local function Fill(short)
             for i = 1, 5 do
                 local c, p = chips[i], byName[names[i] or ""]
@@ -1100,7 +1189,7 @@ local function PartyChips(f, y, maxW)
                     -- grey-brown as the empty gear slots, a shade lighter.
                     c.Paint({ 0.165, 0.145, 0.122 }, { 0.337, 0.302, 0.263 })
                     c.name:SetText(names[i] or "Empty"); c.name:SetTextColor(unpack(K.emptyInk))
-                    c.cls:SetText(names[i] and (short and "(needs 1.4)" or "(needs Loot Trail 1.4)") or "")
+                    c.cls:SetText(names[i] and Missing(names[i], short) or "")
                     c.cls:SetTextColor(unpack(K.emptyInk))
                 end
                 c.wName, c.wCls = Measure(c.name), (c.cls:GetText() ~= "" and Measure(c.cls) or 0)
@@ -2463,6 +2552,7 @@ panes.dungeons = {
         -- A map for the dungeon you're in, when the game has one.
         local mapData = showRun and inside and GT.Opt("runMap") and GT.DungeonMap and GT.DungeonMap(runD and runD.name or inside, runD and runD.bossOrder) or nil
         local withMap = mapData ~= nil
+        if withMap and runD then GT.MapOrder(runD, mapData) end
         f.scroll:SetShown(not withMap); if withMap then f.scroll.bar:Hide() end
         f.runScroll:SetShown(withMap); if not withMap then f.runScroll.bar:Hide() end
         f.map:SetShown(withMap)
@@ -2961,9 +3051,7 @@ local function Build()
     local tag = Box(CreateFrame("Frame", nil, head)); tag.Paint(C.none, C.line)
     tag:SetPoint("LEFT", title, "RIGHT", 8, 0)
     local tagText = Txt(tag, "small"); tagText:SetPoint("CENTER", tag, "CENTER", 0, 0)
-    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-    local okV, ver = pcall(function() return meta and meta(ADDON, "Version") end)
-    tagText:SetText("v" .. ((okV and ver) or "?"))
+    tagText:SetText("v" .. GT.Version())
     tag:SetSize(math.max(44, (tagText:GetStringWidth() or 0) + 16), 18)
     win.sub = Txt(head, "small"); win.sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
     -- Dual spec: one eye for the whole window. It peeks at your other spec's guide
