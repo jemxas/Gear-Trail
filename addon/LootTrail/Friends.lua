@@ -299,7 +299,7 @@ end
 local MyState
 MyState = function(full)
     local g = GT.ActiveGuide and GT.ActiveGuide()
-    local _, class = UnitClass and UnitClass("player")
+    local class = UnitClass and select(2, UnitClass("player"))
     local level = UnitLevel and UnitLevel("player") or 1
     local ref = MyRef()
     local headT = { Clean(class or ""), level, Clean(g and g.title or ""), (g and g.format == 2) and 2 or (g and 1 or 0), GT.trackedEntry or GT.tracked or 0, ref or "" }
@@ -421,7 +421,7 @@ GT.ReadFriendState = ReadState
 
 -- Your own state in the same shape as everyone else's, for the windows.
 function GT.MyStateTable()
-    local _, class = UnitClass and UnitClass("player")
+    local class = UnitClass and select(2, UnitClass("player"))
     local st = ReadState(MyState(true)) or { rows = {}, drops = {}, quests = {} }
     st.class = class or st.class
     return st

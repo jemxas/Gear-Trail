@@ -1444,7 +1444,7 @@ panes.path = {
         end
         for _, t in ipairs(f.turn or {}) do Nav(t) end
         -- The middle card.
-        local _, class = UnitClass and UnitClass("player")
+        local class = UnitClass and select(2, UnitClass("player"))
         f.who:SetText(Me())
         f.whoLine:SetText("Level " .. level .. " " .. ClassName(class))
         f.count:SetText(have .. " / " .. total)
@@ -2918,7 +2918,7 @@ end
 -- Your name, class and level under the title.
 SetSubtitle = function()
     if not (win and win.sub) then return end
-    local _, class = UnitClass and UnitClass("player")
+    local class = UnitClass and select(2, UnitClass("player"))
     local g = GT.ActiveGuide and GT.ActiveGuide()
     local parts = { Me() }
     parts[#parts + 1] = g and g.title or ClassName(class)

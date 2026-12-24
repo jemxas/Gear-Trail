@@ -89,12 +89,17 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Loot Trail add-on | 1.5.0 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.0) |
+| Loot Trail add-on | 1.5.1 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.1) |
 | Website | 1.3.1 | [jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/site-v1.3.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Loot-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.5.1
+- **Fix:** your class is now sent to friends and groupmates, so it shows on the Friends page and next to your name on the Dungeons and Quests pages. You see a friend's class once they update too.
+- Your own class now shows next to your level on My Loot Trail Path.
+- **New guide built in:** Paladin - Retribution (Alliance) by Jemxas.
 
 #### Add-on 1.5.0
 - **Dual spec guides:** a paste box for Spec 1 and one for Spec 2 in the quest log's Loot Trail tab. Loot Trail switches guides by itself when you change spec. You can paste your Spec 2 guide before you learn dual spec.
