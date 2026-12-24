@@ -619,7 +619,7 @@ local SIDEBAR = {
     main = {
         { key = "path", label = "My Loot Trail Path" },
         { key = "guide", label = "Guide" },
-        { key = "crafting", label = "Crafting" },
+        { key = "crafting", label = "Crafting", indent = true },
         { key = "friends", label = "Friends" },
         { key = "group", label = "Current group" },
         { key = "dungeons", label = "Dungeons", indent = true },
@@ -1246,7 +1246,7 @@ local function SlotCard(parent, w)
         -- Gear you can't wear yet stays faded, with its level on it.
         if r and not r.have and req > (UnitLevel and UnitLevel("player") or 1) then b:SetAlpha(0.6) end
     end
-    function b.Fill(slot, r, nxt)
+    function b.Fill(slot, r)
         b.slot:SetText(string.upper(SlotLabel(slot)))
         b.abbr:SetText(ABBR[slot] or "")
         b.r = r
@@ -1378,7 +1378,7 @@ panes.path = {
         if f.hint.SetWordWrap then f.hint:SetWordWrap(true) end
         f.hint:SetTextColor(unpack(C.ink))
         f.legend = {}
-        for i, l in ipairs({ { C.good, "Have it" }, { C.gold, "Still to get" }, { C.off, "Faded: next gear" } }) do
+        for i, l in ipairs({ { C.good, "Have it" }, { C.gold, "Still to get" }, { C.off, "Faded: level too low" } }) do
             local dot = mid:CreateTexture(nil, "ARTWORK")
             dot:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"); dot:SetSize(8, 8)
             dot:SetVertexColor(l[1][1], l[1][2], l[1][3], 1)
@@ -1448,23 +1448,19 @@ panes.path = {
             b.crown:SetShown(GT.HasCrown and GT.HasCrown(b.bracket) or false)
             Nav(b)
         end
-        -- Slots for the picked milestone, and the next one's names faded.
-        local bySlot, nxtSlot, have, total = {}, {}, 0, 0
-        local nextB
-        for i, m in ipairs(GT.MILESTONES) do if m[1] == pathBracket and GT.MILESTONES[i + 1] then nextB = GT.MILESTONES[i + 1][1] end end
+        -- Slots for the picked milestone.
+        local bySlot, have, total = {}, 0, 0
         local hasRanged = false
         for _, r in ipairs(GT.MyGear()) do
             if r.bracket == pathBracket and not bySlot[r.slot] then
                 bySlot[r.slot] = r
                 total = total + 1
                 if r.have then have = have + 1 end
-            elseif r.bracket == nextB and not nxtSlot[r.slot] then
-                nxtSlot[r.slot] = r
             end
             if r.slot == "Ranged" then hasRanged = true end
         end
         for slot, b in pairs(f.slots) do
-            b.Fill(slot, bySlot[slot], nxtSlot[slot])
+            b.Fill(slot, bySlot[slot])
             if slot == "Ranged" then b:SetShown(hasRanged) end
             if b:IsShown() then Nav(b) end
         end
@@ -1479,8 +1475,8 @@ panes.path = {
         local pm = MilestoneLevel(pathBracket)
         local hint
         if pathBracket == cur then
-            hint = nextLit and ("Level " .. MilestoneLevel(nextLit) .. " lit up at " .. (MilestoneLevel(nextLit) - 2) .. ". Faded \"Next\" names show what replaces each piece.")
-                or "Faded \"Next\" names show what replaces each piece."
+            hint = nextLit and ("Level " .. MilestoneLevel(nextLit) .. " lit up at " .. (MilestoneLevel(nextLit) - 2) .. ". Faded gear needs a higher level.")
+                or "Faded gear needs a higher level."
         elseif pm > level and pm <= level + 2 then
             hint = "Preview: these replace your " .. BracketLabel(cur) .. " gear once you hit " .. pm .. "."
         elseif pm > level then
@@ -1489,8 +1485,6 @@ panes.path = {
             hint = "Gear from an earlier milestone. " .. BracketLabel(cur):gsub("^%l", string.upper) .. " is what you're on now."
         end
         f.hint:SetText(hint)
-        -- Short enough to fit the middle card's width.
-        f.legend[3]:SetText(nextB and ("Faded: next gear (level " .. (MilestoneLevel(nextB) - 2) .. ")") or "Faded: next gear")
         -- History.
         local hist = {}
         for _, e in ipairs(GT.FriendsDB().feed) do
@@ -2710,6 +2704,7 @@ panes.crafting = {
             b.name = Txt(b, "head", 300); b.name:SetPoint("TOPLEFT", b.iconBox, "TOPRIGHT", 12, -2)
             b.sub = Txt(b, "small", 300); b.sub:SetPoint("TOPLEFT", b.name, "BOTTOMLEFT", 0, -3); b.sub:SetTextColor(unpack(C.label))
             b.state = Txt(b, "small", 300); b.state:SetPoint("TOPLEFT", b.sub, "BOTTOMLEFT", 0, -8)
+            b.skill = Txt(b, "small", 300); b.skill:SetPoint("TOPLEFT", b.state, "BOTTOMLEFT", 0, -3); b.skill:SetTextColor(unpack(C.label))
             b.split = b:CreateTexture(nil, "BORDER"); b.split:SetColorTexture(unpack(C.line)); b.split:SetWidth(1)
             b.split:SetPoint("TOPLEFT", b, "TOPLEFT", 400, -12); b.split:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 400, 12)
             b.matsHead = Txt(b, "smallBold", 300); b.matsHead:SetPoint("TOPLEFT", b, "TOPLEFT", 416, -12); b.matsHead:SetText("Materials")
@@ -2745,6 +2740,8 @@ panes.crafting = {
             elseif e.mine then st, col = "Open your " .. e.prof .. " window to load its materials", C.gold
             else st, col = "Ask a " .. GT.Crafter(e.prof), C.label end
             b.state:SetText(st); b.state:SetTextColor(col[1], col[2], col[3])
+            -- The game doesn't tell add-ons the skill a recipe needs, so this is your own.
+            b.skill:SetText(e.skill and ("Your " .. e.prof .. " skill: " .. e.skill) or "")
             for _, m in ipairs(b.mats) do m:Hide() end
             local lines = {}
             if #e.mats > 0 then
@@ -2762,7 +2759,7 @@ panes.crafting = {
                 m:ClearAllPoints(); m:SetPoint("TOPLEFT", b.matsHead, "BOTTOMLEFT", 0, -6 - (i - 1) * 18)
                 m:SetText(l[1]); m:SetTextColor(l[2][1], l[2][2], l[2][3]); m:Show()
             end
-            local h = math.max(92, 40 + #lines * 18)
+            local h = math.max(e.skill and 104 or 92, 40 + #lines * 18)
             b:SetHeight(h)
             Nav(b)
             y = y - h - 8

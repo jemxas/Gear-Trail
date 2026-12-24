@@ -36,7 +36,7 @@ end
 
 function P.Lower(s) return type(s) == "string" and string.lower(s) or "" end
 
--- Saved per character: { guides = { [guide] = { unlocked, new, crowns, seeded, crownSeeded } }, recipes, scanned }.
+-- Saved per character: { guides = { [guide] = { unlocked, new, crowns, seedLevel, crownSeeded } }, recipes, scanned }.
 function P.Char()
     LootTrailBetaCharDB = type(LootTrailBetaCharDB) == "table" and LootTrailBetaCharDB or {}
     local c = LootTrailBetaCharDB
@@ -45,6 +45,8 @@ function P.Char()
     s.guides = type(s.guides) == "table" and s.guides or {}
     s.recipes = type(s.recipes) == "table" and s.recipes or {}
     s.scanned = type(s.scanned) == "table" and s.scanned or {}
+    -- The first 1.6 beta could save other players' linked professions: start over once.
+    if s.recipesV ~= 2 then s.recipes, s.scanned, s.recipesV = {}, {}, 2 end
     return s
 end
 function P.Book(g)
@@ -72,7 +74,7 @@ function GT.ItemFacts(itemID, name)
     local key = id > 0 and id or P.Lower(name)
     if key == "" then return {} end
     local f = facts[key]
-    if f and f.done then return f end
+    if f and (f.done or f.failed) then return f end
     f = f or {}
     facts[key] = f
     local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -83,12 +85,30 @@ function GT.ItemFacts(itemID, name)
         f.minLevel = tonumber(GT.Plain and GT.Plain(minLevel) or minLevel) or 0
         f.boe = (GT.Plain and GT.Plain(bind) or bind) == 2
         f.done = true
-    elseif id > 0 and C_Item and C_Item.RequestLoadItemDataByID then
-        P.Call(C_Item.RequestLoadItemDataByID, id)
+    elseif id > 0 then
+        f.asked = f.asked or ((GetTime and GetTime()) or 0)
+        if C_Item and C_Item.RequestLoadItemDataByID then P.Call(C_Item.RequestLoadItemDataByID, id) end
     end
     return f
 end
 function GT.ClearItemFacts() facts = {} end
+
+-- True while the game is still loading an item, so its level isn't known yet.
+-- After FACT_WAIT seconds the guide's own level is used instead.
+P.FACT_WAIT = 30
+function P.StillLoading(r)
+    local f = GT.ItemFacts(r.itemID, r.name)
+    if f.done or f.failed or not f.asked then return false end
+    return ((GetTime and GetTime()) or 0) - f.asked < P.FACT_WAIT
+end
+-- The game finished loading an item: true if Loot Trail was waiting for it.
+-- One the game doesn't have isn't asked for again; the guide's level is used.
+function P.FactArrived(itemID, ok)
+    local f = facts[tonumber(itemID) or 0]
+    if not f or f.done or f.failed then return false end
+    if ok == false then f.failed = true end
+    return true
+end
 
 -- The level you need to wear it: the game's, or the guide's when the game doesn't know yet.
 function GT.ReqLevel(r)
@@ -145,27 +165,29 @@ end
 
 -- Marks guide gear you've reached the level for. The first look at a guide only
 -- remembers what's already open (no tags); after that, newly opened gear gets NEW.
+-- Items the game is still loading wait for a later look, and only gear that needs
+-- more than your level at the first look counts as newly opened.
 function GT.CheckUnlocks(quiet)
     local g = P.Guide()
     if not g then return 0 end
     local b = P.Book(g)
     local level = GT.PlayerLevel()
-    local first = not b.seeded
+    -- (A guide first looked at by an older beta has no first level saved: it starts from now.)
+    b.seedLevel = tonumber(b.seedLevel) or level
     local fresh = 0
     for _, r in ipairs(GT.MyGear and GT.MyGear(g) or {}) do
         local k = P.Lower(r.name)
-        if k ~= "" and not b.unlocked[k] then
+        if k ~= "" and not b.unlocked[k] and not P.StillLoading(r) then
             local req = GT.ReqLevel(r)
             if req <= level then
                 b.unlocked[k] = true
-                if not first and not r.have and req > 0 then
+                if req > b.seedLevel and not r.have then
                     if not b.new[k] then fresh = fresh + 1 end
                     b.new[k] = 1
                 end
             end
         end
     end
-    b.seeded = true
     if fresh > 0 and not quiet and GT.Opt("gearUnlocked") then
         P.Popup("Loot Trail - New gear unlocked", fresh == 1 and "1 new piece: look for the gold NEW tag in Loot Trail."
             or (fresh .. " new pieces: look for the gold NEW tags in Loot Trail."))
@@ -241,12 +263,35 @@ end
 
 -- Zone line -------------------------------------------------------------------------------
 
--- The zone a gear piece is in: a dungeon's name, or the zone in brackets
--- ("WANTED: Hogger (Elwynn Forest)", "Officer Areyn (Stormwind City)").
-function GT.GearZone(r)
-    if not r then return nil end
-    if r.source == "Dungeon" then return r.where end
-    return string.match(r.where or "", "%(([^)]*)%)%s*$")
+-- One spelling per zone: lower case, no "The", and the names guides use for the same place.
+P.ZONE_ALIAS = { ["sunken temple"] = "temple of atal'hakkar", ["stormwind stockade"] = "stockade", ["stormwind stockades"] = "stockade",
+    ["upper blackrock spire"] = "blackrock spire", ["lower blackrock spire"] = "blackrock spire" }
+function P.ZoneKey(name)
+    local z = string.gsub(P.Lower(name), "^%s+", "")
+    z = string.gsub(z, "%s+$", "")
+    z = string.gsub(z, "^the%s+", "")
+    return P.ZONE_ALIAS[z] or z
+end
+-- The zones a gear piece can be in, as a set of zone keys. Guides write them as
+-- "Wailing Caverns", "Scarlet Monastery: Library", "WANTED: Hogger (Elwynn Forest)",
+-- "Agmond's Fate [Uldaman]", "The Green Drake (Hunter class quest, Sunken Temple)",
+-- "Illiyana Moonblaze (Warsong Gulch, Honored)" or "Pix Xizzix, Stranglethorn Vale (75 ...)".
+function GT.GearZones(r)
+    local out = {}
+    local where = r and r.where or ""
+    local function add(text)
+        for part in string.gmatch(text, "[^,]+") do
+            local k = P.ZoneKey(part)
+            if k ~= "" then out[k] = true end
+            local wing = string.match(part, "^(.-):")   -- a dungeon's wing: the dungeon counts
+            if wing and P.ZoneKey(wing) ~= "" then out[P.ZoneKey(wing)] = true end
+        end
+    end
+    local before, inside = string.match(where, "^(.-)%s*[%(%[]([^%)%]]*)[%)%]]%s*$")
+    if inside then add(inside) end
+    -- A quest's own name isn't a zone, unless it's all there is.
+    if not inside then add(where) elseif r.source ~= "Quest" then add(before) end
+    return out
 end
 -- Guide gear in this zone that you can wear now or soon, and don't have.
 function GT.ZoneItems(zone)
@@ -256,10 +301,10 @@ function GT.ZoneItems(zone)
     local level = GT.PlayerLevel()
     local want = { [GT.BracketNow and GT.BracketNow(level) or ""] = true }
     if GT.CurrentMilestone then want[GT.CurrentMilestone(level)] = true end
-    local z = P.Lower(zone)
+    local z = P.ZoneKey(zone)
     for _, r in ipairs(GT.MyGear and GT.MyGear(g) or {}) do
         local k = P.Lower(r.name)
-        if not r.have and want[r.bracket] and not seen[k] and P.Lower(GT.GearZone(r)) == z and GT.ReqLevel(r) <= level + 2 then
+        if not r.have and want[r.bracket] and not seen[k] and GT.GearZones(r)[z] and GT.ReqLevel(r) <= level + 2 then
             seen[k] = true
             out[#out + 1] = r
         end
@@ -287,30 +332,37 @@ P.CRAFTER = { blacksmithing = "Blacksmith", leatherworking = "Leatherworker", ta
     jewelcrafting = "Jewelcrafter", alchemy = "Alchemist", enchanting = "Enchanter", inscription = "Scribe", cooking = "Cook" }
 function GT.Crafter(prof) return P.CRAFTER[P.Lower(prof)] or ((prof or "crafter") .. " crafter") end
 
--- Your professions' names (lower case).
+-- Your professions (lower case names) and your skill in each: a number, or true when it isn't known.
 function GT.MyProfessions()
     local out = {}
     if GetProfessions and GetProfessionInfo then
         local a, b, c, d, e, f = P.Call(GetProfessions)
         for _, i in pairs({ a, b, c, d, e, f }) do
             if i then
-                local name = P.Call(GetProfessionInfo, i)
-                if type(name) == "string" then out[string.lower(name)] = true end
+                local name, _, rank = P.Call(GetProfessionInfo, i)
+                if type(name) == "string" then out[string.lower(name)] = tonumber(rank) or true end
             end
         end
     end
     if GetNumSkillLines and GetSkillLineInfo then
         for i = 1, (P.Call(GetNumSkillLines) or 0) do
-            local name, header = P.Call(GetSkillLineInfo, i)
-            if type(name) == "string" and not header then out[string.lower(name)] = true end
+            local name, header, _, rank = P.Call(GetSkillLineInfo, i)
+            if type(name) == "string" and not header then out[string.lower(name)] = tonumber(rank) or true end
         end
     end
-    for prof in pairs(P.Char().scanned) do out[prof] = true end
+    for prof in pairs(P.Char().scanned) do out[prof] = out[prof] or true end
     return out
 end
 
--- Reads the open profession window: every recipe you know, with its materials.
+-- True when the open profession window isn't yours: linked in chat, a guild member's, or an NPC's.
+function P.NotMyTradeSkill()
+    local T = C_TradeSkillUI
+    return (T and (P.Call(T.IsTradeSkillLinked) or P.Call(T.IsTradeSkillGuild) or P.Call(T.IsTradeSkillGuildMember) or P.Call(T.IsNPCCrafting))
+        or P.Call(IsTradeSkillLinked)) and true or false
+end
+-- Reads your open profession window: every recipe you know, with its materials.
 function GT.ScanTradeSkill()
+    if P.NotMyTradeSkill() then return 0 end
     local s = P.Char()
     local found = 0
     local prof
@@ -384,7 +436,7 @@ function GT.CraftedGear()
             local prof = r.where ~= "" and r.where or "Crafting"
             local rec = s.recipes[k]
             local e = { name = r.name, itemID = r.itemID, slot = r.slot, prof = prof, level = GT.ReqLevel(r), have = r.have,
-                known = rec ~= nil, mine = profs[P.Lower(prof)] == true, scanned = s.scanned[P.Lower(prof)] == true, mats = {} }
+                known = rec ~= nil, mine = profs[P.Lower(prof)] ~= nil, skill = tonumber(profs[P.Lower(prof)]), scanned = s.scanned[P.Lower(prof)] == true, mats = {} }
             for _, m in ipairs(rec and rec.mats or {}) do
                 e.mats[#e.mats + 1] = { name = m.name, need = m.need or 1, have = GT.BagCount(m.id, m.name) }
             end
@@ -538,14 +590,16 @@ end
 if CreateFrame then
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED",
-        "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "ADDON_LOADED", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE" }) do
+        "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "GET_ITEM_INFO_RECEIVED", "ADDON_LOADED", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     local function later(t, fn) if C_Timer and C_Timer.After then C_Timer.After(t, fn) else fn() end end
-    local bagWait = false
-    ev:SetScript("OnEvent", function(_, event, arg1)
+    local bagWait, factWait = false, false
+    ev:SetScript("OnEvent", function(_, event, arg1, arg2)
         if event == "PLAYER_ENTERING_WORLD" then
             later(3, function() pcall(GT.CheckUnlocks); pcall(GT.CheckCrowns); pcall(GT.ZoneLine) end)
+            -- Again once items that never loaded fall back to the guide's level.
+            later(P.FACT_WAIT + 5, function() pcall(GT.CheckUnlocks) end)
             P.HookTalents()
         elseif event == "PLAYER_LEVEL_UP" then
             -- The new level shows up a moment later.
@@ -556,6 +610,17 @@ if CreateFrame then
             if not bagWait then
                 bagWait = true
                 later(2, function() bagWait = false; pcall(GT.CheckCrowns) end)
+            end
+        elseif event == "GET_ITEM_INFO_RECEIVED" then
+            -- Items arrive in bursts: look once they've settled.
+            if not factWait and P.FactArrived(arg1, arg2) then
+                factWait = true
+                later(1, function()
+                    factWait = false
+                    pcall(GT.CheckUnlocks)
+                    local pane = GT.WindowPane and GT.WindowPane()
+                    if (pane == "path" or pane == "crafting") and GT.WindowRefresh then pcall(GT.WindowRefresh) end
+                end)
             end
         elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" or event == "TRADE_SKILL_LIST_UPDATE" then
             pcall(GT.ScanTradeSkill)
