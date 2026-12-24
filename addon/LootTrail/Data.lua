@@ -21,7 +21,7 @@ ns.GT = GT
 -- (chat text, unit names and more, mostly in dungeons and fights). They can't be
 -- read, compared or used as keys, and trying is a Lua error. These tell them apart.
 function GT.IsSecret(v)
-    if v == nil then return false end
+    -- Asked before anything else touches it: even comparing a hidden value is an error.
     if type(issecretvalue) == "function" then
         local ok, sec = pcall(issecretvalue, v)
         return not ok or sec == true
@@ -34,6 +34,19 @@ function GT.Plain(v)
     local ok, copy = pcall(string.format, "%s", v)   -- fails on anything still protected
     if not ok or type(copy) ~= "string" then return nil end
     return copy
+end
+-- Asks a frame something (GT.Ask(f, "IsShown")): the answer, or nil when the game
+-- hides it from add-ons. For every frame Loot Trail didn't make: while the game
+-- keeps some of them secret, a plain "if f:IsShown()" stops the whole function.
+function GT.Ask(f, method)
+    local ok, v = pcall(function() return f[method](f) end)
+    if not ok or GT.IsSecret(v) then return nil end
+    return v
+end
+-- A frame's children, or its textures and texts with "GetRegions"; none if it won't say.
+function GT.Kids(f, method)
+    local ok, list = pcall(function() return { f[method or "GetChildren"](f) } end)
+    return ok and list or {}
 end
 _G.LootTrail = GT
 

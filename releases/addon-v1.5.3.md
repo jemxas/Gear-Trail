@@ -1,6 +1,9 @@
 # 🔧 Loot Trail 1.5.3
 
-A small update that lets you see the guide item glow without waiting for a drop.
+Fixes the glow on loot rolls, and lets you see it without waiting for a drop.
+
+## 🐛 Fixed
+- **Loot rolls:** guide items get their gold border and glow again. The game hides parts of the screen from add-ons, and running into one stopped Loot Trail from marking the roll.
 
 ## ✨ New
 - **`/ltrail glowtest`** opens a sample loot window, roll windows and an item tooltip, all with a real item from your guide. Linen Cloth is there too, and it should not glow.

@@ -97,6 +97,7 @@ Each finished update gets a post on the [Releases](https://github.com/jemxas/Loo
 ### What changed
 
 #### Add-on 1.5.3
+- **Fix:** guide items on loot rolls get their gold border and glow again. The game hides parts of the screen from add-ons, and running into one stopped Loot Trail from marking the roll.
 - **New:** `/ltrail glowtest` shows the guide item glow on a sample loot window, roll windows and item tooltip, so you can see it without waiting for a drop. `/ltrail glowtest default` shows it in the game's own look when you use Daylight UI.
 
 #### Add-on 1.5.2

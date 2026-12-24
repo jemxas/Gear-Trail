@@ -1877,7 +1877,7 @@ local function HeaderAt(cur, list)
     local f, hops = cur, 0
     while f and hops < 4 do
         for i, b in ipairs(list) do if b == f then return i end end
-        f = f.GetParent and f:GetParent() or nil
+        f = GT.Ask(f, "GetParent")
         hops = hops + 1
     end
     return nil
@@ -1935,7 +1935,7 @@ local function InGuideText(cur)
     local f, hops = cur, 0
     while s and f and hops < 8 do
         if f == s then return true end
-        f = f.GetParent and f:GetParent() or nil
+        f = GT.Ask(f, "GetParent")
         hops = hops + 1
     end
     return false
@@ -2064,7 +2064,7 @@ local function InPage(f)
     local hops = 0
     while f and hops < 14 do
         if f == page then return true end
-        f = f.GetParent and f:GetParent() or nil
+        f = GT.Ask(f, "GetParent")
         hops = hops + 1
     end
     return false
@@ -2289,10 +2289,10 @@ local function GameKeys()
     local map = _G.WorldMapFrame
     if map then for _, n in ipairs({ "questLogFooter", "questDetailsFooter", "worldMapFooter" }) do Add(map[n]) end end
     local function Scan(f, depth)
-        if type(f) ~= "table" or not f.GetChildren or depth > 3 then return end
-        for _, c in ipairs({ f:GetChildren() }) do
+        if type(f) ~= "table" or depth > 3 then return end
+        for _, c in ipairs(GT.Kids(f)) do
             if c ~= legend then
-                local name = c.GetName and c:GetName() or ""
+                local name = GT.Ask(c, "GetName") or ""
                 if rawget(c, "inputLegend") or rawget(c, "InputLegend")
                     or (type(name) == "string" and (name:find("Footer") or name:find("InputLegend"))) then
                     Add(c)
@@ -2313,22 +2313,20 @@ end
 local function TextsUnder(f, depth, into)
     into = into or {}
     if type(f) ~= "table" or depth > 4 then return into end
-    if f.GetRegions then
-        for _, r in ipairs({ f:GetRegions() }) do
-            if r.GetText and r.GetObjectType and r:GetObjectType() == "FontString" then
-                local t = r:GetText()
-                if type(t) == "string" then into[t] = true end
-            end
+    for _, r in ipairs(GT.Kids(f, "GetRegions")) do
+        if GT.Ask(r, "GetObjectType") == "FontString" then
+            local t = GT.Ask(r, "GetText")
+            if type(t) == "string" then into[t] = true end
         end
     end
-    if f.GetChildren then for _, c in ipairs({ f:GetChildren() }) do TextsUnder(c, depth + 1, into) end end
+    for _, c in ipairs(GT.Kids(f)) do TextsUnder(c, depth + 1, into) end
     return into
 end
 local function IsOurs(f)
     local hops = 0
     while f and hops < 8 do
         if f == legend then return true end
-        f = f.GetParent and f:GetParent() or nil
+        f = GT.Ask(f, "GetParent")
         hops = hops + 1
     end
     return false
@@ -2343,10 +2341,10 @@ function GT.HuntGameKeys(force)
     local n = 0
     while f and n < 20000 do
         n = n + 1
-        if f.IsVisible and f:IsVisible() and f.GetRegions and not IsOurs(f) then
+        if GT.Ask(f, "IsVisible") and not IsOurs(f) then
             local own = false
-            for _, r in ipairs({ f:GetRegions() }) do
-                if r.GetObjectType and r:GetObjectType() == "FontString" and r.GetText and r:GetText() == "Map" then own = true end
+            for _, r in ipairs(GT.Kids(f, "GetRegions")) do
+                if GT.Ask(r, "GetObjectType") == "FontString" and GT.Ask(r, "GetText") == "Map" then own = true end
             end
             if own then
                 -- Up to the frame that also holds "Select" and "Back".
@@ -2357,7 +2355,7 @@ function GT.HuntGameKeys(force)
                         if not seen[p] and p ~= UIParent and p ~= _G.WorldMapFrame then seen[p] = true; found[#found + 1] = p end
                         break
                     end
-                    p = p.GetParent and p:GetParent() or nil
+                    p = GT.Ask(p, "GetParent")
                     hops = hops + 1
                 end
             end
@@ -2370,8 +2368,9 @@ GT.GameKeys = GameKeys
 local function StepAside(list)
     GT.HuntGameKeys()
     for _, f in ipairs(GameKeys()) do
-        if f:IsShown() or (f.GetAlpha and f:GetAlpha() > 0) then
-            if f:IsShown() and not list[f] then list[f] = true; list[#list + 1] = f end
+        local shown = GT.Ask(f, "IsShown")
+        if shown or (GT.Ask(f, "GetAlpha") or 0) > 0 then
+            if shown and not list[f] then list[f] = true; list[#list + 1] = f end
             if f.SetAlpha then f:SetAlpha(0) end
             f:Hide()
         end

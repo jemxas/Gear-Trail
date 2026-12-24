@@ -471,7 +471,7 @@ local function markOf(tip)
     m = CreateFrame("Frame", nil, UIParent)
     m:SetAllPoints(tip)
     m:SetFrameStrata("TOOLTIP")
-    m:SetFrameLevel((tip:GetFrameLevel() or 1) + 100)
+    m:SetFrameLevel((GT.Ask(tip, "GetFrameLevel") or 1) + 100)
     m.tip = tip
     if m.EnableMouse then m:EnableMouse(false) end
     local fill = m:CreateTexture(nil, "OVERLAY", nil, 5)
@@ -601,10 +601,10 @@ local function onItem(tip, data)
     local l1 = nameLine(tip)
     b:ClearAllPoints()
     -- Above anything another add-on draws over the tooltip (Daylight UI's card).
-    m:SetFrameLevel((tip:GetFrameLevel() or 1) + 100)
+    m:SetFrameLevel((GT.Ask(tip, "GetFrameLevel") or 1) + 100)
     if m.SetScale and tip.GetEffectiveScale and UIParent.GetEffectiveScale then
         -- Same size of lines and banner as the tooltip's own scale.
-        local ok, sc = pcall(function() return tip:GetEffectiveScale() / UIParent:GetEffectiveScale() end)
+        local ok, sc = pcall(function() return GT.Ask(tip, "GetEffectiveScale") / GT.Ask(UIParent, "GetEffectiveScale") end)
         if ok and type(sc) == "number" and sc > 0 then m:SetScale(sc) end
     end
     local card = GT.TooltipCard(tip, m)
@@ -626,7 +626,7 @@ local function onItem(tip, data)
     end
     if l1 and l1.GetText then
         -- Room under the name: one empty line in the name's own text.
-        local t = l1:GetText()
+        local t = GT.Ask(l1, "GetText")
         if banner and type(t) == "string" and not string.find(t, "\n", 1, true) then l1:SetText(t .. "\n ") end
         b:SetPoint("BOTTOMLEFT", l1, "BOTTOMLEFT", 0, 0)
     else
@@ -648,11 +648,11 @@ GT.OnTooltipItem = onItem
 -- tooltips): a shown child frame the tooltip's size that isn't ours.
 function GT.TooltipCard(tip, mine)
     if not (tip and tip.GetChildren) then return nil end
-    local tw, th = tip:GetWidth(), tip:GetHeight()
+    local tw, th = GT.Ask(tip, "GetWidth"), GT.Ask(tip, "GetHeight")
     if type(tw) ~= "number" or type(th) ~= "number" then return nil end
-    for _, c in ipairs({ tip:GetChildren() }) do
-        if c ~= mine and c.IsShown and c:IsShown() and c.GetWidth then
-            local w, h = c:GetWidth(), c:GetHeight()
+    for _, c in ipairs(GT.Kids(tip)) do
+        if c ~= mine and GT.Ask(c, "IsShown") then
+            local w, h = GT.Ask(c, "GetWidth"), GT.Ask(c, "GetHeight")
             if type(w) == "number" and type(h) == "number" and w > 100 and math.abs(w - tw) < 3 and math.abs(h - th) < 3 then
                 return c
             end
@@ -664,7 +664,7 @@ end
 -- Daylight UI shows its card a moment after the item is set: look again then.
 local function onItemLate(tip, data)
     onItem(tip, data)
-    if C_Timer and C_Timer.After then C_Timer.After(0, function() if tip:IsShown() then pcall(onItem, tip) end end) end
+    if C_Timer and C_Timer.After then C_Timer.After(0, function() if GT.Ask(tip, "IsShown") then pcall(onItem, tip) end end) end
 end
 
 local f = CreateFrame("Frame")

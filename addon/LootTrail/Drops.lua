@@ -75,7 +75,7 @@ local function Mark(host, kind)
     if m then Paint(m); return m end
     m = CreateFrame("Frame", nil, host)
     m:SetAllPoints(host)
-    m:SetFrameLevel((host:GetFrameLevel() or 1) + 8)
+    m:SetFrameLevel((GT.Ask(host, "GetFrameLevel") or 1) + 8)
     m:EnableMouse(false)
     m.fill = m:CreateTexture(nil, "OVERLAY", nil, 6)
     m.fill:SetAllPoints()
@@ -148,7 +148,7 @@ function GT.MarkJournalRow(row, itemID)
         if not row.gtHave then
             local holder = CreateFrame("Frame", nil, row)
             holder:SetAllPoints(row)
-            holder:SetFrameLevel((row:GetFrameLevel() or 1) + 8)
+            holder:SetFrameLevel((GT.Ask(row, "GetFrameLevel") or 1) + 8)
             holder:EnableMouse(false)
             holder.text = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
             holder.text:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -28, 5)
@@ -169,8 +169,7 @@ function GT.MarkJournalRow(row, itemID)
     -- short (compact) row only gets the gold border.
     m.text:ClearAllPoints()
     m.text:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -28, 5)
-    local h = row.GetHeight and row:GetHeight() or 0
-    local w = row.GetWidth and row:GetWidth() or 0
+    local h, w = GT.Ask(row, "GetHeight") or 0, GT.Ask(row, "GetWidth") or 0
     if h >= 40 and w >= 220 then m.text:Show() else m.text:Hide() end
     m:Show()
     return true
@@ -217,16 +216,17 @@ local function ExtraRollFrames()
     if t - extraAt < 1 then return extra end
     extraAt = t
     extra = {}
-    if not (UIParent and UIParent.GetChildren) then return extra end
+    -- Some frames here (the game's own, and other add-ons') keep whether they're shown
+    -- secret; those are passed over, and one that won't be read never stops the rest.
     local function look(f, depth)
-        if type(f) ~= "table" or (f.IsForbidden and f:IsForbidden()) then return end
-        if not (f.IsShown and f:IsShown()) then return end
-        if type(rawget(f, "rollID")) == "number" then extra[#extra + 1] = f end
-        if depth < 2 and f.GetChildren then
-            for _, c in ipairs({ f:GetChildren() }) do look(c, depth + 1) end
+        if type(f) ~= "table" or GT.Ask(f, "IsForbidden") or not GT.Ask(f, "IsShown") then return end
+        local id = rawget(f, "rollID")
+        if not GT.IsSecret(id) and type(id) == "number" then extra[#extra + 1] = f end
+        if depth < 2 then
+            for _, c in ipairs(GT.Kids(f)) do pcall(look, c, depth + 1) end
         end
     end
-    for _, f in ipairs({ UIParent:GetChildren() }) do look(f, 1) end
+    for _, f in ipairs(GT.Kids(UIParent)) do pcall(look, f, 1) end
     return extra
 end
 
@@ -246,8 +246,8 @@ local function RollFrames()
     local out = {}
     local seen = {}
     local function add(f, id, kind)
-        if type(f) == "table" and f.GetObjectType and not seen[f] then
-            if not (f.IsForbidden and f:IsForbidden()) then
+        if type(f) == "table" and f.GetObjectType and not seen[f] and not GT.IsSecret(id) then
+            if not GT.Ask(f, "IsForbidden") then
                 seen[f] = true
                 out[#out + 1] = { f, id, kind or "roll" }
             end
@@ -255,8 +255,8 @@ local function RollFrames()
     end
     -- Daylight UI's roll cards (they carry the roll as card.drop).
     local stack = _G.DaylightUIRollStack
-    if type(stack) == "table" and stack.GetChildren then
-        for _, card in ipairs({ stack:GetChildren() }) do
+    if type(stack) == "table" then
+        for _, card in ipairs(GT.Kids(stack)) do
             local d = rawget(card, "drop")
             if type(d) == "table" then add(card, d.rollID) end
         end
@@ -281,8 +281,9 @@ local function RollFrames()
 end
 
 local function Seen(f)
-    if not (f.IsVisible and f:IsVisible()) then return false end
-    return (f.GetEffectiveAlpha and f:GetEffectiveAlpha() or 1) > 0.05
+    -- When the game won't say, it counts as in sight: the mark hides along with it.
+    if GT.Ask(f, "IsVisible") == false then return false end
+    return (GT.Ask(f, "GetEffectiveAlpha") or 1) > 0.05
 end
 
 -- Marks the rolls in sight; returns how many it marked.
@@ -296,8 +297,8 @@ function GT.MarkRolls()
     end
     for _, pair in ipairs(RollFrames()) do
         local f, id = pair[1], pair[2]
-        if type(id) == "number" and rolls[id] and Seen(f) then
-            Mark(f, pair[3]):Show()
+        if type(id) == "number" and rolls[id] and Seen(f)
+            and pcall(function() Mark(f, pair[3]):Show() end) then
             now[f] = true
             count = count + 1
         end
@@ -330,13 +331,13 @@ function GT.MarkLoot()
     local now, count = {}, 0
     local function look(row, link)
         local id = link and tonumber(string.match(link, "item:(%d+)"))
-        if id and row:IsShown() and GT.IsGuideItem(id, string.match(link, "%[(.-)%]")) then
+        if id and GT.Ask(row, "IsShown") ~= false and GT.IsGuideItem(id, string.match(link, "%[(.-)%]")) then
             Mark(row, "loot"):Show()
             now[row] = true
             count = count + 1
         end
     end
-    if LootFrame and LootFrame.IsShown and LootFrame:IsShown() then
+    if LootFrame and GT.Ask(LootFrame, "IsShown") ~= false then
         for _, row in ipairs(Rows(LootFrame)) do
             local ok, slot = pcall(row.GetSlotIndex, row)
             local okL, link = pcall(GetLootSlotLink, ok and slot or 0)
@@ -816,7 +817,7 @@ do
         test, GT.glowItem = nil, nil
         if t.ticker then t.ticker:Cancel() end
         rolls[ROLL_ID] = nil
-        if t.tip and (not t.tip.IsOwned or t.tip:IsOwned(t.anchor)) then t.tip:Hide() end
+        if t.tip and (t.tip == GT.testTip or GT.Ask(t.tip, "GetOwner") == t.anchor) then t.tip:Hide() end
         for _, f in ipairs(t.frames) do f:Hide() end
         pcall(GT.MarkRolls)
         pcall(GT.MarkLoot)
@@ -893,7 +894,7 @@ do
             pcall(GT.MarkRolls)
             if t.card then pcall(D.RollCard.Tick, t.card, GetTime()) end
             -- Something else used the tooltip and is done with it: put it back.
-            if not t.tip:IsShown() then pcall(FillTip, t) end
+            if GT.Ask(t.tip, "IsShown") == false then pcall(FillTip, t) end
         end)
         GT.Say("Glow test with " .. it.link .. (fresh and "" or " (you own every drop in your guide, so it counts as wanted for this test)")
             .. ". Look: " .. (D and "Daylight UI" or "the game's own") .. ". Linen Cloth should not glow. Type /ltrail glowtest again to close it.")
