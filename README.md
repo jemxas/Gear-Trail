@@ -89,12 +89,15 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Loot Trail add-on | 1.5.2 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.2) |
+| Loot Trail add-on | 1.5.3 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.3) |
 | Website | 1.3.1 | [jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/site-v1.3.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Loot-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.5.3
+- **New:** `/ltrail glowtest` shows the guide item glow on a sample loot window, roll windows and item tooltip, so you can see it without waiting for a drop. `/ltrail glowtest default` shows it in the game's own look when you use Daylight UI.
 
 #### Add-on 1.5.2
 - **Fix:** the Friends page shows your friends again. Messages from friends were ignored because the game gives surnames in the friends list but not in the message. Your friends need 1.5.2 too.

@@ -2517,6 +2517,10 @@ SlashCmdList.LOOTTRAIL = function(text)
         GT.Say("Reward check: Daylight quest page " .. (ok2 and (tostring(n2) .. " tagged.") or ("failed: " .. tostring(n2))))
         return
     end
+    if text == "glowtest" or text == "glowtest default" then
+        if GT.GlowTest then GT.GlowTest(text:match("default") or "") end
+        return
+    end
     if text == "tipcheck" then
         GT.tipCheck = true
         GT.Say("Hover an item now: the next item tooltip reports why it is or isn't tagged.")

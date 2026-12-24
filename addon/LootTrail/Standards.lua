@@ -680,10 +680,11 @@ end
 GT.OpenSettings = OpenSettings
 
 -- Slash commands -------------------------------------------------------------------
-local KNOWN = { [""] = true, fonttest = true, alerts = true, partycheck = true, checkgroup = true, sync = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, pad = true, menu = true, window = true,
+local KNOWN = { [""] = true, fonttest = true, alerts = true, partycheck = true, checkgroup = true, sync = true, runcheck = true, mapcheck = true, dungeonmap = true, resetrun = true, blocked = true, rewardcheck = true, tipcheck = true, glowtest = true, ["glowtest default"] = true, pad = true, menu = true, window = true,
     friends = true, group = true, dungeons = true, quests = true, config = true, path = true, clear = true, reset = true,
     guide = true, list = true }
 local HELP = {
+    { " glowtest", "show the loot, roll and tooltip glow on a guide item (glowtest default: the game's own look)" },
     { "", "paste a guide code, or open the Loot Trail tab" },
     { " menu", "open the Loot Trail window" },
     { " friends / group / quests / path", "open that page of the window" },

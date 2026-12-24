@@ -2,7 +2,7 @@
 ## Title: Loot Trail
 ## Notes: Turns a class guide's gear list into a to-do list in your quest log, with the next quest to pick up for each piece of gear. The full guide in game, the Loot Trail window (your gear path, friends, your group's dungeon and quest plans) and co-op sharing with your group. Every guide from the website is built in.
 ## Author: Devlin
-## Version: 1.5.2
+## Version: 1.5.3
 ## X-Curse-Project-ID: 1883476
 ## IconTexture: Interface\AddOns\LootTrail\Media\IconSmall
 ## AddonCompartmentFunc: LootTrail_OnAddonCompartmentClick

@@ -152,6 +152,7 @@ GT.ItemIDOf = idOf
 -- A tracked item: in the guide, for this class, and not yours yet. Once it's in
 -- your bags, bank or worn, Loot Trail stops tagging it anywhere.
 function GT.IsGuideItem(itemID, name)
+    if GT.glowItem and tonumber(itemID) == GT.glowItem then return true end   -- /ltrail glowtest
     local listed = GT.GuideDrop(itemID, name) ~= nil
         or (type(name) == "string" and GT.GuideItems()[string.lower(name)] == true)
     if not listed then return false end

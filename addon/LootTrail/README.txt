@@ -1,4 +1,4 @@
-Loot Trail 1.5.2 (WoW Forever 1.60.1)
+Loot Trail 1.5.3 (WoW Forever 1.60.1)
 
 Install
   Put the LootTrail folder in
@@ -46,6 +46,7 @@ Commands
   /ltrail config      settings
   /ltrail minimap     show or hide the minimap button
   /ltrail status      version and add-on check
+  /ltrail glowtest    show the guide item glow on sample windows
   /ltrail help        every command
   /loottrail works the same as /ltrail.
 
