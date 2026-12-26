@@ -122,6 +122,13 @@ end
 GT.StateHash = Hash
 
 local function Me() return UnitName and UnitName("player") or "You" end
+-- First name and surname ("Clem Kaelius"), as friends see you in their friends list.
+local function MyFullName()
+    local n, sur = Me(), nil
+    if UnitName then sur = GT.Plain((select(2, UnitName("player")))) end
+    if UniqueNames() and sur and sur ~= "" then return n .. " " .. sur end
+    return n
+end
 
 local function Redraw()
     if GT.WindowRefresh then pcall(GT.WindowRefresh) end
@@ -587,7 +594,10 @@ local function Send(to, msg, text)
     -- messages also carry the character ID.
     local kind = string.sub(msg, 1, 2)
     local short = kind == "S^" and not string.find(msg, "^S%^%d+%^1/")   -- the first piece carries the ID too
-    local tag = short and ("@" .. Me() .. "@") or ("@" .. Me() .. "#" .. MyGUID() .. "@")
+    -- Friends get the full name: versions before 1.5.2 look for exactly that name in
+    -- their friends list, and ignored whispers that had the first name alone.
+    local me = to == "PARTY" and Me() or MyFullName()
+    local tag = short and ("@" .. me .. "@") or ("@" .. me .. "#" .. MyGUID() .. "@")
     local m = { to, tag .. msg, text = text, kind = kind }
     if to == "PARTY" then
         -- Your group comes first: group messages go ahead of whispers to friends,
@@ -627,7 +637,7 @@ local function SendState(to, force, full)
     -- guide never finished arriving.
     -- As much as fits in one message: 255 bytes, less the name tag and the
     -- "S^seq^i/n^" header.
-    local size = math.max(100, 254 - (#Me() + 2) - 14)
+    local size = math.max(100, 254 - (#(to == "PARTY" and Me() or MyFullName()) + 2) - 14)
     local chunks, at = {}, 1
     while at <= #text do
         local room = #chunks == 0 and (size - #MyGUID() - 1) or size

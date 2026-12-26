@@ -1,4 +1,4 @@
-Loot Trail 1.5.4 (WoW Forever 1.60.1)
+Loot Trail 1.5.5 (WoW Forever 1.60.1)
 
 Install
   Put the LootTrail folder in
