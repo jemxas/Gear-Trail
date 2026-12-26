@@ -89,12 +89,15 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Loot Trail add-on | 1.5.5 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.5) |
+| Loot Trail add-on | 1.5.6 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.6) |
 | Website | 1.3.1 | [jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/site-v1.3.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Loot-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.5.6
+- **Fix:** Share with friends no longer fills chat with "No player named X is currently playing". Battle.net friends now get Loot Trail's hidden messages through Battle.net instead of whispers. Nothing shows in anyone's chat.
 
 #### Add-on 1.5.5
 - **Fix:** Share with friends works again with friends whose Loot Trail is older than 1.5.2. Those versions ignored messages that carried only your first name, so neither of you showed up on the other's Friends page. Your messages now carry your full name.
