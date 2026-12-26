@@ -91,6 +91,26 @@ local function FriendKey(list, label, first)
     return found
 end
 GT.FriendKey = FriendKey
+-- WoW Forever's character names are unique across realms, and it whispers people by
+-- that name alone ("Clem Kaelius"), without a realm.
+local function UniqueNames()
+    if not RegionalUniqueNamesEnabled then return false end
+    local ok, on = pcall(RegionalUniqueNamesEnabled)
+    return ok and on == true
+end
+
+-- Friends the game can't deliver a whisper to. Every try prints "No player named X is
+-- currently playing" in chat, so after the first one we leave them alone until they
+-- log in again or we hear from them.
+local unreachable = {}   -- name -> true
+local badAddress = {}    -- a "Name-Realm" the game didn't know -> true
+local whispered = {}     -- name -> { to, at, retry }: our last whisper to them
+local ERROR_WAIT = 5     -- seconds in which a "No player named" can be about our whisper
+local WhisperFailed      -- set below, once the sending code is there
+local function Address(name)
+    local full = fullName[name]
+    return full and not badAddress[full] and full or name
+end
 local function Clean(t) return (string.gsub(tostring(t or ""), "[%^~;,|]", " ")) end
 -- A short fingerprint of a guide state, so the group can tell whether the copy
 -- it holds is still current without sending the whole guide again.
@@ -110,6 +130,7 @@ end
 -- The friends list and the group -----------------------------------------------------------
 
 -- name -> { online, level, class } for everyone on the friends list.
+-- far: a Battle.net friend's character you can't whisper (other faction or region).
 local function FriendsList()
     local out = {}
     if C_FriendList and C_FriendList.GetNumFriends then
@@ -126,6 +147,7 @@ local function FriendsList()
     end
     -- Battle.net friends: whichever of their characters is in this same game
     -- (WoW Forever, not another WoW) counts as a friend while they're on it.
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
     if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendGameAccountInfo then
         local okN, total = pcall(BNGetNumFriends)
         for i = 1, (okN and tonumber(total) or 0) do
@@ -136,10 +158,13 @@ local function FriendsList()
                     and (not WOW_PROJECT_ID or not g.wowProjectID or g.wowProjectID == WOW_PROJECT_ID)
                     and type(g.characterName) == "string" and g.characterName ~= "" then
                     local full = g.characterName
-                    if type(g.realmName) == "string" and g.realmName ~= "" then full = full .. "-" .. g.realmName:gsub("%s", "") end
+                    if not UniqueNames() and type(g.realmName) == "string" and g.realmName ~= "" then full = full .. "-" .. g.realmName:gsub("%s", "") end
                     local key = Short(full)
                     if not out[key] then
-                        out[key] = { online = true, level = g.characterLevel, class = g.className, bnet = true }
+                        -- The same test the game's friends list uses for who you can play with.
+                        local far = g.hasRealmInfo == false or g.isInCurrentRegion == false
+                            or (faction and g.factionName and g.factionName ~= "" and g.factionName ~= faction) or false
+                        out[key] = { online = true, level = g.characterLevel, class = g.className, bnet = true, far = far }
                     end
                 end
             end
@@ -506,14 +531,21 @@ GT.sendStats = { sent = 0, retried = 0 }
 local queue, sending = {}, false
 local function Later(sec, fn) if C_Timer and C_Timer.After then C_Timer.After(sec, fn) else fn() end end
 local function Pump()
+    while queue[1] and unreachable[queue[1][1]] do table.remove(queue, 1) end
     local m = queue[1]
     if not m then sending = false; return end
     local now = Clock()
     local prefix, wait = PickPrefix(now)
     if not prefix then Later(wait, Pump); return end
     local b = buckets[prefix]
-    local channel, target = "WHISPER", fullName[m[1]] or m[1]
-    if m[1] == "PARTY" then channel, target = GT.GroupChannel(), nil end
+    local channel, target = "WHISPER", Address(m[1])
+    if m[1] == "PARTY" then
+        channel, target = GT.GroupChannel(), nil
+    else
+        local w = whispered[m[1]] or {}
+        w.to, w.at = target, Clock()
+        whispered[m[1]] = w
+    end
     local ok, res
     if C_ChatInfo and C_ChatInfo.SendAddonMessage then
         ok, res = pcall(C_ChatInfo.SendAddonMessage, prefix, m[2], channel, target)
@@ -532,6 +564,8 @@ local function Pump()
         return
     end
     table.remove(queue, 1)
+    local E = Enum and Enum.SendAddonMessageResult
+    if channel == "WHISPER" and ok and E and E.TargetOffline and res == E.TargetOffline then WhisperFailed(m[1]) end
     b.tokens = b.tokens - 1
     b.refill = math.max(FAST, b.refill * 0.97)        -- going well: ease back up to speed
     GT.sendStats.sent = GT.sendStats.sent + 1
@@ -539,6 +573,7 @@ local function Pump()
 end
 -- `to` is a friend's name, or "PARTY" for your group.
 local function Send(to, msg, text)
+    if unreachable[to] then return end
     -- A newer state to the same place replaces one still waiting.
     if string.sub(msg, 1, 2) == "S^" then
         for i = #queue, 1, -1 do
@@ -573,7 +608,7 @@ local lastSent, seq = {}, 0
 local function SendState(to, force, full)
     if to == "PARTY" then
         if not GT.Opt("shareGroup") or #PartyMembers() == 0 then return end
-    elseif not GT.Opt("shareFriends") then
+    elseif not GT.Opt("shareFriends") or unreachable[to] then
         return
     end
     local gap = to == "PARTY" and PARTY_GAP or RESEND_GAP
@@ -634,12 +669,57 @@ end
 local function HelloAll()
     if GT.Opt("shareFriends") then
         for name, f in pairs(FriendsList()) do
-            if f.online then SayHello(name) end
+            if f.online and not f.far then SayHello(name) end
         end
     end
     if GT.Opt("shareGroup") and #PartyMembers() > 0 then SayHello("PARTY") end
 end
 GT.FriendsHello = HelloAll
+
+-- The game couldn't deliver a whisper to this friend.
+WhisperFailed = function(name)
+    local w = whispered[name]
+    if not w or w.retry or unreachable[name] then return end
+    if w.to ~= name and UniqueNames() then
+        -- It went to "Name-Realm": try once more with the name alone. The short wait
+        -- lets errors about messages already sent pass by.
+        badAddress[w.to] = true
+        w.retry = true
+        Later(2, function()
+            w.retry = nil
+            if GT.Opt("shareFriends") then SayHello(name) end
+        end)
+        return
+    end
+    unreachable[name] = true
+    known[name] = nil
+end
+-- The friend a "No player named X is currently playing" is about, if we just whispered
+-- them. nil for anything else, such as a whisper you typed to someone else.
+local notFoundA, notFoundB
+local function Plainer(n) return (string.gsub(string.lower(n), "%-", " ")) end
+local function FailedWhisper(text)
+    if not next(whispered) then return nil end
+    text = GT.Plain(text)
+    if not text or type(ERR_CHAT_PLAYER_NOT_FOUND_S) ~= "string" then return nil end
+    if not notFoundA then
+        notFoundA, notFoundB = string.match(ERR_CHAT_PLAYER_NOT_FOUND_S, "^(.-)%%%d*%$?s(.*)$")
+        if not notFoundA then return nil end
+    end
+    if #text <= #notFoundA + #notFoundB or string.sub(text, 1, #notFoundA) ~= notFoundA
+        or (notFoundB ~= "" and string.sub(text, -#notFoundB) ~= notFoundB) then return nil end
+    local who = Plainer(string.sub(text, #notFoundA + 1, #text - #notFoundB))
+    local now = Clock()
+    for name, w in pairs(whispered) do
+        if now - w.at <= ERROR_WAIT and (who == Plainer(w.to) or who == Plainer(name)) then return name end
+    end
+    return nil
+end
+-- Keep that error out of chat when our own hidden message caused it.
+do
+    local add = ChatFrameUtil and ChatFrameUtil.AddMessageEventFilter or ChatFrame_AddMessageEventFilter
+    if add then pcall(add, "CHAT_MSG_SYSTEM", function(_, _, text) return FailedWhisper(text) ~= nil end) end
+end
 -- Ask the group for plans we don't have yet (e.g. right after loading into a dungeon,
 -- where the group may now talk on the instance channel).
 function GT.GroupHello()
@@ -816,6 +896,8 @@ local function OnMessage(prefix, text, channel, sender)
         if who == Me() or not InParty(who) then return end
     elseif not friend then
         return                              -- whispers only from friends
+    else
+        unreachable[who] = nil              -- they're there after all
     end
     local kind = string.sub(text, 1, 2)
     if kind == "H^" then
@@ -1069,6 +1151,7 @@ if origUntrack then GT.Untrack = function(...) local a, b = origUntrack(...); GT
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("CHAT_MSG_ADDON")
+ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:RegisterEvent("FRIENDLIST_UPDATE")
 -- Battle.net friends coming online, logging into a character, or leaving.
 for _, e in ipairs({ "BN_FRIEND_INFO_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE", "BN_FRIEND_ACCOUNT_OFFLINE" }) do pcall(ev.RegisterEvent, ev, e) end
@@ -1091,20 +1174,27 @@ ev:SetScript("OnEvent", function(_, event, ...)
         CheckPickups(true)   -- what you already own isn't news
         if C_FriendList and C_FriendList.ShowFriends then pcall(C_FriendList.ShowFriends) end
         if C_Timer and C_Timer.After then C_Timer.After(5, HelloAll) else HelloAll() end
-        for name, f in pairs(FriendsList()) do wasOnline[name] = f.online end
+        for name, f in pairs(FriendsList()) do wasOnline[name] = f.online and not f.far end
         for _, m in ipairs(PartyMembers()) do wasParty[m.name] = true end
     elseif event == "CHAT_MSG_ADDON" then
         -- prefix, text, channel, sender: skipped if the game hides any of them.
         local prefix, text, channel, sender = ...
         prefix, text, channel, sender = GT.Plain(prefix), GT.Plain(text), GT.Plain(channel), GT.Plain(sender)
         if prefix and text and channel and sender then OnMessage(prefix, text, channel, sender, select(5, ...)) end
+    elseif event == "CHAT_MSG_SYSTEM" then
+        local name = FailedWhisper((...))
+        if name then WhisperFailed(name) end
     elseif event == "FRIENDLIST_UPDATE" or event == "BN_FRIEND_INFO_CHANGED" or event == "BN_FRIEND_ACCOUNT_ONLINE" or event == "BN_FRIEND_ACCOUNT_OFFLINE" then
         -- Say hello to friends who just came online.
         local list = FriendsList()
         for name, f in pairs(list) do
-            if f.online and not wasOnline[name] and GT.Opt("shareFriends") then SayHello(name) end
+            local here = f.online and not f.far
+            if here and not wasOnline[name] then
+                unreachable[name] = nil
+                if GT.Opt("shareFriends") then SayHello(name) end
+            end
             if not f.online then known[name] = nil end
-            wasOnline[name] = f.online
+            wasOnline[name] = here
         end
         -- A Battle.net friend who left the game drops off the list: they're offline now.
         for name in pairs(wasOnline) do

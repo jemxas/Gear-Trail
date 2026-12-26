@@ -89,12 +89,15 @@ The website always has the newest list.
 
 | Part | Current version | Download |
 | --- | --- | --- |
-| Loot Trail add-on | 1.5.3 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.3) |
+| Loot Trail add-on | 1.5.4 | [CurseForge](https://www.curseforge.com/wow/addons/loot-trail) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/addon-v1.5.4) |
 | Website | 1.3.1 | [jemxas.github.io/Loot-Trail](https://jemxas.github.io/Loot-Trail/) · [Release post](https://github.com/jemxas/Loot-Trail/releases/tag/site-v1.3.1) |
 
 Each finished update gets a post on the [Releases](https://github.com/jemxas/Loot-Trail/releases) page. Add-on releases include a zip you can unpack straight into your `Interface/AddOns` folder.
 
 ### What changed
+
+#### Add-on 1.5.4
+- **Fix:** no more "No player named X is currently playing" spam in chat. With Share with friends on, Loot Trail kept messaging Battle.net friends' characters the game can't deliver to. It now skips friends on the other faction or in another region, and stops after one try when a friend can't be reached.
 
 #### Add-on 1.5.3
 - **Fix:** guide items on loot rolls get their gold border and glow again. The game hides parts of the screen from add-ons, and running into one stopped Loot Trail from marking the roll.
